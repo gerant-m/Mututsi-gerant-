@@ -1,0 +1,225 @@
+import React, { useEffect, useState } from 'react';
+import { Bell, Search, User, X } from 'lucide-react';
+import type { NotificationItem, PublicUser } from '../types/cinema';
+
+export type AppView = 'home' | 'movies' | 'series' | 'interpreters' | 'community' | 'account' | 'admin';
+
+interface NavbarProps {
+  activeView: AppView;
+  onNavigate: (view: AppView) => void;
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  user: PublicUser | null;
+  notifications: NotificationItem[];
+  onMarkNotificationRead: (id: string) => void;
+  onSelectNotificationTitle: (titleId: string) => void;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({
+  activeView,
+  onNavigate,
+  searchQuery,
+  onSearchChange,
+  user,
+  notifications,
+  onMarkNotificationRead,
+  onSelectNotificationTitle,
+}) => {
+  const [scrolled, setScrolled] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 18);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const navItems: Array<{ id: AppView; label: string }> = [
+    { id: 'home', label: 'Home' },
+    { id: 'movies', label: 'Movies' },
+    { id: 'series', label: 'Series' },
+    { id: 'interpreters', label: 'Interpreters' },
+    { id: 'community', label: 'Community' },
+  ];
+
+  return (
+    <>
+      <header
+        className={`fixed top-0 inset-x-0 z-40 transition-colors duration-200 ${
+          scrolled || activeView !== 'home'
+            ? 'bg-[#080808]/95 backdrop-blur-md border-b border-white/[0.08]'
+            : 'bg-gradient-to-b from-black/90 via-black/55 to-transparent'
+        }`}
+      >
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 sm:gap-8 px-4 sm:px-8 lg:px-12">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            KEGA<span className="text-[#E50914]">FILMS</span>
+          </button>
+
+          {/* Zone 2: Clean Single-Line Nav Links */}
+          <nav className="hidden md:flex items-center gap-6" aria-label="Main navigation">
+            {navItems.map((item) => {
+              const active = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNavigate(item.id)}
+                  className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active ? 'text-white' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                  {active && (
+                    <span className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[#E50914] rounded-full" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Search + Real Notifications + Primary Account / Studio CTA */}
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            {searchOpen ? (
+              <div className="flex items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-3 py-1.5">
+                <Search className="h-4 w-4 text-zinc-400 shrink-0" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder="Search title or interpreter..."
+                  autoFocus
+                  className="w-36 sm:w-56 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSearchChange('');
+                    setSearchOpen(false);
+                  }}
+                  aria-label="Close search"
+                  className="text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Open search"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+            )}
+
+            {user && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  aria-label="Notifications"
+                  className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E50914] px-1 text-[10px] font-bold text-white tabular-nums">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 rounded-xl border border-white/10 bg-[#121216] p-3 shadow-2xl">
+                    <div className="mb-2 flex items-center justify-between border-b border-white/[0.08] pb-2">
+                      <span className="text-xs font-semibold text-white">Updates</span>
+                      <button
+                        type="button"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-xs text-zinc-400 hover:text-white cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    {notifications.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-zinc-400">No new notifications yet.</p>
+                    ) : (
+                      <ul className="max-h-72 space-y-1.5 overflow-y-auto">
+                        {notifications.map((n) => (
+                          <li key={n.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onMarkNotificationRead(n.id);
+                                onSelectNotificationTitle(n.titleId);
+                                setNotifOpen(false);
+                              }}
+                              className={`w-full rounded-lg p-2.5 text-left transition-colors cursor-pointer ${
+                                n.isRead
+                                  ? 'bg-transparent text-zinc-400 hover:bg-white/[0.04]'
+                                  : 'bg-white/[0.05] text-white hover:bg-white/10'
+                              }`}
+                            >
+                              <p className="text-xs font-semibold line-clamp-1">{n.title}</p>
+                              <p className="mt-0.5 text-[11px] text-zinc-400 line-clamp-2">{n.message}</p>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onNavigate(user?.role === 'admin' && activeView !== 'admin' ? 'account' : 'account')}
+              className="flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#c80812] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <User className="h-4 w-4" aria-hidden="true" />
+              <span>{user ? user.name.split(' ')[0] : 'MY KEGA'}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Bottom Navigation Bar (< 15% viewport height) */}
+      <nav
+        className="fixed bottom-0 inset-x-0 z-40 flex h-14 items-center justify-around border-t border-white/[0.08] bg-[#080808]/95 backdrop-blur-md md:hidden"
+        aria-label="Mobile navigation"
+      >
+        {[
+          { id: 'home' as AppView, label: 'Home' },
+          { id: 'movies' as AppView, label: 'Movies' },
+          { id: 'series' as AppView, label: 'Series' },
+          { id: 'community' as AppView, label: 'Community' },
+          { id: 'account' as AppView, label: 'MY KEGA' },
+        ].map((item) => {
+          const active = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate(item.id)}
+              className={`flex h-11 flex-1 flex-col items-center justify-center text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                active ? 'text-[#E50914]' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </>
+  );
+};

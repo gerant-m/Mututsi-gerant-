@@ -1,0 +1,1918 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  Cloud,
+  Database,
+  Download,
+  ExternalLink,
+  Film,
+  HardDrive,
+  Plus,
+  RefreshCw,
+  Settings,
+  Shield,
+  Trash2,
+  Upload,
+  Users,
+} from 'lucide-react';
+import { apiRequest, getAuthToken } from '../lib/api';
+import type {
+  MediaFileRecord,
+  Narrator,
+  PublicUser,
+  Season,
+  SiteSettings,
+  TitleItem,
+  VipRequestItem,
+} from '../types/cinema';
+import { formatBytes } from '../utils/formatters';
+
+interface MediaFireStatusSummary {
+  configured: boolean;
+  connected: boolean;
+  email?: string;
+  displayName?: string;
+  usedStorageBytes?: number;
+  storageLimitBytes?: number;
+  isPremium?: boolean;
+  error?: string;
+}
+
+interface MediaFireRemoteFileItem {
+  quickKey: string;
+  filename: string;
+  sizeBytes: number;
+  mimeType: string;
+  createdAt?: string;
+  normalDownloadUrl: string;
+}
+
+interface MediaFireUploadResult {
+  ok: boolean;
+  id: string;
+  quickKey: string;
+  url: string;
+  streamUrl: string | null;
+  directStreamingSupported: boolean;
+  downloadUrl: string;
+  normalDownloadUrl: string;
+  record: MediaFileRecord;
+}
+
+type UploadAttachTarget =
+  | 'poster'
+  | 'video'
+  | 'avatar'
+  | 'standalone'
+  | { kind: 'episode'; seasonIdx: number; epIdx: number };
+
+interface AdminOverviewResponse {
+  titles: TitleItem[];
+  narrators: Narrator[];
+  users: PublicUser[];
+  vipRequests: VipRequestItem[];
+  mediaFiles: MediaFileRecord[];
+  settings: SiteSettings;
+  cloudStatus: {
+    configured: boolean;
+    connected: boolean;
+    bucket?: string;
+    objectCount?: number;
+    totalBytes?: number;
+    error?: string;
+  };
+  mediafireStatus?: MediaFireStatusSummary;
+}
+
+interface AdminStudioViewProps {
+  onBackToSite: () => void;
+  onCatalogMutated: () => Promise<void>;
+}
+
+const EMPTY_TITLE: Partial<TitleItem> = {
+  title: '',
+  slug: '',
+  type: 'movie',
+  year: new Date().getFullYear(),
+  country: 'Rwanda',
+  durationMinutes: 110,
+  maturityRating: '16+',
+  genres: ['Action'],
+  audioType: 'Agasobanuye',
+  narratorId: '',
+  synopsis: '',
+  posterUrl: '',
+  backdropUrl: '',
+  posterArtStyle: 'noir-crimson',
+  videoSources: [{ quality: '1080p HD', url: '' }],
+  bunnyPlayerUrl: '',
+  downloadUrl: '',
+  seasons: [],
+  accessTier: 'public',
+  isPublished: true,
+  isSpotlight: false,
+  isTrending: true,
+  isLatest: true,
+  isPopular: false,
+  skipIntroSeconds: 0,
+  skipRecapSeconds: 0,
+  seoTitle: '',
+  seoDescription: '',
+};
+
+export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
+  onBackToSite,
+  onCatalogMutated,
+}) => {
+  const [tab, setTab] = useState<'catalog' | 'interpreters' | 'uploads' | 'users' | 'settings'>('catalog');
+  const [data, setData] = useState<AdminOverviewResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Title Form State
+  const [editingTitle, setEditingTitle] = useState<Partial<TitleItem>>(EMPTY_TITLE);
+  const [genresText, setGenresText] = useState('Action');
+  const [savingTitle, setSavingTitle] = useState(false);
+
+  // Narrator Form State
+  const [narName, setNarName] = useState('');
+  const [narHandle, setNarHandle] = useState('');
+  const [narBio, setNarBio] = useState('');
+  const [narGenres, setNarGenres] = useState('Action, Drama');
+  const [narAvatarUrl, setNarAvatarUrl] = useState('');
+
+  // Settings & Migration State
+  const [settingsDraft, setSettingsDraft] = useState<SiteSettings | null>(null);
+  const [importJsonText, setImportJsonText] = useState('');
+
+  // Upload State
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadTargetLabel, setUploadTargetLabel] = useState('');
+
+  // MediaFire Management State
+  const [remoteMediaFireFiles, setRemoteMediaFireFiles] = useState<MediaFireRemoteFileItem[]>([]);
+  const [mediafireDetailStatus, setMediafireDetailStatus] = useState<MediaFireStatusSummary | null>(null);
+  const [loadingMediaFire, setLoadingMediaFire] = useState(false);
+  const [lastMediaFireUpload, setLastMediaFireUpload] = useState<MediaFireUploadResult | null>(null);
+  const [refreshingQuickKey, setRefreshingQuickKey] = useState<string | null>(null);
+  const [pendingDeleteQuickKey, setPendingDeleteQuickKey] = useState<string | null>(null);
+  const [deletingQuickKey, setDeletingQuickKey] = useState<string | null>(null);
+
+  const loadOverview = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await apiRequest<AdminOverviewResponse>('/api/admin/overview');
+      setData(res);
+      setSettingsDraft(res.settings);
+      if (res.mediafireStatus) {
+        setMediafireDetailStatus(res.mediafireStatus);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to load Admin Studio.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadMediaFireStatus = useCallback(async () => {
+    setLoadingMediaFire(true);
+    try {
+      const res = await apiRequest<
+        MediaFireStatusSummary & { remoteFiles?: MediaFireRemoteFileItem[] }
+      >('/api/admin/mediafire/status');
+      setMediafireDetailStatus({
+        configured: res.configured,
+        connected: res.connected,
+        email: res.email,
+        displayName: res.displayName,
+        usedStorageBytes: res.usedStorageBytes,
+        storageLimitBytes: res.storageLimitBytes,
+        isPremium: res.isPremium,
+        error: res.error,
+      });
+      setRemoteMediaFireFiles(Array.isArray(res.remoteFiles) ? res.remoteFiles : []);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to check MediaFire status.');
+    } finally {
+      setLoadingMediaFire(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  useEffect(() => {
+    if (tab === 'uploads') {
+      void loadMediaFireStatus();
+    }
+  }, [tab, loadMediaFireStatus]);
+
+  const startEditTitle = (t: TitleItem) => {
+    setEditingTitle(t);
+    setGenresText((t.genres || []).join(', '));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSaveTitle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingTitle(true);
+    setStatusMsg(null);
+    setErrorMsg(null);
+    try {
+      const genres = genresText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const payload = {
+        ...editingTitle,
+        genres: genres.length > 0 ? genres : ['Action'],
+      };
+      if (editingTitle.id) {
+        await apiRequest(`/api/admin/titles/${editingTitle.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiRequest('/api/admin/titles', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      }
+      setEditingTitle(EMPTY_TITLE);
+      setGenresText('Action');
+      setStatusMsg('Title saved to KEGAFILMS database.');
+      await Promise.all([loadOverview(), onCatalogMutated()]);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save title.');
+    } finally {
+      setSavingTitle(false);
+    }
+  };
+
+  const handleDeleteTitle = async (id: string) => {
+    if (!window.confirm('Delete this title permanently?')) return;
+    await apiRequest(`/api/admin/titles/${id}`, { method: 'DELETE' });
+    setStatusMsg('Title deleted.');
+    await Promise.all([loadOverview(), onCatalogMutated()]);
+  };
+
+  const handleUploadMedia = async (file: File, attachTo?: 'poster' | 'video' | 'avatar') => {
+    setUploadingFile(true);
+    setUploadProgress(0);
+    setErrorMsg(null);
+    setStatusMsg(null);
+
+    try {
+      const chunkThreshold = 15 * 1024 * 1024;
+      let resultUrl = '';
+
+      const token = getAuthToken();
+      if (file.size <= chunkThreshold) {
+        const headers: Record<string, string> = {
+          'Content-Type': file.type || 'application/octet-stream',
+          'X-File-Name': encodeURIComponent(file.name),
+          'X-Requested-With': 'KEGAFILMS',
+        };
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+        const res = await fetch('/api/admin/upload', {
+          method: 'POST',
+          headers,
+          body: file,
+          credentials: 'include',
+        });
+        const json = (await res.json()) as { url?: string; error?: string };
+        if (!res.ok || !json.url) throw new Error(json.error || 'Upload failed.');
+        resultUrl = json.url;
+        setUploadProgress(100);
+      } else {
+        const init = await apiRequest<{ uploadId: string }>('/api/admin/upload/init', {
+          method: 'POST',
+          body: JSON.stringify({ mimeType: file.type || 'video/mp4', fileName: file.name }),
+        });
+        const chunkSize = 8 * 1024 * 1024;
+        const totalChunks = Math.ceil(file.size / chunkSize);
+        for (let i = 0; i < totalChunks; i++) {
+          const slice = file.slice(i * chunkSize, (i + 1) * chunkSize);
+          const chunkHeaders: Record<string, string> = {
+            'Content-Type': 'application/octet-stream',
+            'X-Upload-Id': init.uploadId,
+            'X-Chunk-Index': String(i),
+            'X-Requested-With': 'KEGAFILMS',
+          };
+          if (token) chunkHeaders.Authorization = `Bearer ${token}`;
+          const chunkRes = await fetch('/api/admin/upload/chunk', {
+            method: 'POST',
+            headers: chunkHeaders,
+            body: slice,
+            credentials: 'include',
+          });
+          if (!chunkRes.ok) throw new Error(`Chunk ${i + 1} failed.`);
+          setUploadProgress(Math.round(((i + 1) / totalChunks) * 95));
+        }
+        const done = await apiRequest<{ url: string }>('/api/admin/upload/complete', {
+          method: 'POST',
+          body: JSON.stringify({
+            uploadId: init.uploadId,
+            totalChunks,
+            fileName: file.name,
+            mimeType: file.type || 'video/mp4',
+          }),
+        });
+        resultUrl = done.url;
+        setUploadProgress(100);
+      }
+
+      if (attachTo === 'poster') {
+        setEditingTitle((prev) => ({ ...prev, posterUrl: resultUrl }));
+      } else if (attachTo === 'video') {
+        setEditingTitle((prev) => ({
+          ...prev,
+          videoSources: [{ quality: '1080p HD', url: resultUrl }],
+        }));
+      } else if (attachTo === 'avatar') {
+        setNarAvatarUrl(resultUrl);
+      }
+
+      setStatusMsg(`Uploaded ${file.name} -> ${resultUrl}`);
+      await loadOverview();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Media upload failed.');
+    } finally {
+      setUploadingFile(false);
+      setUploadTargetLabel('');
+    }
+  };
+
+  const inferSupportedMimeType = (file: File): string | null => {
+    const type = (file.type || '').toLowerCase();
+    const allowed = new Set([
+      'video/mp4',
+      'video/webm',
+      'video/quicktime',
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+    ]);
+    if (allowed.has(type)) return type;
+    const name = file.name.toLowerCase();
+    if (name.endsWith('.mp4')) return 'video/mp4';
+    if (name.endsWith('.webm')) return 'video/webm';
+    if (name.endsWith('.mov')) return 'video/quicktime';
+    if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+    if (name.endsWith('.png')) return 'image/png';
+    if (name.endsWith('.webp')) return 'image/webp';
+    return null;
+  };
+
+  const handleUploadToMediaFire = async (
+    file: File,
+    attachTo: UploadAttachTarget = 'standalone'
+  ) => {
+    const mimeType = inferSupportedMimeType(file);
+    if (!mimeType) {
+      setErrorMsg(
+        'Unsupported MediaFire upload format. Allowed: MP4, WebM, MOV, JPG, PNG, or WebP.'
+      );
+      return;
+    }
+    const maxBytes = 250 * 1024 * 1024;
+    if (file.size === 0 || file.size > maxBytes) {
+      setErrorMsg('MediaFire relay uploads must be between 1 byte and 250 MB.');
+      return;
+    }
+
+    setUploadingFile(true);
+    setUploadProgress(0);
+    setUploadTargetLabel(`Uploading ${file.name} to MediaFire...`);
+    setErrorMsg(null);
+    setStatusMsg(null);
+
+    try {
+      const token = getAuthToken();
+      const result = await new Promise<MediaFireUploadResult>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/admin/mediafire/upload', true);
+        xhr.withCredentials = true;
+        xhr.setRequestHeader('Content-Type', mimeType);
+        xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+        xhr.setRequestHeader('X-Requested-With', 'KEGAFILMS');
+        if (token) {
+          xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        }
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            const pct = Math.min(92, Math.round((ev.loaded / ev.total) * 92));
+            setUploadProgress(pct);
+            if (pct >= 92) {
+              setUploadTargetLabel(`Finalizing ${file.name} on MediaFire...`);
+            }
+          }
+        };
+
+        xhr.onload = () => {
+          try {
+            const parsed = JSON.parse(xhr.responseText || '{}') as MediaFireUploadResult & {
+              error?: string;
+            };
+            if (xhr.status >= 200 && xhr.status < 300 && parsed.ok) {
+              resolve(parsed);
+            } else {
+              reject(new Error(parsed.error || `MediaFire upload failed (${xhr.status}).`));
+            }
+          } catch {
+            reject(new Error(`MediaFire upload failed (${xhr.status}).`));
+          }
+        };
+
+        xhr.onerror = () => reject(new Error('Network error while uploading to MediaFire.'));
+        xhr.send(file);
+      });
+
+      setUploadProgress(100);
+      setLastMediaFireUpload(result);
+
+      const resolvedPlayUrl = result.streamUrl || result.url || result.normalDownloadUrl;
+      if (attachTo === 'poster') {
+        setEditingTitle((prev) => ({
+          ...prev,
+          posterUrl: result.streamUrl || result.url || prev.posterUrl,
+        }));
+      } else if (attachTo === 'video') {
+        setEditingTitle((prev) => ({
+          ...prev,
+          videoSources: [{ quality: '1080p HD', url: resolvedPlayUrl }],
+          downloadUrl: result.downloadUrl,
+        }));
+      } else if (attachTo === 'avatar') {
+        setNarAvatarUrl(result.streamUrl || result.url);
+      } else if (typeof attachTo === 'object' && attachTo.kind === 'episode') {
+        setEditingTitle((prev) => {
+          const seasons = [...(prev.seasons || [])];
+          const season = seasons[attachTo.seasonIdx];
+          if (!season) return prev;
+          const episodes = [...season.episodes];
+          const ep = episodes[attachTo.epIdx];
+          if (!ep) return prev;
+          episodes[attachTo.epIdx] = {
+            ...ep,
+            videoSources: [{ quality: '1080p HD', url: resolvedPlayUrl }],
+            downloadUrl: result.downloadUrl,
+          };
+          seasons[attachTo.seasonIdx] = { ...season, episodes };
+          return { ...prev, seasons };
+        });
+      }
+
+      if (result.directStreamingSupported) {
+        setStatusMsg(
+          `Uploaded ${file.name} to MediaFire (${result.quickKey}). Stream & download URLs saved.`
+        );
+      } else {
+        setStatusMsg(
+          `Uploaded ${file.name} to MediaFire (${result.quickKey}). Download URL is ready, but MediaFire did not return a direct_download streaming URL for this file.`
+        );
+      }
+
+      await Promise.all([loadOverview(), loadMediaFireStatus()]);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'MediaFire upload failed.');
+    } finally {
+      setUploadingFile(false);
+      setUploadTargetLabel('');
+    }
+  };
+
+  const handleRefreshMediaFireLinks = async (quickKey: string) => {
+    setRefreshingQuickKey(quickKey);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const res = await apiRequest<{
+        ok: boolean;
+        streamUrl: string | null;
+        downloadUrl: string;
+        info: { filename: string; directDownloadUrl?: string | null };
+      }>(`/api/admin/mediafire/files/${encodeURIComponent(quickKey)}/refresh`, {
+        method: 'POST',
+      });
+      setStatusMsg(
+        res.streamUrl
+          ? `Refreshed links for ${res.info.filename} (${quickKey}). Direct streaming & download ready.`
+          : `Refreshed ${res.info.filename} (${quickKey}). Download link updated; MediaFire did not provide a direct streaming link.`
+      );
+      await Promise.all([loadOverview(), loadMediaFireStatus()]);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to refresh MediaFire streaming/download links.'
+      );
+    } finally {
+      setRefreshingQuickKey(null);
+    }
+  };
+
+  const handleConfirmDeleteMediaFire = async (quickKey: string) => {
+    setDeletingQuickKey(quickKey);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      await apiRequest(`/api/admin/mediafire/files/${encodeURIComponent(quickKey)}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ confirm: true }),
+      });
+      setPendingDeleteQuickKey(null);
+      setStatusMsg(`Deleted remote MediaFire file ${quickKey}.`);
+      await Promise.all([loadOverview(), loadMediaFireStatus()]);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Failed to delete remote MediaFire file.'
+      );
+    } finally {
+      setDeletingQuickKey(null);
+    }
+  };
+
+  const applyMediaRecordToEditingTitle = (m: MediaFileRecord) => {
+    const isImage = m.mimeType.startsWith('image/');
+    const resolvedStream =
+      m.streamUrl || (m.storageProvider === 'mediafire' && m.remoteId ? `/api/mediafire/stream/${m.remoteId}` : `/api/media/${m.id}`);
+    const resolvedDownload =
+      m.downloadUrl || (m.storageProvider === 'mediafire' && m.remoteId ? `/api/mediafire/download/${m.remoteId}` : '');
+
+    if (isImage) {
+      setEditingTitle((prev) => ({ ...prev, posterUrl: resolvedStream }));
+      setStatusMsg(`Attached ${m.originalName} as poster image in Catalog editor.`);
+    } else {
+      setEditingTitle((prev) => ({
+        ...prev,
+        videoSources: [{ quality: '1080p HD', url: resolvedStream }],
+        downloadUrl: resolvedDownload || prev.downloadUrl,
+      }));
+      setStatusMsg(`Attached ${m.originalName} as movie video & download link in Catalog editor.`);
+    }
+    setTab('catalog');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const addSeasonToEditing = () => {
+    const existing = editingTitle.seasons || [];
+    const nextNum = existing.length + 1;
+    const nextSeason: Season = {
+      id: `ssn_${Date.now()}_${nextNum}`,
+      seasonNumber: nextNum,
+      title: `Season ${nextNum}`,
+      episodes: [
+        {
+          id: `ep_${Date.now()}_1`,
+          episodeNumber: 1,
+          title: 'Episode 1',
+          durationMinutes: 45,
+          videoSources: [{ quality: '1080p HD', url: '' }],
+        },
+      ],
+    };
+    setEditingTitle((prev) => ({ ...prev, seasons: [...existing, nextSeason] }));
+  };
+
+  const handleSaveNarrator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!narName.trim()) return;
+    await apiRequest('/api/admin/narrators', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: narName.trim(),
+        handle: narHandle.trim() || undefined,
+        bio: narBio.trim() || undefined,
+        specialtyGenres: narGenres
+          .split(',')
+          .map((g) => g.trim())
+          .filter(Boolean),
+        avatarUrl: narAvatarUrl.trim() || undefined,
+      }),
+    });
+    setNarName('');
+    setNarHandle('');
+    setNarBio('');
+    setNarAvatarUrl('');
+    setStatusMsg('Interpreter saved.');
+    await Promise.all([loadOverview(), onCatalogMutated()]);
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settingsDraft) return;
+    await apiRequest('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settingsDraft),
+    });
+    setStatusMsg('Platform settings saved.');
+    await Promise.all([loadOverview(), onCatalogMutated()]);
+  };
+
+  const handleExportJson = async () => {
+    const backup = await apiRequest<Record<string, unknown>>('/api/admin/export');
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `kegafilms-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const handleImportJson = async () => {
+    try {
+      const parsed = JSON.parse(importJsonText);
+      const res = await apiRequest<{ importedTitles: number; importedNarrators: number }>(
+        '/api/admin/import',
+        { method: 'POST', body: JSON.stringify(parsed) }
+      );
+      setImportJsonText('');
+      setStatusMsg(`Imported ${res.importedTitles} titles and ${res.importedNarrators} interpreters.`);
+      await Promise.all([loadOverview(), onCatalogMutated()]);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Invalid JSON payload.');
+    }
+  };
+
+  if (loading || !data) {
+    return (
+      <div className="min-h-screen bg-[#080808] pt-24 pb-24 px-4 sm:px-8 lg:px-12">
+        <div className="mx-auto max-w-[1440px] rounded-2xl border border-white/[0.08] bg-[#121216] p-8 text-sm text-zinc-400">
+          {errorMsg || 'Loading KEGAFILMS Admin Studio...'}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#080808] pt-24 pb-24">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 space-y-8">
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.2em] text-[#D6B46A] uppercase">
+              KEGAFILMS.NET Studio
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+              Admin Control Center
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={onBackToSite}
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-xs sm:text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Website</span>
+          </button>
+        </header>
+
+        {/* Sub-nav Tabs */}
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: 'catalog', label: `Catalog (${data.titles.length})`, icon: Film },
+            { id: 'interpreters', label: `Interpreters (${data.narrators.length})`, icon: Users },
+            { id: 'uploads', label: `Media & Cloud (${data.mediaFiles.length})`, icon: Upload },
+            { id: 'users', label: `Users & VIP (${data.vipRequests.length})`, icon: Shield },
+            { id: 'settings', label: 'Settings & Migration', icon: Settings },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id as typeof tab)}
+                className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs sm:text-sm font-semibold cursor-pointer ${
+                  active
+                    ? 'bg-[#E50914] text-white'
+                    : 'border border-white/10 bg-[#121216] text-zinc-300 hover:text-white'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {statusMsg && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs sm:text-sm text-emerald-300">
+            {statusMsg}
+          </div>
+        )}
+        {errorMsg && (
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs sm:text-sm text-red-300">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* TAB 1: CATALOG MANAGER */}
+        {tab === 'catalog' && (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <form
+              onSubmit={(e) => void handleSaveTitle(e)}
+              className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-6 lg:col-span-7"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-xl font-bold text-white">
+                  {editingTitle.id ? `Edit: ${editingTitle.title}` : 'Publish Movie or Series'}
+                </h2>
+                {editingTitle.id && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTitle(EMPTY_TITLE);
+                      setGenresText('Action');
+                    }}
+                    className="text-xs text-zinc-400 hover:text-white cursor-pointer"
+                  >
+                    + New Title
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">Title</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingTitle.title || ''}
+                    onChange={(e) => setEditingTitle((p) => ({ ...p, title: e.target.value }))}
+                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">Type</label>
+                  <select
+                    value={editingTitle.type || 'movie'}
+                    onChange={(e) =>
+                      setEditingTitle((p) => ({ ...p, type: e.target.value as 'movie' | 'series' }))
+                    }
+                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  >
+                    <option value="movie">Movie</option>
+                    <option value="series">TV Series</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">Year</label>
+                  <input
+                    type="number"
+                    value={editingTitle.year || 2026}
+                    onChange={(e) => setEditingTitle((p) => ({ ...p, year: Number(e.target.value) }))}
+                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">Minutes</label>
+                  <input
+                    type="number"
+                    value={editingTitle.durationMinutes || ''}
+                    onChange={(e) =>
+                      setEditingTitle((p) => ({ ...p, durationMinutes: Number(e.target.value) }))
+                    }
+                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">Interpreter</label>
+                  <select
+                    value={editingTitle.narratorId || ''}
+                    onChange={(e) => setEditingTitle((p) => ({ ...p, narratorId: e.target.value }))}
+                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  >
+                    <option value="">Select Interpreter</option>
+                    {data.narrators.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">Access Tier</label>
+                  <select
+                    value={editingTitle.accessTier || 'public'}
+                    onChange={(e) =>
+                      setEditingTitle((p) => ({ ...p, accessTier: e.target.value as 'public' | 'vip' }))
+                    }
+                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  >
+                    <option value="public">Public (Free)</option>
+                    <option value="vip">VIP Only</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs text-zinc-400">
+                  Categories / Genres (comma-separated: Action, Romance, Horror, Indian, Cartoon, Drama)
+                </label>
+                <input
+                  type="text"
+                  value={genresText}
+                  onChange={(e) => setGenresText(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs text-zinc-400">Synopsis</label>
+                <textarea
+                  rows={3}
+                  value={editingTitle.synopsis || ''}
+                  onChange={(e) => setEditingTitle((p) => ({ ...p, synopsis: e.target.value }))}
+                  className="w-full rounded-lg border border-white/10 bg-[#0A0A0D] p-3 text-sm text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">Poster Image URL or Upload</label>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={editingTitle.posterUrl || ''}
+                      onChange={(e) => setEditingTitle((p) => ({ ...p, posterUrl: e.target.value }))}
+                      placeholder="https://... or /api/media/..."
+                      className="h-10 min-w-[140px] flex-1 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                    />
+                    <label className="inline-flex h-10 items-center rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-white cursor-pointer hover:bg-white/10">
+                      Local
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleUploadMedia(f, 'poster');
+                        }}
+                      />
+                    </label>
+                    <label className="inline-flex h-10 items-center rounded-lg border border-sky-500/30 bg-sky-500/15 px-3 text-xs font-semibold text-sky-200 cursor-pointer hover:bg-sky-500/25">
+                      MediaFire
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleUploadToMediaFire(f, 'poster');
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">
+                    Video URL (MP4, HLS .m3u8, MediaFire, Google Drive, YouTube) or Upload
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={editingTitle.videoSources?.[0]?.url || ''}
+                      onChange={(e) =>
+                        setEditingTitle((p) => ({
+                          ...p,
+                          videoSources: [{ quality: '1080p HD', url: e.target.value }],
+                        }))
+                      }
+                      placeholder="https://... or /api/mediafire/stream/..."
+                      className="h-10 min-w-[140px] flex-1 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                    />
+                    <label className="inline-flex h-10 items-center rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-white cursor-pointer hover:bg-white/10">
+                      Local MP4
+                      <input
+                        type="file"
+                        accept="video/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleUploadMedia(f, 'video');
+                        }}
+                      />
+                    </label>
+                    <label className="inline-flex h-10 items-center rounded-lg border border-sky-500/30 bg-sky-500/15 px-3 text-xs font-semibold text-sky-200 cursor-pointer hover:bg-sky-500/25">
+                      MediaFire
+                      <input
+                        type="file"
+                        accept="video/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleUploadToMediaFire(f, 'video');
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs text-zinc-400">
+                  Download URL (Auto-filled on MediaFire upload or paste custom link)
+                </label>
+                <input
+                  type="text"
+                  value={editingTitle.downloadUrl || ''}
+                  onChange={(e) => setEditingTitle((p) => ({ ...p, downloadUrl: e.target.value }))}
+                  placeholder="/api/mediafire/download/<quickkey> or https://..."
+                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                />
+              </div>
+
+              {uploadingFile && (
+                <div className="space-y-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 p-3">
+                  <div className="flex items-center justify-between text-xs text-[#D6B46A]">
+                    <span>{uploadTargetLabel || 'Uploading media...'}</span>
+                    <span className="font-mono font-semibold">{uploadProgress}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full bg-sky-400 transition-all duration-200"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Series Seasons Builder */}
+              {editingTitle.type === 'series' && (
+                <div className="space-y-3 rounded-xl border border-white/10 bg-[#0A0A0D] p-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-[#D6B46A] uppercase">
+                      Seasons & Episodes ({editingTitle.seasons?.length || 0})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={addSeasonToEditing}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add Season</span>
+                    </button>
+                  </div>
+
+                  {(editingTitle.seasons || []).map((season, sIdx) => (
+                    <div key={season.id} className="space-y-2 border-t border-white/[0.06] pt-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-white">Season {season.seasonNumber}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextSeasons = [...(editingTitle.seasons || [])];
+                            const epNum = nextSeasons[sIdx].episodes.length + 1;
+                            nextSeasons[sIdx] = {
+                              ...nextSeasons[sIdx],
+                              episodes: [
+                                ...nextSeasons[sIdx].episodes,
+                                {
+                                  id: `ep_${Date.now()}_${epNum}`,
+                                  episodeNumber: epNum,
+                                  title: `Episode ${epNum}`,
+                                  durationMinutes: 45,
+                                  videoSources: [{ quality: '1080p HD', url: '' }],
+                                  downloadUrl: '',
+                                },
+                              ],
+                            };
+                            setEditingTitle((p) => ({ ...p, seasons: nextSeasons }));
+                          }}
+                          className="text-xs text-[#E50914] hover:underline cursor-pointer"
+                        >
+                          + Add Episode
+                        </button>
+                      </div>
+
+                      {season.episodes.map((ep, eIdx) => (
+                        <div key={ep.id} className="space-y-2 rounded-lg border border-white/[0.06] bg-[#121216] p-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <input
+                              type="text"
+                              value={ep.title}
+                              onChange={(e) => {
+                                const next = [...(editingTitle.seasons || [])];
+                                next[sIdx].episodes[eIdx] = { ...ep, title: e.target.value };
+                                setEditingTitle((p) => ({ ...p, seasons: next }));
+                              }}
+                              placeholder={`Episode ${ep.episodeNumber} title`}
+                              className="h-9 sm:col-span-4 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                            />
+                            <input
+                              type="text"
+                              value={ep.videoSources?.[0]?.url || ''}
+                              onChange={(e) => {
+                                const next = [...(editingTitle.seasons || [])];
+                                next[sIdx].episodes[eIdx] = {
+                                  ...ep,
+                                  videoSources: [{ quality: '1080p HD', url: e.target.value }],
+                                };
+                                setEditingTitle((p) => ({ ...p, seasons: next }));
+                              }}
+                              placeholder="Episode stream URL"
+                              className="h-9 sm:col-span-5 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                            />
+                            <label className="inline-flex h-9 sm:col-span-3 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/15 px-3 text-xs font-semibold text-sky-200 cursor-pointer hover:bg-sky-500/25">
+                              Upload MediaFire
+                              <input
+                                type="file"
+                                accept="video/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) {
+                                    void handleUploadToMediaFire(f, {
+                                      kind: 'episode',
+                                      seasonIdx: sIdx,
+                                      epIdx: eIdx,
+                                    });
+                                  }
+                                }}
+                              />
+                            </label>
+                          </div>
+                          <input
+                            type="text"
+                            value={ep.downloadUrl || ''}
+                            onChange={(e) => {
+                              const next = [...(editingTitle.seasons || [])];
+                              next[sIdx].episodes[eIdx] = {
+                                ...ep,
+                                downloadUrl: e.target.value,
+                              };
+                              setEditingTitle((p) => ({ ...p, seasons: next }));
+                            }}
+                            placeholder="Episode download URL (optional / auto-filled on MediaFire upload)"
+                            className="h-8 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-[11px] text-zinc-300"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* SEO URL & Player Skip Timings */}
+              <div className="space-y-3 rounded-xl border border-white/10 bg-[#0A0A0D] p-4">
+                <p className="text-xs font-semibold text-[#D6B46A]">
+                  SEO URL & Player Skip Timings (Optional)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-400">URL Slug</label>
+                    <input
+                      type="text"
+                      value={editingTitle.slug || ''}
+                      onChange={(e) => setEditingTitle((p) => ({ ...p, slug: e.target.value }))}
+                      placeholder="e.g. kigali-shadow"
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#121216] px-3 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-400">Skip Recap (s)</label>
+                    <input
+                      type="number"
+                      value={editingTitle.skipRecapSeconds || 0}
+                      onChange={(e) =>
+                        setEditingTitle((p) => ({ ...p, skipRecapSeconds: Number(e.target.value) }))
+                      }
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#121216] px-3 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-400">Skip Intro (s)</label>
+                    <input
+                      type="number"
+                      value={editingTitle.skipIntroSeconds || 0}
+                      onChange={(e) =>
+                        setEditingTitle((p) => ({ ...p, skipIntroSeconds: Number(e.target.value) }))
+                      }
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#121216] px-3 text-xs text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Placement Flags */}
+              <div className="flex flex-wrap gap-4 text-xs text-zinc-300">
+                {[
+                  { key: 'isPublished', label: 'Published' },
+                  { key: 'isSpotlight', label: 'Hero Spotlight' },
+                  { key: 'isTrending', label: 'Trending' },
+                  { key: 'isLatest', label: 'Latest' },
+                  { key: 'isPopular', label: 'Popular' },
+                ].map((flag) => (
+                  <label key={flag.key} className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editingTitle[flag.key as keyof TitleItem])}
+                      onChange={(e) =>
+                        setEditingTitle((p) => ({ ...p, [flag.key]: e.target.checked }))
+                      }
+                      className="accent-[#E50914]"
+                    />
+                    <span>{flag.label}</span>
+                  </label>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingTitle}
+                className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white hover:bg-[#c80812] disabled:opacity-50 cursor-pointer"
+              >
+                {savingTitle ? 'Saving...' : editingTitle.id ? 'Update Title' : 'Publish Title'}
+              </button>
+            </form>
+
+            {/* Existing Titles Table */}
+            <div className="space-y-3 lg:col-span-5">
+              <h2 className="font-display text-xl font-bold text-white">
+                Existing Catalog ({data.titles.length})
+              </h2>
+              <div className="space-y-2.5 max-h-[760px] overflow-y-auto pr-1">
+                {data.titles.map((t) => {
+                  const hasPlaceholder = (t.videoSources || []).some((s) =>
+                    (s.url || '').trim().startsWith('kega://')
+                  );
+                  return (
+                    <div
+                      key={t.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] p-3.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="font-display text-sm font-bold text-white truncate">{t.title}</p>
+                          {hasPlaceholder && (
+                            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                              Preview URL
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-zinc-400 tabular-nums">
+                          {t.type} · {t.year} · {t.accessTier.toUpperCase()} · {t.views} views
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEditTitle(t)}
+                        className="h-8 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-xs text-white hover:bg-white/10 cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteTitle(t.id)}
+                        aria-label={`Delete ${t.title}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: INTERPRETERS */}
+        {tab === 'interpreters' && (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <form
+              onSubmit={(e) => void handleSaveNarrator(e)}
+              className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-6 lg:col-span-5"
+            >
+              <h2 className="font-display text-xl font-bold text-white">Add / Update Interpreter</h2>
+              <input
+                type="text"
+                required
+                placeholder="Interpreter Name (e.g. Rocky Kimomo)"
+                value={narName}
+                onChange={(e) => setNarName(e.target.value)}
+                className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+              />
+              <input
+                type="text"
+                placeholder="Handle (e.g. @rocky)"
+                value={narHandle}
+                onChange={(e) => setNarHandle(e.target.value)}
+                className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+              />
+              <input
+                type="text"
+                placeholder="Specialty Genres (e.g. Action, Sci-Fi)"
+                value={narGenres}
+                onChange={(e) => setNarGenres(e.target.value)}
+                className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Avatar URL"
+                  value={narAvatarUrl}
+                  onChange={(e) => setNarAvatarUrl(e.target.value)}
+                  className="h-10 flex-1 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                />
+                <label className="inline-flex h-10 items-center rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs text-white cursor-pointer">
+                  Upload Photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleUploadMedia(f, 'avatar');
+                    }}
+                  />
+                </label>
+              </div>
+              <textarea
+                rows={3}
+                placeholder="Short bio..."
+                value={narBio}
+                onChange={(e) => setNarBio(e.target.value)}
+                className="w-full rounded-lg border border-white/10 bg-[#0A0A0D] p-3 text-sm text-white"
+              />
+              <button
+                type="submit"
+                className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white cursor-pointer"
+              >
+                Save Interpreter
+              </button>
+            </form>
+
+            <div className="space-y-3 lg:col-span-7">
+              <h2 className="font-display text-xl font-bold text-white">
+                Interpreters ({data.narrators.length})
+              </h2>
+              {data.narrators.map((n) => (
+                <div
+                  key={n.id}
+                  className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#121216] p-4"
+                >
+                  <div>
+                    <p className="font-display text-base font-bold text-white">
+                      {n.name} <span className="text-xs font-normal text-zinc-400">{n.handle}</span>
+                    </p>
+                    <p className="text-xs text-zinc-400">{n.specialtyGenres.join(' · ')}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void apiRequest(`/api/admin/narrators/${n.id}`, { method: 'DELETE' }).then(() =>
+                        loadOverview()
+                      );
+                    }}
+                    className="h-8 rounded-lg border border-red-500/20 bg-red-500/10 px-3 text-xs text-red-300 cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: MEDIA & CLOUD STORAGE */}
+        {tab === 'uploads' && (
+          <div className="space-y-6">
+            {/* MediaFire Cloud Storage Panel */}
+            <div className="rounded-2xl border border-sky-500/20 bg-[#121216] p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <HardDrive className="h-5 w-5 text-sky-400" />
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-white">
+                      MediaFire Cloud Storage (API v1.5)
+                    </h2>
+                    <p className="text-xs text-zinc-400">
+                      Server-side authenticated uploads, direct stream resolver, and download links.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {(() => {
+                    const mf = mediafireDetailStatus || data.mediafireStatus;
+                    if (!mf || !mf.configured) {
+                      return (
+                        <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300">
+                          Not Configured
+                        </span>
+                      );
+                    }
+                    if (mf.connected) {
+                      return (
+                        <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
+                          Connected: {mf.email}
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-300">
+                        Auth Failed
+                      </span>
+                    );
+                  })()}
+                  <button
+                    type="button"
+                    onClick={() => void loadMediaFireStatus()}
+                    disabled={loadingMediaFire}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${loadingMediaFire ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const mf = mediafireDetailStatus || data.mediafireStatus;
+                if (!mf || !mf.configured) {
+                  return (
+                    <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+                      Configure server environment variables{' '}
+                      <code className="font-mono text-amber-100">MEDIAFIRE_EMAIL</code>,{' '}
+                      <code className="font-mono text-amber-100">MEDIAFIRE_PASSWORD</code>,{' '}
+                      <code className="font-mono text-amber-100">MEDIAFIRE_APP_ID</code>, and{' '}
+                      <code className="font-mono text-amber-100">MEDIAFIRE_API_KEY</code> (optional{' '}
+                      <code className="font-mono text-amber-100">MEDIAFIRE_FOLDER_KEY</code>) to connect
+                      MediaFire storage securely on the server.
+                    </div>
+                  );
+                }
+                if (mf.error) {
+                  return (
+                    <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+                      MediaFire API error: {mf.error}
+                    </div>
+                  );
+                }
+                if (mf.connected) {
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0D] p-3.5 text-xs">
+                      <div>
+                        <p className="text-zinc-400">Account</p>
+                        <p className="font-semibold text-white">{mf.displayName || mf.email}</p>
+                      </div>
+                      <div>
+                        <p className="text-zinc-400">Storage Used</p>
+                        <p className="font-semibold text-white tabular-nums">
+                          {formatBytes(mf.usedStorageBytes || 0)}
+                          {mf.storageLimitBytes ? ` / ${formatBytes(mf.storageLimitBytes)}` : ''}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-zinc-400">Plan Tier</p>
+                        <p className="font-semibold text-white">
+                          {mf.isPremium ? 'Premium (Direct Links Enabled)' : 'Standard Account'}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+
+              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-sky-500/30 bg-[#0A0A0D] p-6 text-center hover:border-sky-400 cursor-pointer">
+                <Upload className="h-6 w-6 text-sky-400" />
+                <span className="mt-2 text-sm font-semibold text-white">
+                  Upload Movie, Episode, or Poster to MediaFire
+                </span>
+                <span className="mt-1 text-xs text-zinc-400">
+                  MP4, WebM, MOV, JPG, PNG, WebP (up to 250 MB). Automatically extracts QuickKey &
+                  links.
+                </span>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleUploadToMediaFire(f, 'standalone');
+                  }}
+                />
+              </label>
+
+              {uploadingFile && (
+                <div className="space-y-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 p-3">
+                  <div className="flex items-center justify-between text-xs text-[#D6B46A]">
+                    <span>{uploadTargetLabel || 'Uploading...'}</span>
+                    <span className="font-mono font-semibold">{uploadProgress}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full bg-sky-400 transition-all duration-200"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {lastMediaFireUpload && (
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-xs space-y-1.5">
+                  <p className="font-semibold text-emerald-300">
+                    Uploaded to MediaFire: {lastMediaFireUpload.record.originalName} (
+                    {formatBytes(lastMediaFireUpload.record.sizeBytes)})
+                  </p>
+                  <p className="font-mono text-zinc-300">
+                    QuickKey: {lastMediaFireUpload.quickKey} · Status:{' '}
+                    {lastMediaFireUpload.directStreamingSupported
+                      ? 'Direct Stream + Download Ready'
+                      : 'Download Link Only (Direct Stream Unavailable on Account/Link)'}
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => applyMediaRecordToEditingTitle(lastMediaFireUpload.record)}
+                      className="h-8 rounded-lg bg-[#E50914] px-3 text-xs font-semibold text-white cursor-pointer hover:bg-[#c80812]"
+                    >
+                      Attach to Catalog Editor
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Fallback Local / S3 / R2 Storage */}
+            <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Cloud className="h-5 w-5 text-[#D6B46A]" />
+                  <h2 className="font-display text-lg font-bold text-white">
+                    Local Fallback & Optional S3 / Backblaze B2 / Cloudflare R2
+                  </h2>
+                </div>
+                <span className="text-xs font-semibold text-zinc-300">
+                  {data.cloudStatus.connected
+                    ? `Connected: ${data.cloudStatus.bucket}`
+                    : 'Local Server Storage (data/uploads)'}
+                </span>
+              </div>
+              {data.cloudStatus.error && (
+                <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                  {data.cloudStatus.error}
+                </p>
+              )}
+
+              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/20 bg-[#0A0A0D] p-8 text-center hover:border-[#E50914] cursor-pointer">
+                <Upload className="h-7 w-7 text-[#E50914]" />
+                <span className="mt-2 text-sm font-semibold text-white">
+                  Click to upload MP4 video or Poster image directly to KEGAFILMS server
+                </span>
+                <span className="mt-1 text-xs text-zinc-400">
+                  Large MP4 files upload in chunks automatically.
+                </span>
+                <input
+                  type="file"
+                  accept="video/*,image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleUploadMedia(f);
+                  }}
+                />
+              </label>
+            </div>
+
+            {/* MediaFire Remote Folder Contents */}
+            {remoteMediaFireFiles.length > 0 && (
+              <div className="space-y-2.5">
+                <h3 className="font-display text-lg font-bold text-white">
+                  Remote MediaFire Account Files ({remoteMediaFireFiles.length})
+                </h3>
+                {remoteMediaFireFiles.map((rf) => (
+                  <div
+                    key={rf.quickKey}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/20 bg-[#121216] p-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-white truncate">{rf.filename}</p>
+                      <p className="font-mono text-xs text-zinc-400">
+                        QuickKey: {rf.quickKey} · {formatBytes(rf.sizeBytes)} · {rf.mimeType}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleRefreshMediaFireLinks(rf.quickKey)}
+                        disabled={refreshingQuickKey === rf.quickKey}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/15 px-3 text-xs font-medium text-sky-200 hover:bg-sky-500/25 disabled:opacity-50 cursor-pointer"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${
+                            refreshingQuickKey === rf.quickKey ? 'animate-spin' : ''
+                          }`}
+                        />
+                        <span>Sync / Refresh Links</span>
+                      </button>
+                      {pendingDeleteQuickKey === rf.quickKey ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleConfirmDeleteMediaFire(rf.quickKey)}
+                            disabled={deletingQuickKey === rf.quickKey}
+                            className="h-8 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                          >
+                            {deletingQuickKey === rf.quickKey ? 'Deleting...' : 'Confirm Delete'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPendingDeleteQuickKey(null)}
+                            className="h-8 rounded-lg border border-white/15 px-2.5 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteQuickKey(rf.quickKey)}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-500/20 bg-red-500/10 px-3 text-xs text-red-300 hover:bg-red-500/20 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete Remote</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Database Media Registry */}
+            <div className="space-y-2.5">
+              <h3 className="font-display text-lg font-bold text-white">
+                Media Registry ({data.mediaFiles.length})
+              </h3>
+              {data.mediaFiles.map((m) => {
+                const isMf = m.storageProvider === 'mediafire' && m.remoteId;
+                const displayUrl = isMf
+                  ? m.streamUrl || m.downloadUrl || `/api/mediafire/download/${m.remoteId}`
+                  : `/api/media/${m.id}`;
+
+                return (
+                  <div
+                    key={m.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] p-4"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-white truncate">{m.originalName}</p>
+                        <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-zinc-300">
+                          {m.storageProvider || 'local'}
+                        </span>
+                        {(m.storageProvider || 'local') === 'local' && m.availableOnDisk === false && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                            Missing on Disk
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono text-xs text-zinc-400 break-all">
+                        {displayUrl} · {formatBytes(m.sizeBytes)} · {m.mimeType}
+                        {isMf ? ` · QuickKey: ${m.remoteId}` : ''}
+                      </p>
+                      {isMf && !m.streamUrl && (
+                        <p className="text-[11px] text-amber-300">
+                          Direct streaming link not active — use Refresh Links or Download URL.
+                        </p>
+                      )}
+                      {(m.storageProvider || 'local') === 'local' && m.availableOnDisk === false && (
+                        <p className="text-[11px] text-amber-300/90">
+                          File binary not found in server uploads directory (record preserved; re-upload or migrate to MediaFire/R2).
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => applyMediaRecordToEditingTitle(m)}
+                        className="h-8 rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
+                      >
+                        {m.mimeType.startsWith('image/') ? 'Use as Poster' : 'Use as Movie Video'}
+                      </button>
+
+                      {isMf && m.remoteId && (
+                        <>
+                          {m.downloadUrl && (
+                            <a
+                              href={m.downloadUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/15 px-2.5 text-xs text-zinc-200 hover:text-white"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              <span>Download</span>
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void handleRefreshMediaFireLinks(m.remoteId!)}
+                            disabled={refreshingQuickKey === m.remoteId}
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2.5 text-xs text-sky-200 hover:bg-sky-500/25 disabled:opacity-50 cursor-pointer"
+                          >
+                            <RefreshCw
+                              className={`h-3.5 w-3.5 ${
+                                refreshingQuickKey === m.remoteId ? 'animate-spin' : ''
+                              }`}
+                            />
+                            <span>Refresh</span>
+                          </button>
+
+                          {pendingDeleteQuickKey === m.remoteId ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleConfirmDeleteMediaFire(m.remoteId!)}
+                                disabled={deletingQuickKey === m.remoteId}
+                                className="h-8 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                              >
+                                {deletingQuickKey === m.remoteId ? 'Deleting...' : 'Confirm Delete'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPendingDeleteQuickKey(null)}
+                                className="h-8 rounded-lg border border-white/15 px-2.5 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteQuickKey(m.remoteId!)}
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-500/20 bg-red-500/10 px-2.5 text-xs text-red-300 hover:bg-red-500/20 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Delete Remote</span>
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: USERS & VIP REQUESTS */}
+        {tab === 'users' && (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            <div className="space-y-3">
+              <h2 className="font-display text-xl font-bold text-white">
+                VIP Requests ({data.vipRequests.length})
+              </h2>
+              {data.vipRequests.length === 0 ? (
+                <p className="rounded-xl border border-white/[0.08] bg-[#121216] p-6 text-sm text-zinc-400">
+                  No pending VIP requests.
+                </p>
+              ) : (
+                data.vipRequests.map((vr) => (
+                  <div
+                    key={vr.id}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#121216] p-4"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-white">
+                        {vr.userName} ({vr.plan})
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        Ref: {vr.paymentReference} · Status: {vr.status}
+                      </p>
+                    </div>
+                    {vr.status === 'pending' && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void apiRequest(`/api/admin/vip-requests/${vr.id}/resolve`, {
+                              method: 'POST',
+                              body: JSON.stringify({ action: 'approve' }),
+                            }).then(() => loadOverview())
+                          }
+                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          <span>Approve</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="font-display text-xl font-bold text-white">
+                Registered Accounts ({data.users.length})
+              </h2>
+              {data.users.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] p-4"
+                >
+                  <div>
+                    <p className="text-sm font-bold text-white">{u.name}</p>
+                    <p className="text-xs text-zinc-400">
+                      {u.email} · {u.role} · VIP: {u.vipStatus} · {u.status}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void apiRequest(`/api/admin/users/${u.id}`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({
+                            vipStatus: u.vipStatus === 'active' ? 'none' : 'active',
+                          }),
+                        }).then(() => loadOverview())
+                      }
+                      className="h-8 rounded-lg border border-white/15 px-3 text-xs text-white cursor-pointer"
+                    >
+                      Toggle VIP
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: SETTINGS & CATALOG MIGRATION */}
+        {tab === 'settings' && settingsDraft && (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <form
+              onSubmit={(e) => void handleSaveSettings(e)}
+              className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-6 lg:col-span-6"
+            >
+              <h2 className="font-display text-xl font-bold text-white">Platform Settings</h2>
+              <div>
+                <label className="mb-1 block text-xs text-zinc-400">Site Name</label>
+                <input
+                  type="text"
+                  value={settingsDraft.siteName}
+                  onChange={(e) => setSettingsDraft((s) => (s ? { ...s, siteName: e.target.value } : s))}
+                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-zinc-400">WhatsApp Support URL</label>
+                <input
+                  type="text"
+                  value={settingsDraft.whatsappUrl || ''}
+                  onChange={(e) => setSettingsDraft((s) => (s ? { ...s, whatsappUrl: e.target.value } : s))}
+                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-zinc-400">Instagram URL</label>
+                <input
+                  type="text"
+                  value={settingsDraft.instagramUrl || ''}
+                  onChange={(e) => setSettingsDraft((s) => (s ? { ...s, instagramUrl: e.target.value } : s))}
+                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                />
+              </div>
+              <div className="space-y-3 rounded-xl border border-white/10 bg-[#0A0A0D] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#D6B46A] uppercase">
+                      Google AdSense & ads.txt
+                    </p>
+                    <p className="text-[11px] text-zinc-400">
+                      Banners display only when enabled and paired with real AdSense ad unit slot IDs.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs text-zinc-200 cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settingsDraft.adsEnabled)}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => (s ? { ...s, adsEnabled: e.target.checked } : s))
+                      }
+                      className="accent-[#E50914]"
+                    />
+                    <span>Ads Enabled</span>
+                  </label>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">AdSense Client ID</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.adsenseClientId}
+                    onChange={(e) =>
+                      setSettingsDraft((s) => (s ? { ...s, adsenseClientId: e.target.value } : s))
+                    }
+                    placeholder="ca-pub-..."
+                    className="h-10 w-full rounded-lg border border-white/10 bg-[#121216] px-3 font-mono text-xs text-white"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs text-zinc-400">
+                      AdSense Banner Slot ID
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.bannerSlotId || ''}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => (s ? { ...s, bannerSlotId: e.target.value } : s))
+                      }
+                      placeholder="Paste real AdSense slot ID (blank = hidden)"
+                      className="h-10 w-full rounded-lg border border-white/10 bg-[#121216] px-3 font-mono text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-zinc-400">
+                      AdSense Inline Slot ID
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.inlineSlotId || ''}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => (s ? { ...s, inlineSlotId: e.target.value } : s))
+                      }
+                      placeholder="Paste optional inline slot ID"
+                      className="h-10 w-full rounded-lg border border-white/10 bg-[#121216] px-3 font-mono text-xs text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">ads.txt Content</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.adsTxtContent || ''}
+                    onChange={(e) =>
+                      setSettingsDraft((s) => (s ? { ...s, adsTxtContent: e.target.value } : s))
+                    }
+                    className="h-10 w-full rounded-lg border border-white/10 bg-[#121216] px-3 font-mono text-xs text-white"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white cursor-pointer"
+              >
+                Save Settings
+              </button>
+            </form>
+
+            <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-6 lg:col-span-6">
+              <div className="flex items-center gap-2">
+                <Database className="h-5 w-5 text-[#D6B46A]" />
+                <h2 className="font-display text-xl font-bold text-white">
+                  Base44 / Catalog Migration & Backup
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleExportJson()}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-xs font-semibold text-white cursor-pointer"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export Catalog JSON</span>
+              </button>
+              <textarea
+                rows={6}
+                value={importJsonText}
+                onChange={(e) => setImportJsonText(e.target.value)}
+                placeholder='{"titles": [...], "narrators": [...]}'
+                className="w-full rounded-lg border border-white/10 bg-[#0A0A0D] p-3 font-mono text-xs text-white"
+              />
+              <button
+                type="button"
+                onClick={() => void handleImportJson()}
+                className="h-10 rounded-lg border border-white/15 bg-white/[0.06] px-4 text-xs font-semibold text-white hover:bg-white/10 cursor-pointer"
+              >
+                Import Catalog JSON
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

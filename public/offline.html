@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080808" />
+    <title>Offline — KEGAFILMS</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #080808;
+        color: #ffffff;
+        font-family: system-ui, -apple-system, sans-serif;
+        padding: 24px;
+      }
+      .card {
+        max-width: 440px;
+        width: 100%;
+        background: #121212;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 32px;
+        text-align: center;
+      }
+      .brand {
+        font-weight: 800;
+        font-size: 20px;
+        letter-spacing: 0.08em;
+      }
+      .red { color: #E50914; }
+      .gold {
+        margin-top: 6px;
+        font-size: 11px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: #D6B46A;
+      }
+      h1 {
+        margin: 20px 0 10px;
+        font-size: 22px;
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #A3A3A3;
+      }
+      button {
+        border: 0;
+        border-radius: 10px;
+        background: #E50914;
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 14px;
+        padding: 12px 24px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">KEGA<span class="red">FILMS</span></div>
+      <div class="gold">The Home of Agasobanuye</div>
+      <h1>You are currently offline</h1>
+      <p>
+        KEGAFILMS requires an internet connection to stream videos and load fresh releases.
+        Reconnect and retry to resume watching.
+      </p>
+      <button type="button" onclick="window.location.reload()">Try Again</button>
+    </main>
+  </body>
+</html>
