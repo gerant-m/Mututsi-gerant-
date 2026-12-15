@@ -75,7 +75,7 @@ export const InterpreterDetailView: React.FC<InterpreterDetailViewProps> = ({
               </blockquote>
             )}
             <p className="text-xs text-zinc-400">
-              Specialties: {narrator.specialtyGenres.join(' · ')}
+              Specialties: {(Array.isArray(narrator.specialtyGenres) ? narrator.specialtyGenres : []).join(' · ')}
             </p>
           </div>
         </section>

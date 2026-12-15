@@ -35,7 +35,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const safeNotifications = Array.isArray(notifications) ? notifications : [];
+  const unreadCount = safeNotifications.filter((n) => !n.isRead).length;
 
   const navItems: Array<{ id: AppView; label: string }> = [
     { id: 'home', label: 'Home' },
@@ -187,7 +188,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#c80812] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <User className="h-4 w-4" aria-hidden="true" />
-              <span>{user ? user.name.split(' ')[0] : 'MY KEGA'}</span>
+              <span>{user ? (user.name || 'Member').split(' ')[0] : 'MY KEGA'}</span>
             </button>
           </div>
         </div>

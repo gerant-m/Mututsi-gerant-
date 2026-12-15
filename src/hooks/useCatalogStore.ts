@@ -39,13 +39,64 @@ interface CommunityResponse {
   movieRequests: MovieRequestItem[];
 }
 
-const DEFAULT_SETTINGS: SiteSettings = {
+export const DEFAULT_SETTINGS: SiteSettings = {
   siteName: 'KEGAFILMS.NET',
   tagline: 'Movies & Series in Kinyarwanda',
   adsEnabled: true,
   adsenseClientId: 'ca-pub-7019914801167413',
+  bannerSlotId: '',
+  inlineSlotId: '',
   homepageSections: [],
 };
+
+function normalizeTitle(raw: TitleItem): TitleItem {
+  return {
+    ...raw,
+    genres: Array.isArray(raw.genres) ? raw.genres : [],
+    videoSources: Array.isArray(raw.videoSources) ? raw.videoSources : [],
+    seasons: Array.isArray(raw.seasons)
+      ? raw.seasons.map((s) => ({
+          ...s,
+          episodes: Array.isArray(s.episodes)
+            ? s.episodes.map((ep) => ({
+                ...ep,
+                videoSources: Array.isArray(ep.videoSources) ? ep.videoSources : [],
+              }))
+            : [],
+        }))
+      : [],
+    views: typeof raw.views === 'number' && Number.isFinite(raw.views) ? raw.views : 0,
+    addedAt: typeof raw.addedAt === 'string' ? raw.addedAt : '',
+  };
+}
+
+function normalizeNarrator(raw: Narrator): Narrator {
+  return {
+    ...raw,
+    specialtyGenres: Array.isArray(raw.specialtyGenres) ? raw.specialtyGenres : [],
+  };
+}
+
+function normalizeSettings(raw: SiteSettings | null | undefined): SiteSettings {
+  if (!raw || typeof raw !== 'object') return DEFAULT_SETTINGS;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...raw,
+    homepageSections: Array.isArray(raw.homepageSections) ? raw.homepageSections : [],
+  };
+}
+
+function normalizeUser(raw: PublicUser | null | undefined): PublicUser | null {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    ...raw,
+    myList: Array.isArray(raw.myList) ? raw.myList : [],
+    watchLater: Array.isArray(raw.watchLater) ? raw.watchLater : [],
+    watchHistory: Array.isArray(raw.watchHistory) ? raw.watchHistory : [],
+    preferredGenres: Array.isArray(raw.preferredGenres) ? raw.preferredGenres : [],
+    preferredNarratorIds: Array.isArray(raw.preferredNarratorIds) ? raw.preferredNarratorIds : [],
+  };
+}
 
 export function useCatalogStore() {
   const [titles, setTitles] = useState<TitleItem[]>([]);
@@ -66,25 +117,39 @@ export function useCatalogStore() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const applyCatalogPayload = useCallback((data: CatalogResponse) => {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.titles) || !Array.isArray(data.narrators)) {
+      throw new Error('Invalid catalog payload received from KEGAFILMS API.');
+    }
+    setTitles(data.titles.map(normalizeTitle));
+    setNarrators(data.narrators.map(normalizeNarrator));
+    setSettings(normalizeSettings(data.settings));
+    setCollections(Array.isArray(data.collections) ? data.collections : []);
+    setSpotlightSelections(Array.isArray(data.spotlightSelections) ? data.spotlightSelections : []);
+    setRedCarpetPosts(Array.isArray(data.redCarpetPosts) ? data.redCarpetPosts : []);
+    setPremieres(Array.isArray(data.premieres) ? data.premieres : []);
+  }, []);
+
+  const applyCommunityPayload = useCallback((data: CommunityResponse) => {
+    if (!data || typeof data !== 'object') {
+      throw new Error('Invalid community payload received from KEGAFILMS API.');
+    }
+    setAwards(Array.isArray(data.awards) ? data.awards : []);
+    setRedCarpetPosts(Array.isArray(data.redCarpetPosts) ? data.redCarpetPosts : []);
+    setPremieres(Array.isArray(data.premieres) ? data.premieres : []);
+    setCollections(Array.isArray(data.collections) ? data.collections : []);
+    setMovieRequests(Array.isArray(data.movieRequests) ? data.movieRequests : []);
+  }, []);
+
   const refreshCatalog = useCallback(async () => {
     const data = await apiRequest<CatalogResponse>('/api/catalog');
-    setTitles(data.titles);
-    setNarrators(data.narrators);
-    setSettings(data.settings);
-    setCollections(data.collections);
-    setSpotlightSelections(data.spotlightSelections);
-    setRedCarpetPosts(data.redCarpetPosts);
-    setPremieres(data.premieres);
-  }, []);
+    applyCatalogPayload(data);
+  }, [applyCatalogPayload]);
 
   const refreshCommunity = useCallback(async () => {
     const data = await apiRequest<CommunityResponse>('/api/community');
-    setAwards(data.awards);
-    setRedCarpetPosts(data.redCarpetPosts);
-    setPremieres(data.premieres);
-    setCollections(data.collections);
-    setMovieRequests(data.movieRequests);
-  }, []);
+    applyCommunityPayload(data);
+  }, [applyCommunityPayload]);
 
   const refreshNotifications = useCallback(async (activeUser: PublicUser | null) => {
     if (!activeUser) {
@@ -93,7 +158,7 @@ export function useCatalogStore() {
     }
     try {
       const res = await apiRequest<{ notifications: NotificationItem[] }>('/api/notifications');
-      setNotifications(res.notifications);
+      setNotifications(Array.isArray(res?.notifications) ? res.notifications : []);
     } catch {
       setNotifications([]);
     }
@@ -108,25 +173,22 @@ export function useCatalogStore() {
         apiRequest<CatalogResponse>('/api/catalog'),
         apiRequest<CommunityResponse>('/api/community'),
       ]);
-      setUser(sessionData.user);
-      setAdminSetupRequired(sessionData.adminSetupRequired);
-      setPasscodeLoginEnabled(sessionData.passcodeLoginEnabled);
-      setTitles(catalogData.titles);
-      setNarrators(catalogData.narrators);
-      setSettings(catalogData.settings);
-      setCollections(catalogData.collections);
-      setSpotlightSelections(catalogData.spotlightSelections);
-      setRedCarpetPosts(catalogData.redCarpetPosts);
-      setPremieres(catalogData.premieres);
-      setAwards(communityData.awards);
-      setMovieRequests(communityData.movieRequests);
-      await refreshNotifications(sessionData.user);
+      if (!sessionData || typeof sessionData !== 'object' || !('adminSetupRequired' in sessionData)) {
+        throw new Error('Invalid session payload received from KEGAFILMS API.');
+      }
+      const normalizedUser = normalizeUser(sessionData.user);
+      setUser(normalizedUser);
+      setAdminSetupRequired(Boolean(sessionData.adminSetupRequired));
+      setPasscodeLoginEnabled(Boolean(sessionData.passcodeLoginEnabled));
+      applyCatalogPayload(catalogData);
+      applyCommunityPayload(communityData);
+      await refreshNotifications(normalizedUser);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load KEGAFILMS catalog.');
     } finally {
       setLoading(false);
     }
-  }, [refreshNotifications]);
+  }, [applyCatalogPayload, applyCommunityPayload, refreshNotifications]);
 
   useEffect(() => {
     void refreshAll();
@@ -135,9 +197,10 @@ export function useCatalogStore() {
   const applyAuthenticatedUser = useCallback(
     async (nextUser: PublicUser, token?: string) => {
       if (token) setAuthToken(token);
-      setUser(nextUser);
+      const safeUser = normalizeUser(nextUser);
+      setUser(safeUser);
       setAdminSetupRequired(false);
-      await Promise.all([refreshCatalog(), refreshCommunity(), refreshNotifications(nextUser)]);
+      await Promise.all([refreshCatalog(), refreshCommunity(), refreshNotifications(safeUser)]);
     },
     [refreshCatalog, refreshCommunity, refreshNotifications]
   );
@@ -156,13 +219,14 @@ export function useCatalogStore() {
   const toggleMyList = useCallback(
     async (titleId: string): Promise<boolean> => {
       if (!user) return false;
-      const exists = user.myList.includes(titleId);
-      const nextList = exists ? user.myList.filter((id) => id !== titleId) : [...user.myList, titleId];
+      const myList = Array.isArray(user.myList) ? user.myList : [];
+      const exists = myList.includes(titleId);
+      const nextList = exists ? myList.filter((id) => id !== titleId) : [...myList, titleId];
       const res = await apiRequest<{ user: PublicUser }>('/api/profile', {
         method: 'PATCH',
         body: JSON.stringify({ myList: nextList }),
       });
-      setUser(res.user);
+      setUser(normalizeUser(res.user));
       return true;
     },
     [user]
@@ -171,15 +235,16 @@ export function useCatalogStore() {
   const toggleWatchLater = useCallback(
     async (titleId: string): Promise<boolean> => {
       if (!user) return false;
-      const exists = user.watchLater.includes(titleId);
+      const watchLater = Array.isArray(user.watchLater) ? user.watchLater : [];
+      const exists = watchLater.includes(titleId);
       const nextList = exists
-        ? user.watchLater.filter((id) => id !== titleId)
-        : [...user.watchLater, titleId];
+        ? watchLater.filter((id) => id !== titleId)
+        : [...watchLater, titleId];
       const res = await apiRequest<{ user: PublicUser }>('/api/profile', {
         method: 'PATCH',
         body: JSON.stringify({ watchLater: nextList }),
       });
-      setUser(res.user);
+      setUser(normalizeUser(res.user));
       return true;
     },
     [user]
@@ -188,7 +253,8 @@ export function useCatalogStore() {
   const recordWatchProgress = useCallback(
     async (titleId: string, progressSeconds: number, durationSeconds?: number, episodeId?: string) => {
       if (!user) return;
-      const filtered = user.watchHistory.filter(
+      const watchHistory = Array.isArray(user.watchHistory) ? user.watchHistory : [];
+      const filtered = watchHistory.filter(
         (h) => !(h.titleId === titleId && (h.episodeId || '') === (episodeId || ''))
       );
       const nextHistory = [
@@ -206,7 +272,7 @@ export function useCatalogStore() {
           method: 'PATCH',
           body: JSON.stringify({ watchHistory: nextHistory }),
         });
-        setUser(res.user);
+        setUser(normalizeUser(res.user));
       } catch {
         // ignore transient progress sync errors
       }
@@ -219,7 +285,9 @@ export function useCatalogStore() {
       const res = await apiRequest<{ ok: boolean; views: number }>(`/api/titles/${titleId}/view`, {
         method: 'POST',
       });
-      setTitles((prev) => prev.map((t) => (t.id === titleId ? { ...t, views: res.views } : t)));
+      if (typeof res?.views === 'number') {
+        setTitles((prev) => prev.map((t) => (t.id === titleId ? { ...t, views: res.views } : t)));
+      }
     } catch {
       // ignore view telemetry failure
     }

@@ -14,20 +14,20 @@ declare global {
 
 export const AdBanner: React.FC<AdBannerProps> = ({ settings, slotId }) => {
   const pushedRef = useRef(false);
-  const clientId = (settings.adsenseClientId || '').trim();
-  const activeSlot = (slotId || settings.bannerSlotId || '').trim();
+  const clientId = (settings?.adsenseClientId || '').trim();
+  const activeSlot = (slotId || settings?.bannerSlotId || '').trim();
 
   useEffect(() => {
-    if (!settings.adsEnabled || !clientId || !activeSlot || pushedRef.current) return;
+    if (!settings?.adsEnabled || !clientId || !activeSlot || pushedRef.current) return;
     pushedRef.current = true;
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } catch {
       // ignore adblock or preview environment
     }
-  }, [settings.adsEnabled, clientId, activeSlot]);
+  }, [settings?.adsEnabled, clientId, activeSlot]);
 
-  if (!settings.adsEnabled || !clientId || !activeSlot) {
+  if (!settings?.adsEnabled || !clientId || !activeSlot) {
     return null;
   }
 

@@ -117,18 +117,19 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   const activeDownloadUrl = explicitDownload || derivedDownload;
 
   const relatedTitles = useMemo(() => {
+    const baseGenres = Array.isArray(freshTitle.genres) ? freshTitle.genres : [];
     return allTitles
       .filter(
         (t) =>
           t.id !== freshTitle.id &&
           (t.narratorId === freshTitle.narratorId ||
-            t.genres.some((g) => freshTitle.genres.includes(g)))
+            (Array.isArray(t.genres) ? t.genres : []).some((g) => baseGenres.includes(g)))
       )
       .slice(0, 6);
   }, [allTitles, freshTitle]);
 
-  const inMyList = Boolean(user?.myList.includes(freshTitle.id));
-  const inWatchLater = Boolean(user?.watchLater.includes(freshTitle.id));
+  const inMyList = Boolean(user?.myList?.includes(freshTitle.id));
+  const inWatchLater = Boolean(user?.watchLater?.includes(freshTitle.id));
 
   const submitComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -238,7 +239,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 </>
               )}
               <span aria-hidden="true">·</span>
-              <span>{freshTitle.views.toLocaleString()} views</span>
+              <span>{(freshTitle.views ?? 0).toLocaleString()} views</span>
               {freshTitle.accessTier === 'vip' && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -252,7 +253,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
             </h1>
 
             <p className="text-sm text-zinc-400">
-              {freshTitle.genres.join(' · ')}
+              {(Array.isArray(freshTitle.genres) ? freshTitle.genres : []).join(' · ')}
             </p>
 
             {narrator && (
@@ -476,7 +477,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   key={rel.id}
                   title={rel}
                   narrator={narrators.find((n) => n.id === rel.narratorId)}
-                  inMyList={user?.myList.includes(rel.id)}
+                  inMyList={Boolean(user?.myList?.includes(rel.id))}
                   onSelect={onSelectTitle}
                   onPlay={onSelectTitle}
                   onToggleMyList={onToggleMyList}

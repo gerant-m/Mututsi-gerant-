@@ -27,10 +27,10 @@ export const Footer: React.FC<FooterProps> = ({
               The Home of Agasobanuye
             </p>
             <p className="max-w-sm text-sm text-zinc-400 leading-relaxed">
-              {settings.tagline || 'Movies & Series in Kinyarwanda'} — Stream curated films, multi-season series, and Rwanda’s top Kinyarwanda film interpreters.
+              {settings?.tagline || 'Movies & Series in Kinyarwanda'} — Stream curated films, multi-season series, and Rwanda’s top Kinyarwanda film interpreters.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              {settings.whatsappUrl && (
+              {settings?.whatsappUrl && (
                 <a
                   href={settings.whatsappUrl}
                   target="_blank"
@@ -40,7 +40,7 @@ export const Footer: React.FC<FooterProps> = ({
                   WhatsApp Support
                 </a>
               )}
-              {settings.instagramUrl && (
+              {settings?.instagramUrl && (
                 <a
                   href={settings.instagramUrl}
                   target="_blank"
@@ -96,7 +96,7 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
 
         <div className="mt-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-t border-white/[0.06] pt-6 text-xs text-zinc-500">
-          <span>© {new Date().getFullYear()} {settings.siteName || 'KEGAFILMS.NET'}. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} {settings?.siteName || 'KEGAFILMS.NET'}. All rights reserved.</span>
           <span>Movies & Series in Kinyarwanda</span>
         </div>
       </div>

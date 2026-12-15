@@ -120,7 +120,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                   <span>{activeTitle.maturityRating}</span>
                 </>
               )}
-              {activeTitle.genres.length > 0 && (
+              {Array.isArray(activeTitle.genres) && activeTitle.genres.length > 0 && (
                 <>
                   <span aria-hidden="true" className="text-zinc-600">·</span>
                   <span className="text-zinc-400">{activeTitle.genres.slice(0, 3).join(' / ')}</span>
@@ -147,7 +147,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
                       className="flex h-full w-full items-center justify-center text-xs font-bold text-white"
                       style={{ backgroundColor: narrator.accentColor || '#E50914' }}
                     >
-                      {narrator.name.slice(0, 2).toUpperCase()}
+                      {(narrator.name || 'KA').slice(0, 2).toUpperCase()}
                     </div>
                   )}
                 </div>

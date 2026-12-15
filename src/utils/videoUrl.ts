@@ -1,3 +1,5 @@
+import { resolveApiUrl } from '../lib/api';
+
 export type ParsedVideoSource =
   | { kind: 'iframe'; embedUrl: string; provider: 'drive' | 'youtube' | 'bunny' | 'embed' }
   | { kind: 'hls'; streamUrl: string }
@@ -7,7 +9,7 @@ export type ParsedVideoSource =
 export function sanitizeMediaUrl(raw?: string | null): string {
   const trimmed = (raw || '').trim();
   if (!trimmed) return '';
-  if (trimmed.startsWith('/')) return trimmed;
+  if (trimmed.startsWith('/')) return resolveApiUrl(trimmed);
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
@@ -23,7 +25,7 @@ export function extractMediaFireQuickKey(raw?: string | null): string | null {
   const trimmed = (raw || '').trim();
   if (!trimmed) return null;
 
-  const internalMatch = trimmed.match(/^\/api\/mediafire\/(?:stream|download)\/([a-zA-Z0-9_-]{6,64})/);
+  const internalMatch = trimmed.match(/\/api\/mediafire\/(?:stream|download)\/([a-zA-Z0-9_-]{6,64})/);
   if (internalMatch?.[1]) return internalMatch[1];
 
   try {
@@ -46,7 +48,7 @@ export function extractMediaFireQuickKey(raw?: string | null): string | null {
 export function deriveMediaFireDownloadUrl(urls: Array<string | undefined | null>): string {
   for (const url of urls) {
     const qk = extractMediaFireQuickKey(url);
-    if (qk) return `/api/mediafire/download/${encodeURIComponent(qk)}`;
+    if (qk) return resolveApiUrl(`/api/mediafire/download/${encodeURIComponent(qk)}`);
   }
   return '';
 }
@@ -68,11 +70,11 @@ export function parseVideoUrl(raw?: string | null): ParsedVideoSource {
     return { kind: 'unavailable', reason: 'Invalid or unsupported video URL.' };
   }
 
-  if (safeUrl.startsWith('/api/mediafire/stream/')) {
+  if (trimmed.startsWith('/api/mediafire/stream/')) {
     return { kind: 'video', streamUrl: safeUrl, provider: 'mediafire' };
   }
 
-  if (safeUrl.startsWith('/api/media/') || safeUrl.startsWith('/api/cloud-media/')) {
+  if (trimmed.startsWith('/api/media/') || trimmed.startsWith('/api/cloud-media/')) {
     return { kind: 'video', streamUrl: safeUrl, provider: 'local' };
   }
 
@@ -80,6 +82,13 @@ export function parseVideoUrl(raw?: string | null): ParsedVideoSource {
     const u = new URL(safeUrl, window.location.origin);
     const host = u.hostname.toLowerCase();
     const pathname = u.pathname.toLowerCase();
+
+    if (pathname.startsWith('/api/mediafire/stream/')) {
+      return { kind: 'video', streamUrl: safeUrl, provider: 'mediafire' };
+    }
+    if (pathname.startsWith('/api/media/') || pathname.startsWith('/api/cloud-media/')) {
+      return { kind: 'video', streamUrl: safeUrl, provider: 'local' };
+    }
 
     // Never pass a MediaFire HTML sharing page directly to <video>; route via MediaFire API stream resolver
     if (host === 'mediafire.com' || host.endsWith('.mediafire.com')) {
@@ -90,7 +99,7 @@ export function parseVideoUrl(raw?: string | null): ParsedVideoSource {
       if (quickKey) {
         return {
           kind: 'video',
-          streamUrl: `/api/mediafire/stream/${encodeURIComponent(quickKey)}`,
+          streamUrl: resolveApiUrl(`/api/mediafire/stream/${encodeURIComponent(quickKey)}`),
           provider: 'mediafire',
         };
       }

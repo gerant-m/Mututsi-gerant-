@@ -16,7 +16,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
-import { apiRequest, getAuthToken } from '../lib/api';
+import { apiRequest, getAuthToken, resolveApiUrl } from '../lib/api';
 import type {
   MediaFileRecord,
   Narrator,
@@ -166,7 +166,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     setErrorMsg(null);
     try {
       const res = await apiRequest<AdminOverviewResponse>('/api/admin/overview');
-      setData(res);
+      setData({
+        ...res,
+        titles: Array.isArray(res.titles) ? res.titles : [],
+        narrators: Array.isArray(res.narrators) ? res.narrators : [],
+        users: Array.isArray(res.users) ? res.users : [],
+        vipRequests: Array.isArray(res.vipRequests) ? res.vipRequests : [],
+        mediaFiles: Array.isArray(res.mediaFiles) ? res.mediaFiles : [],
+      });
       setSettingsDraft(res.settings);
       if (res.mediafireStatus) {
         setMediafireDetailStatus(res.mediafireStatus);
@@ -280,14 +287,22 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         };
         if (token) headers.Authorization = `Bearer ${token}`;
 
-        const res = await fetch('/api/admin/upload', {
+        const res = await fetch(resolveApiUrl('/api/admin/upload'), {
           method: 'POST',
           headers,
           body: file,
           credentials: 'include',
         });
-        const json = (await res.json()) as { url?: string; error?: string };
-        if (!res.ok || !json.url) throw new Error(json.error || 'Upload failed.');
+        const rawText = await res.text();
+        let json: { url?: string; error?: string } = {};
+        try {
+          json = JSON.parse(rawText || '{}') as { url?: string; error?: string };
+        } catch {
+          json = {};
+        }
+        if (!res.ok || !json.url) {
+          throw new Error(json.error || `Upload failed (${res.status}).`);
+        }
         resultUrl = json.url;
         setUploadProgress(100);
       } else {
@@ -306,7 +321,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
             'X-Requested-With': 'KEGAFILMS',
           };
           if (token) chunkHeaders.Authorization = `Bearer ${token}`;
-          const chunkRes = await fetch('/api/admin/upload/chunk', {
+          const chunkRes = await fetch(resolveApiUrl('/api/admin/upload/chunk'), {
             method: 'POST',
             headers: chunkHeaders,
             body: slice,
@@ -398,7 +413,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
       const token = getAuthToken();
       const result = await new Promise<MediaFireUploadResult>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/admin/mediafire/upload', true);
+        xhr.open('POST', resolveApiUrl('/api/admin/mediafire/upload'), true);
         xhr.withCredentials = true;
         xhr.setRequestHeader('Content-Type', mimeType);
         xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
@@ -1163,7 +1178,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                           )}
                         </div>
                         <p className="text-xs text-zinc-400 tabular-nums">
-                          {t.type} · {t.year} · {t.accessTier.toUpperCase()} · {t.views} views
+                          {t.type} · {t.year} · {(t.accessTier || 'public').toUpperCase()} · {t.views ?? 0} views
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -1270,7 +1285,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                     <p className="font-display text-base font-bold text-white">
                       {n.name} <span className="text-xs font-normal text-zinc-400">{n.handle}</span>
                     </p>
-                    <p className="text-xs text-zinc-400">{n.specialtyGenres.join(' · ')}</p>
+                    <p className="text-xs text-zinc-400">
+                      {(Array.isArray(n.specialtyGenres) ? n.specialtyGenres : []).join(' · ')}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -1613,7 +1630,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         <>
                           {m.downloadUrl && (
                             <a
-                              href={m.downloadUrl}
+                              href={resolveApiUrl(m.downloadUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/15 px-2.5 text-xs text-zinc-200 hover:text-white"

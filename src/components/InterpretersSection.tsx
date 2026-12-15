@@ -57,8 +57,9 @@ export const InterpretersSection: React.FC<InterpretersSectionProps> = ({
                     className="flex h-full w-full items-center justify-center font-display text-lg font-bold text-white"
                     style={{ backgroundColor: nar.accentColor || '#E50914' }}
                   >
-                    {nar.name
+                    {(nar.name || 'KA')
                       .split(' ')
+                      .filter(Boolean)
                       .map((p) => p[0])
                       .slice(0, 2)
                       .join('')
@@ -78,7 +79,7 @@ export const InterpretersSection: React.FC<InterpretersSectionProps> = ({
                   {nar.handle} · <span className="tabular-nums">{count} {count === 1 ? 'Title' : 'Titles'}</span>
                 </p>
                 <p className="text-xs text-zinc-500 line-clamp-1">
-                  {nar.specialtyGenres.join(' / ')}
+                  {(Array.isArray(nar.specialtyGenres) ? nar.specialtyGenres : []).join(' / ')}
                 </p>
               </div>
             </button>

@@ -446,8 +446,10 @@ export const AccountView: React.FC<AccountViewProps> = ({
     );
   }
 
-  const savedTitles = titles.filter((t) => user.myList.includes(t.id));
-  const watchLaterTitles = titles.filter((t) => user.watchLater.includes(t.id));
+  const myListIds = Array.isArray(user.myList) ? user.myList : [];
+  const watchLaterIds = Array.isArray(user.watchLater) ? user.watchLater : [];
+  const savedTitles = titles.filter((t) => myListIds.includes(t.id));
+  const watchLaterTitles = titles.filter((t) => watchLaterIds.includes(t.id));
 
   return (
     <div className="min-h-screen bg-[#080808] pt-24 pb-24">
@@ -508,10 +510,10 @@ export const AccountView: React.FC<AccountViewProps> = ({
                   : 'Upgrade to VIP Membership'}
             </h2>
             <p className="text-sm text-zinc-300 leading-relaxed">
-              {settings.vipNoticeText ||
+              {settings?.vipNoticeText ||
                 'VIP membership unlocks exclusive Kinyarwanda Agasobanuye premieres, VIP series seasons, and 1080p / 480p access.'}
             </p>
-            {settings.whatsappUrl && (
+            {settings?.whatsappUrl && (
               <a
                 href={settings.whatsappUrl}
                 target="_blank"
@@ -614,7 +616,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                   key={item.id}
                   title={item}
                   narrator={narrators.find((n) => n.id === item.narratorId)}
-                  inMyList={user.myList.includes(item.id)}
+                  inMyList={myListIds.includes(item.id)}
                   onSelect={onSelectTitle}
                   onPlay={onPlayTitle}
                   onToggleMyList={onToggleMyList}

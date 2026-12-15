@@ -54,13 +54,15 @@ After configuring these variables and restarting the server, open **Admin Studio
 
 ---
 
-## 3. Cloudflare Compatibility (DNS, SSL, Caching, and Optional R2)
-Use Cloudflare in front of your persistent Node.js origin:
-1. **DNS & SSL:** Point `kegafilms.net` (proxied orange cloud) to your Node.js host IP/hostname and set SSL/TLS mode to **Full (strict)**.
-2. **Cache Rules (Critical):** Create a Cloudflare Cache Rule to **Bypass cache** for:
-   - `/api/*` (protects VIP checks, auth sessions, Admin Studio, and signed redirects)
-   - `/ads.txt` (ensures live AdSense updates take effect immediately)
-3. **Upload Limits:** Cloudflare Free/Pro proxy enforces a 100 MB request body cap on proxied uploads. For uploads >100 MB, either upload via your origin admin domain (DNS-only / Cloudflare Tunnel / direct origin) or enable **Cloudflare R2** (`S3_ENDPOINT`, `S3_REGION=auto`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`) for direct presigned browser-to-R2 uploads.
+## 3. Cloudflare Compatibility (Workers, DNS, SSL, Caching, and Optional R2)
+KEGAFILMS includes `wrangler.toml` and `cloudflare/worker.ts` for Cloudflare Workers Static Assets deployments:
+- **Worker Entry Point:** `cloudflare/worker.ts` (`run_worker_first = ["/api/*", "/ads.txt"]`) ensures `/api/*` requests are never hijacked by SPA `index.html` fallback.
+- **Required Backend Connection (Choose One):**
+  1. **Cloudflare Worker Proxy (Recommended):** Set `BACKEND_ORIGIN` in Cloudflare Worker **Variables and Secrets** (e.g. `https://api.kegafilms.net`) pointing to your persistent Node.js `server.ts` instance. All `/api/*` and `/ads.txt` requests stay same-origin.
+  2. **Direct Cross-Origin API:** Set `VITE_API_BASE_URL` during the Cloudflare build (e.g. `https://api.kegafilms.net`) and set `CORS_ORIGIN=https://kegafilms.net,https://<your-worker>.workers.dev` on the Node.js server.
+- **DNS & SSL (Origin Proxy Mode):** Point `kegafilms.net` (proxied orange cloud) to your Node.js host and set SSL/TLS mode to **Full (strict)**.
+- **Cache Rules (Critical):** Create a Cloudflare Cache Rule to **Bypass cache** for `/api/*` (protects VIP checks, auth sessions, Admin Studio, and signed redirects) and `/ads.txt`.
+- **Upload Limits:** Cloudflare Free/Pro proxy enforces a 100 MB request body cap on proxied uploads. For uploads >100 MB, either upload via your origin admin domain or enable **Cloudflare R2** (`S3_ENDPOINT`, `S3_REGION=auto`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`).
 
 ---
 

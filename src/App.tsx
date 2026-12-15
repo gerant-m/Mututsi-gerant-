@@ -5,7 +5,6 @@ import { AdminStudioView } from './components/AdminStudioView';
 import { CategoryBrowseBar } from './components/CategoryBrowseBar';
 import { CinemaShelf } from './components/CinemaShelf';
 import { CommunityView } from './components/CommunityView';
-import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { HeroBanner } from './components/HeroBanner';
 import { InterpreterDetailView } from './components/InterpreterDetailView';
@@ -84,7 +83,7 @@ export function App() {
   const progressMap = useMemo(() => {
     const map = new Map<string, number>();
     if (!user) return map;
-    for (const h of user.watchHistory) {
+    for (const h of user.watchHistory || []) {
       if (h.durationSeconds && h.durationSeconds > 0) {
         map.set(h.titleId, Math.round((h.progressSeconds / h.durationSeconds) * 100));
       }
@@ -93,10 +92,11 @@ export function App() {
   }, [user]);
 
   const continueWatchingTitles = useMemo(() => {
-    if (!user || user.watchHistory.length === 0) return [];
+    const history = user?.watchHistory || [];
+    if (!user || history.length === 0) return [];
     const seen = new Set<string>();
     const list: TitleItem[] = [];
-    for (const item of user.watchHistory) {
+    for (const item of history) {
       if (seen.has(item.titleId)) continue;
       const found = titles.find((t) => t.id === item.titleId);
       if (found) {
@@ -112,9 +112,10 @@ export function App() {
     const list = titles.filter((item) => {
       if (activeView === 'movies' && item.type !== 'movie') return false;
       if (activeView === 'series' && item.type !== 'series') return false;
+      const genres = Array.isArray(item.genres) ? item.genres : [];
       if (
         selectedCategory !== 'All' &&
-        !item.genres.some((g) => g.toLowerCase() === selectedCategory.toLowerCase())
+        !genres.some((g) => g.toLowerCase() === selectedCategory.toLowerCase())
       ) {
         return false;
       }
@@ -122,22 +123,22 @@ export function App() {
         return false;
       }
       if (q) {
-        const narName = narrators.find((n) => n.id === item.narratorId)?.name.toLowerCase() || '';
-        const matchesTitle = item.title.toLowerCase().includes(q);
+        const narName = (narrators.find((n) => n.id === item.narratorId)?.name || '').toLowerCase();
+        const matchesTitle = (item.title || '').toLowerCase().includes(q);
         const matchesNar = narName.includes(q);
-        const matchesGenre = item.genres.some((g) => g.toLowerCase().includes(q));
+        const matchesGenre = genres.some((g) => g.toLowerCase().includes(q));
         if (!matchesTitle && !matchesNar && !matchesGenre) return false;
       }
       return true;
     });
 
     if (sortBy === 'popular') {
-      return [...list].sort((a, b) => b.views - a.views);
+      return [...list].sort((a, b) => (b.views || 0) - (a.views || 0));
     }
     if (sortBy === 'alpha') {
-      return [...list].sort((a, b) => a.title.localeCompare(b.title));
+      return [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
     }
-    return [...list].sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    return [...list].sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''));
   }, [titles, narrators, activeView, selectedCategory, selectedNarratorId, searchQuery, sortBy]);
 
   const isFiltering =
@@ -151,17 +152,17 @@ export function App() {
   );
 
   const trendingTitles = useMemo(
-    () => titles.filter((t) => t.isTrending || t.views > 0).sort((a, b) => b.views - a.views),
+    () => titles.filter((t) => t.isTrending || (t.views || 0) > 0).sort((a, b) => (b.views || 0) - (a.views || 0)),
     [titles]
   );
 
   const latestTitles = useMemo(
-    () => [...titles].sort((a, b) => b.addedAt.localeCompare(a.addedAt)),
+    () => [...titles].sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || '')),
     [titles]
   );
 
   const popularMovies = useMemo(
-    () => titles.filter((t) => t.type === 'movie').sort((a, b) => b.views - a.views),
+    () => titles.filter((t) => t.type === 'movie').sort((a, b) => (b.views || 0) - (a.views || 0)),
     [titles]
   );
 
@@ -169,13 +170,13 @@ export function App() {
     () =>
       titles
         .filter((t) => t.type === 'movie')
-        .sort((a, b) => b.views - a.views || Number(Boolean(b.isTrending)) - Number(Boolean(a.isTrending)))
+        .sort((a, b) => (b.views || 0) - (a.views || 0) || Number(Boolean(b.isTrending)) - Number(Boolean(a.isTrending)))
         .slice(0, 10),
     [titles]
   );
 
   const popularSeries = useMemo(
-    () => titles.filter((t) => t.type === 'series').sort((a, b) => b.views - a.views),
+    () => titles.filter((t) => t.type === 'series').sort((a, b) => (b.views || 0) - (a.views || 0)),
     [titles]
   );
 
@@ -183,10 +184,9 @@ export function App() {
     ? narrators.find((n) => n.id === inspectInterpreterId) || null
     : null;
 
-  const myListIds = user?.myList || [];
+  const myListIds = Array.isArray(user?.myList) ? user.myList : [];
 
   return (
-    <ErrorBoundary>
       <div className="min-h-screen bg-[#080808] text-zinc-100 flex flex-col">
         <Navbar
           activeView={activeView}
@@ -503,7 +503,6 @@ export function App() {
           onNavigate={handleNavigate}
         />
       </div>
-    </ErrorBoundary>
   );
 }
 
