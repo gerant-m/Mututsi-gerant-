@@ -1,4 +1,4 @@
-name = "kegafilms-new"
+name = "mututsi-gerant"
 main = "cloudflare/worker.ts"
 compatibility_date = "2025-05-01"
 compatibility_flags = ["nodejs_compat"]
@@ -9,15 +9,13 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*", "/ads.txt"]
 
-# Required Cloudflare Bindings (configure in Cloudflare Dashboard -> Settings -> Bindings,
-# or uncomment below after running `npx wrangler d1 create kegafilms-db` & `npx wrangler r2 bucket create kegafilms-media`):
-#
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "kegafilms-db"
-# database_id = "<YOUR_D1_DATABASE_ID>"
-# migrations_dir = "migrations"
-#
+[[d1_databases]]
+binding = "DB"
+database_name = "kegafilms-db"
+database_id = "f2f0f785-ee5b-4caa-a2b0-97a6be9d937d"
+migrations_dir = "migrations"
+
+# Optional R2 Bucket Binding (uncomment after creating bucket `kegafilms-media` in R2):
 # [[r2_buckets]]
 # binding = "MEDIA_BUCKET"
 # bucket_name = "kegafilms-media"
