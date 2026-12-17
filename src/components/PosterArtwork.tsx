@@ -12,6 +12,25 @@ interface PosterArtworkProps {
   imgClassName?: string;
 }
 
+function resolvePosterImageSrc(raw?: string | null): string {
+  const safe = sanitizeMediaUrl(raw);
+  if (!safe) return '';
+  try {
+    const u = new URL(safe, window.location.origin);
+    const host = u.hostname.toLowerCase();
+    if (host === 'drive.google.com' || host === 'docs.google.com') {
+      const fileMatch = u.pathname.match(/\/file\/d\/([^/]+)/);
+      const id = fileMatch?.[1] || u.searchParams.get('id');
+      if (id) {
+        return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1000`;
+      }
+    }
+  } catch {
+    return safe;
+  }
+  return safe;
+}
+
 export const PosterArtwork: React.FC<PosterArtworkProps> = ({
   src,
   title,
@@ -20,7 +39,7 @@ export const PosterArtwork: React.FC<PosterArtworkProps> = ({
   className = '',
   imgClassName = 'h-full w-full object-cover',
 }) => {
-  const safeSrc = sanitizeMediaUrl(src);
+  const safeSrc = resolvePosterImageSrc(src);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {

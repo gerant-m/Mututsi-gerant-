@@ -658,8 +658,8 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
   if (loading || !data) {
     return (
-      <div className="min-h-screen bg-[#080808] pt-24 pb-24 px-4 sm:px-8 lg:px-12">
-        <div className="mx-auto max-w-[1440px] rounded-2xl border border-white/[0.08] bg-[#121216] p-8 text-sm text-zinc-400">
+      <div className="min-h-screen bg-slate-50 text-slate-900 pt-24 pb-24 px-4 sm:px-8 lg:px-12">
+        <div className="mx-auto max-w-[1440px] rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-600 shadow-xs">
           {errorMsg || 'Loading KEGAFILMS Admin Studio...'}
         </div>
       </div>
@@ -667,14 +667,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-[#080808] pt-24 pb-24">
+    <div className="min-h-screen bg-slate-50 text-slate-900 pt-24 pb-24">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 space-y-8">
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-6">
           <div>
-            <p className="text-xs font-semibold tracking-[0.2em] text-[#D6B46A] uppercase">
+            <p className="text-xs font-semibold tracking-[0.2em] text-[#E50914] uppercase">
               KEGAFILMS.NET Studio
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
               Admin Control Center
             </h1>
           </div>
@@ -682,7 +682,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
           <button
             type="button"
             onClick={onBackToSite}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-xs sm:text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-xs sm:text-sm font-medium text-slate-800 hover:bg-slate-100 cursor-pointer shadow-xs"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back to Website</span>
@@ -705,10 +705,10 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id as typeof tab)}
-                className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs sm:text-sm font-semibold cursor-pointer ${
+                className={`inline-flex h-10 items-center gap-2 rounded-lg px-4 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#E50914] text-white'
-                    : 'border border-white/10 bg-[#121216] text-zinc-300 hover:text-white'
+                    ? 'bg-[#E50914] text-white shadow-xs'
+                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -719,12 +719,12 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         </div>
 
         {statusMsg && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs sm:text-sm text-emerald-300">
+          <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-medium text-emerald-800">
             {statusMsg}
           </div>
         )}
         {errorMsg && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs sm:text-sm text-red-300">
+          <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs sm:text-sm font-medium text-red-700">
             {errorMsg}
           </div>
         )}
@@ -734,10 +734,10 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             <form
               onSubmit={(e) => void handleSaveTitle(e)}
-              className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-6 lg:col-span-7"
+              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7"
             >
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl font-bold text-white">
+                <h2 className="font-display text-xl font-bold text-slate-900">
                   {editingTitle.id ? `Edit: ${editingTitle.title}` : 'Publish Movie or Series'}
                 </h2>
                 {editingTitle.id && (
@@ -747,7 +747,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       setEditingTitle(EMPTY_TITLE);
                       setGenresText('Action');
                     }}
-                    className="text-xs text-zinc-400 hover:text-white cursor-pointer"
+                    className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                   >
                     + New Title
                   </button>
@@ -756,23 +756,23 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Title</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Title</label>
                   <input
                     type="text"
                     required
                     value={editingTitle.title || ''}
                     onChange={(e) => setEditingTitle((p) => ({ ...p, title: e.target.value }))}
-                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Type</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Type</label>
                   <select
                     value={editingTitle.type || 'movie'}
                     onChange={(e) =>
                       setEditingTitle((p) => ({ ...p, type: e.target.value as 'movie' | 'series' }))
                     }
-                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                   >
                     <option value="movie">Movie</option>
                     <option value="series">TV Series</option>
@@ -782,31 +782,31 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Year</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Year</label>
                   <input
                     type="number"
                     value={editingTitle.year || 2026}
                     onChange={(e) => setEditingTitle((p) => ({ ...p, year: Number(e.target.value) }))}
-                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Minutes</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Minutes</label>
                   <input
                     type="number"
                     value={editingTitle.durationMinutes || ''}
                     onChange={(e) =>
                       setEditingTitle((p) => ({ ...p, durationMinutes: Number(e.target.value) }))
                     }
-                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Interpreter</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Interpreter</label>
                   <select
                     value={editingTitle.narratorId || ''}
                     onChange={(e) => setEditingTitle((p) => ({ ...p, narratorId: e.target.value }))}
-                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                   >
                     <option value="">Select Interpreter</option>
                     {data.narrators.map((n) => (
@@ -817,13 +817,13 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Access Tier</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Access Tier</label>
                   <select
                     value={editingTitle.accessTier || 'public'}
                     onChange={(e) =>
                       setEditingTitle((p) => ({ ...p, accessTier: e.target.value as 'public' | 'vip' }))
                     }
-                    className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                   >
                     <option value="public">Public (Free)</option>
                     <option value="vip">VIP Only</option>
@@ -832,39 +832,39 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">
+                <label className="mb-1 block text-xs font-medium text-slate-700">
                   Categories / Genres (comma-separated: Action, Romance, Horror, Indian, Cartoon, Drama)
                 </label>
                 <input
                   type="text"
                   value={genresText}
                   onChange={(e) => setGenresText(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Synopsis</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Synopsis</label>
                 <textarea
                   rows={3}
                   value={editingTitle.synopsis || ''}
                   onChange={(e) => setEditingTitle((p) => ({ ...p, synopsis: e.target.value }))}
-                  className="w-full rounded-lg border border-white/10 bg-[#0A0A0D] p-3 text-sm text-white"
+                  className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Poster Image URL or Upload</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Poster Image URL or Upload</label>
                   <div className="flex flex-wrap gap-2">
                     <input
                       type="text"
                       value={editingTitle.posterUrl || ''}
                       onChange={(e) => setEditingTitle((p) => ({ ...p, posterUrl: e.target.value }))}
                       placeholder="https://... or /api/media/..."
-                      className="h-10 min-w-[140px] flex-1 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                      className="h-10 min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                     />
-                    <label className="inline-flex h-10 items-center rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-white cursor-pointer hover:bg-white/10">
+                    <label className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-100">
                       Local
                       <input
                         type="file"
@@ -876,7 +876,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         }}
                       />
                     </label>
-                    <label className="inline-flex h-10 items-center rounded-lg border border-sky-500/30 bg-sky-500/15 px-3 text-xs font-semibold text-sky-200 cursor-pointer hover:bg-sky-500/25">
+                    <label className="inline-flex h-10 items-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
                       MediaFire
                       <input
                         type="file"
@@ -892,7 +892,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
                     Video URL (MP4, HLS .m3u8, MediaFire, Google Drive, YouTube) or Upload
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -906,9 +906,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         }))
                       }
                       placeholder="https://... or /api/mediafire/stream/..."
-                      className="h-10 min-w-[140px] flex-1 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                      className="h-10 min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                     />
-                    <label className="inline-flex h-10 items-center rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-white cursor-pointer hover:bg-white/10">
+                    <label className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-100">
                       Local MP4
                       <input
                         type="file"
@@ -920,7 +920,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         }}
                       />
                     </label>
-                    <label className="inline-flex h-10 items-center rounded-lg border border-sky-500/30 bg-sky-500/15 px-3 text-xs font-semibold text-sky-200 cursor-pointer hover:bg-sky-500/25">
+                    <label className="inline-flex h-10 items-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
                       MediaFire
                       <input
                         type="file"
@@ -937,27 +937,27 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">
-                  Download URL (Auto-filled on MediaFire upload or paste custom link)
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Movie Download URL (For TV Series, use Episode Download URL below)
                 </label>
                 <input
                   type="text"
                   value={editingTitle.downloadUrl || ''}
                   onChange={(e) => setEditingTitle((p) => ({ ...p, downloadUrl: e.target.value }))}
-                  placeholder="/api/mediafire/download/<quickkey> or https://..."
-                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                  placeholder="https://www.mediafire.com/file/... or https://..."
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                 />
               </div>
 
               {uploadingFile && (
-                <div className="space-y-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 p-3">
-                  <div className="flex items-center justify-between text-xs text-[#D6B46A]">
+                <div className="space-y-1.5 rounded-lg border border-sky-200 bg-sky-50 p-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-sky-900">
                     <span>{uploadTargetLabel || 'Uploading media...'}</span>
                     <span className="font-mono font-semibold">{uploadProgress}%</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-sky-200">
                     <div
-                      className="h-full bg-sky-400 transition-all duration-200"
+                      className="h-full bg-sky-600 transition-all duration-200"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
@@ -966,15 +966,15 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
               {/* Series Seasons Builder */}
               {editingTitle.type === 'series' && (
-                <div className="space-y-3 rounded-xl border border-white/10 bg-[#0A0A0D] p-4">
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold text-[#D6B46A] uppercase">
+                    <h3 className="text-xs font-bold text-slate-800 uppercase">
                       Seasons & Episodes ({editingTitle.seasons?.length || 0})
                     </h3>
                     <button
                       type="button"
                       onClick={addSeasonToEditing}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>Add Season</span>
@@ -982,9 +982,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   </div>
 
                   {(editingTitle.seasons || []).map((season, sIdx) => (
-                    <div key={season.id} className="space-y-2 border-t border-white/[0.06] pt-3">
+                    <div key={season.id} className="space-y-2 border-t border-slate-200 pt-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-white">Season {season.seasonNumber}</span>
+                        <span className="text-xs font-bold text-slate-900">Season {season.seasonNumber}</span>
                         <button
                           type="button"
                           onClick={() => {
@@ -1006,14 +1006,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                             };
                             setEditingTitle((p) => ({ ...p, seasons: nextSeasons }));
                           }}
-                          className="text-xs text-[#E50914] hover:underline cursor-pointer"
+                          className="text-xs font-semibold text-[#E50914] hover:underline cursor-pointer"
                         >
                           + Add Episode
                         </button>
                       </div>
 
                       {season.episodes.map((ep, eIdx) => (
-                        <div key={ep.id} className="space-y-2 rounded-lg border border-white/[0.06] bg-[#121216] p-2.5">
+                        <div key={ep.id} className="space-y-2 rounded-lg border border-slate-200 bg-white p-2.5">
                           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                             <input
                               type="text"
@@ -1024,7 +1024,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                                 setEditingTitle((p) => ({ ...p, seasons: next }));
                               }}
                               placeholder={`Episode ${ep.episodeNumber} title`}
-                              className="h-9 sm:col-span-4 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                              className="h-9 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
                             />
                             <input
                               type="text"
@@ -1037,10 +1037,10 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                                 };
                                 setEditingTitle((p) => ({ ...p, seasons: next }));
                               }}
-                              placeholder="Episode stream URL"
-                              className="h-9 sm:col-span-5 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                              placeholder="Episode stream URL (YouTube / Google Drive)"
+                              className="h-9 sm:col-span-5 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
                             />
-                            <label className="inline-flex h-9 sm:col-span-3 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/15 px-3 text-xs font-semibold text-sky-200 cursor-pointer hover:bg-sky-500/25">
+                            <label className="inline-flex h-9 sm:col-span-3 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
                               Upload MediaFire
                               <input
                                 type="file"
@@ -1070,8 +1070,8 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                               };
                               setEditingTitle((p) => ({ ...p, seasons: next }));
                             }}
-                            placeholder="Episode download URL (optional / auto-filled on MediaFire upload)"
-                            className="h-8 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-[11px] text-zinc-300"
+                            placeholder="Episode download URL (paste MediaFire link here)"
+                            className="h-8 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-[11px] text-slate-800 placeholder:text-slate-400"
                           />
                         </div>
                       ))}
@@ -1081,48 +1081,48 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
               )}
 
               {/* SEO URL & Player Skip Timings */}
-              <div className="space-y-3 rounded-xl border border-white/10 bg-[#0A0A0D] p-4">
-                <p className="text-xs font-semibold text-[#D6B46A]">
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-semibold text-slate-800">
                   SEO URL & Player Skip Timings (Optional)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="mb-1 block text-[11px] text-zinc-400">URL Slug</label>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-600">URL Slug</label>
                     <input
                       type="text"
                       value={editingTitle.slug || ''}
                       onChange={(e) => setEditingTitle((p) => ({ ...p, slug: e.target.value }))}
                       placeholder="e.g. kigali-shadow"
-                      className="h-9 w-full rounded-lg border border-white/10 bg-[#121216] px-3 text-xs text-white"
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] text-zinc-400">Skip Recap (s)</label>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-600">Skip Recap (s)</label>
                     <input
                       type="number"
                       value={editingTitle.skipRecapSeconds || 0}
                       onChange={(e) =>
                         setEditingTitle((p) => ({ ...p, skipRecapSeconds: Number(e.target.value) }))
                       }
-                      className="h-9 w-full rounded-lg border border-white/10 bg-[#121216] px-3 text-xs text-white"
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] text-zinc-400">Skip Intro (s)</label>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-600">Skip Intro (s)</label>
                     <input
                       type="number"
                       value={editingTitle.skipIntroSeconds || 0}
                       onChange={(e) =>
                         setEditingTitle((p) => ({ ...p, skipIntroSeconds: Number(e.target.value) }))
                       }
-                      className="h-9 w-full rounded-lg border border-white/10 bg-[#121216] px-3 text-xs text-white"
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Placement Flags */}
-              <div className="flex flex-wrap gap-4 text-xs text-zinc-300">
+              <div className="flex flex-wrap gap-4 text-xs font-medium text-slate-700">
                 {[
                   { key: 'isPublished', label: 'Published' },
                   { key: 'isSpotlight', label: 'Hero Spotlight' },
@@ -1147,7 +1147,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
               <button
                 type="submit"
                 disabled={savingTitle}
-                className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white hover:bg-[#c80812] disabled:opacity-50 cursor-pointer"
+                className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white hover:bg-[#c80812] disabled:opacity-50 cursor-pointer shadow-xs"
               >
                 {savingTitle ? 'Saving...' : editingTitle.id ? 'Update Title' : 'Publish Title'}
               </button>
@@ -1155,7 +1155,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
             {/* Existing Titles Table */}
             <div className="space-y-3 lg:col-span-5">
-              <h2 className="font-display text-xl font-bold text-white">
+              <h2 className="font-display text-xl font-bold text-slate-900">
                 Existing Catalog ({data.titles.length})
               </h2>
               <div className="space-y-2.5 max-h-[760px] overflow-y-auto pr-1">
@@ -1166,18 +1166,18 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   return (
                     <div
                       key={t.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] p-3.5"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="font-display text-sm font-bold text-white truncate">{t.title}</p>
+                          <p className="font-display text-sm font-bold text-slate-900 truncate">{t.title}</p>
                           {hasPlaceholder && (
-                            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                               Preview URL
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-zinc-400 tabular-nums">
+                        <p className="text-xs text-slate-500 tabular-nums">
                           {t.type} · {t.year} · {(t.accessTier || 'public').toUpperCase()} · {t.views ?? 0} views
                         </p>
                       </div>
@@ -1185,7 +1185,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       <button
                         type="button"
                         onClick={() => startEditTitle(t)}
-                        className="h-8 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-xs text-white hover:bg-white/10 cursor-pointer"
+                        className="h-8 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
                       >
                         Edit
                       </button>
@@ -1193,7 +1193,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         type="button"
                         onClick={() => void handleDeleteTitle(t.id)}
                         aria-label={`Delete ${t.title}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-pointer"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1211,30 +1211,30 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             <form
               onSubmit={(e) => void handleSaveNarrator(e)}
-              className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-6 lg:col-span-5"
+              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5"
             >
-              <h2 className="font-display text-xl font-bold text-white">Add / Update Interpreter</h2>
+              <h2 className="font-display text-xl font-bold text-slate-900">Add / Update Interpreter</h2>
               <input
                 type="text"
                 required
                 placeholder="Interpreter Name (e.g. Rocky Kimomo)"
                 value={narName}
                 onChange={(e) => setNarName(e.target.value)}
-                className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
               />
               <input
                 type="text"
                 placeholder="Handle (e.g. @rocky)"
                 value={narHandle}
                 onChange={(e) => setNarHandle(e.target.value)}
-                className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
               />
               <input
                 type="text"
                 placeholder="Specialty Genres (e.g. Action, Sci-Fi)"
                 value={narGenres}
                 onChange={(e) => setNarGenres(e.target.value)}
-                className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
               />
               <div className="flex gap-2">
                 <input
@@ -1242,9 +1242,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   placeholder="Avatar URL"
                   value={narAvatarUrl}
                   onChange={(e) => setNarAvatarUrl(e.target.value)}
-                  className="h-10 flex-1 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white"
+                  className="h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                 />
-                <label className="inline-flex h-10 items-center rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs text-white cursor-pointer">
+                <label className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-100">
                   Upload Photo
                   <input
                     type="file"
@@ -1262,30 +1262,30 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 placeholder="Short bio..."
                 value={narBio}
                 onChange={(e) => setNarBio(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-[#0A0A0D] p-3 text-sm text-white"
+                className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
               />
               <button
                 type="submit"
-                className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white cursor-pointer"
+                className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white hover:bg-[#c80812] cursor-pointer shadow-xs"
               >
                 Save Interpreter
               </button>
             </form>
 
             <div className="space-y-3 lg:col-span-7">
-              <h2 className="font-display text-xl font-bold text-white">
+              <h2 className="font-display text-xl font-bold text-slate-900">
                 Interpreters ({data.narrators.length})
               </h2>
               {data.narrators.map((n) => (
                 <div
                   key={n.id}
-                  className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#121216] p-4"
+                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
                 >
                   <div>
-                    <p className="font-display text-base font-bold text-white">
-                      {n.name} <span className="text-xs font-normal text-zinc-400">{n.handle}</span>
+                    <p className="font-display text-base font-bold text-slate-900">
+                      {n.name} <span className="text-xs font-normal text-slate-500">{n.handle}</span>
                     </p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-slate-600">
                       {(Array.isArray(n.specialtyGenres) ? n.specialtyGenres : []).join(' · ')}
                     </p>
                   </div>
@@ -1296,7 +1296,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         loadOverview()
                       );
                     }}
-                    className="h-8 rounded-lg border border-red-500/20 bg-red-500/10 px-3 text-xs text-red-300 cursor-pointer"
+                    className="h-8 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 cursor-pointer"
                   >
                     Delete
                   </button>
@@ -1310,15 +1310,15 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         {tab === 'uploads' && (
           <div className="space-y-6">
             {/* MediaFire Cloud Storage Panel */}
-            <div className="rounded-2xl border border-sky-500/20 bg-[#121216] p-6 space-y-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <HardDrive className="h-5 w-5 text-sky-400" />
+                  <HardDrive className="h-5 w-5 text-sky-600" />
                   <div>
-                    <h2 className="font-display text-lg font-bold text-white">
+                    <h2 className="font-display text-lg font-bold text-slate-900">
                       MediaFire Cloud Storage (API v1.5)
                     </h2>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-slate-600">
                       Server-side authenticated uploads, direct stream resolver, and download links.
                     </p>
                   </div>
@@ -1329,20 +1329,20 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                     const mf = mediafireDetailStatus || data.mediafireStatus;
                     if (!mf || !mf.configured) {
                       return (
-                        <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300">
+                        <span className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
                           Not Configured
                         </span>
                       );
                     }
                     if (mf.connected) {
                       return (
-                        <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
+                        <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                           Connected: {mf.email}
                         </span>
                       );
                     }
                     return (
-                      <span className="rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-300">
+                      <span className="rounded-md border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
                         Auth Failed
                       </span>
                     );
@@ -1351,7 +1351,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                     type="button"
                     onClick={() => void loadMediaFireStatus()}
                     disabled={loadingMediaFire}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${loadingMediaFire ? 'animate-spin' : ''}`} />
                     <span>Refresh</span>
@@ -1363,41 +1363,41 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 const mf = mediafireDetailStatus || data.mediafireStatus;
                 if (!mf || !mf.configured) {
                   return (
-                    <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
                       Configure server environment variables{' '}
-                      <code className="font-mono text-amber-100">MEDIAFIRE_EMAIL</code>,{' '}
-                      <code className="font-mono text-amber-100">MEDIAFIRE_PASSWORD</code>,{' '}
-                      <code className="font-mono text-amber-100">MEDIAFIRE_APP_ID</code>, and{' '}
-                      <code className="font-mono text-amber-100">MEDIAFIRE_API_KEY</code> (optional{' '}
-                      <code className="font-mono text-amber-100">MEDIAFIRE_FOLDER_KEY</code>) to connect
-                      MediaFire storage securely on the server.
+                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_EMAIL</code>,{' '}
+                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_PASSWORD</code>,{' '}
+                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_APP_ID</code>, and{' '}
+                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_API_KEY</code> (optional{' '}
+                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_FOLDER_KEY</code>) to connect
+                      MediaFire storage securely on the server, or paste MediaFire share links directly in Catalog Download URL.
                     </div>
                   );
                 }
                 if (mf.error) {
                   return (
-                    <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+                    <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
                       MediaFire API error: {mf.error}
                     </div>
                   );
                 }
                 if (mf.connected) {
                   return (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-white/[0.08] bg-[#0A0A0D] p-3.5 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
                       <div>
-                        <p className="text-zinc-400">Account</p>
-                        <p className="font-semibold text-white">{mf.displayName || mf.email}</p>
+                        <p className="text-slate-500">Account</p>
+                        <p className="font-semibold text-slate-900">{mf.displayName || mf.email}</p>
                       </div>
                       <div>
-                        <p className="text-zinc-400">Storage Used</p>
-                        <p className="font-semibold text-white tabular-nums">
+                        <p className="text-slate-500">Storage Used</p>
+                        <p className="font-semibold text-slate-900 tabular-nums">
                           {formatBytes(mf.usedStorageBytes || 0)}
                           {mf.storageLimitBytes ? ` / ${formatBytes(mf.storageLimitBytes)}` : ''}
                         </p>
                       </div>
                       <div>
-                        <p className="text-zinc-400">Plan Tier</p>
-                        <p className="font-semibold text-white">
+                        <p className="text-slate-500">Plan Tier</p>
+                        <p className="font-semibold text-slate-900">
                           {mf.isPremium ? 'Premium (Direct Links Enabled)' : 'Standard Account'}
                         </p>
                       </div>
@@ -1407,12 +1407,12 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 return null;
               })()}
 
-              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-sky-500/30 bg-[#0A0A0D] p-6 text-center hover:border-sky-400 cursor-pointer">
-                <Upload className="h-6 w-6 text-sky-400" />
-                <span className="mt-2 text-sm font-semibold text-white">
+              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-sky-300 bg-sky-50/60 p-6 text-center hover:border-sky-500 cursor-pointer">
+                <Upload className="h-6 w-6 text-sky-600" />
+                <span className="mt-2 text-sm font-semibold text-slate-900">
                   Upload Movie, Episode, or Poster to MediaFire
                 </span>
-                <span className="mt-1 text-xs text-zinc-400">
+                <span className="mt-1 text-xs text-slate-600">
                   MP4, WebM, MOV, JPG, PNG, WebP (up to 250 MB). Automatically extracts QuickKey &
                   links.
                 </span>
@@ -1428,14 +1428,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
               </label>
 
               {uploadingFile && (
-                <div className="space-y-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 p-3">
-                  <div className="flex items-center justify-between text-xs text-[#D6B46A]">
+                <div className="space-y-1.5 rounded-lg border border-sky-200 bg-sky-50 p-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-sky-900">
                     <span>{uploadTargetLabel || 'Uploading...'}</span>
                     <span className="font-mono font-semibold">{uploadProgress}%</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-sky-200">
                     <div
-                      className="h-full bg-sky-400 transition-all duration-200"
+                      className="h-full bg-sky-600 transition-all duration-200"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
@@ -1443,12 +1443,12 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
               )}
 
               {lastMediaFireUpload && (
-                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-xs space-y-1.5">
-                  <p className="font-semibold text-emerald-300">
+                <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs space-y-1.5">
+                  <p className="font-semibold text-emerald-900">
                     Uploaded to MediaFire: {lastMediaFireUpload.record.originalName} (
                     {formatBytes(lastMediaFireUpload.record.sizeBytes)})
                   </p>
-                  <p className="font-mono text-zinc-300">
+                  <p className="font-mono text-slate-700">
                     QuickKey: {lastMediaFireUpload.quickKey} · Status:{' '}
                     {lastMediaFireUpload.directStreamingSupported
                       ? 'Direct Stream + Download Ready'
@@ -1468,32 +1468,32 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
             </div>
 
             {/* Fallback Local / S3 / R2 Storage */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-6 space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Cloud className="h-5 w-5 text-[#D6B46A]" />
-                  <h2 className="font-display text-lg font-bold text-white">
+                  <Cloud className="h-5 w-5 text-[#E50914]" />
+                  <h2 className="font-display text-lg font-bold text-slate-900">
                     Local Fallback & Optional S3 / Backblaze B2 / Cloudflare R2
                   </h2>
                 </div>
-                <span className="text-xs font-semibold text-zinc-300">
+                <span className="text-xs font-semibold text-slate-600">
                   {data.cloudStatus.connected
                     ? `Connected: ${data.cloudStatus.bucket}`
                     : 'Local Server Storage (data/uploads)'}
                 </span>
               </div>
               {data.cloudStatus.error && (
-                <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                   {data.cloudStatus.error}
                 </p>
               )}
 
-              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/20 bg-[#0A0A0D] p-8 text-center hover:border-[#E50914] cursor-pointer">
+              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center hover:border-[#E50914] cursor-pointer">
                 <Upload className="h-7 w-7 text-[#E50914]" />
-                <span className="mt-2 text-sm font-semibold text-white">
+                <span className="mt-2 text-sm font-semibold text-slate-900">
                   Click to upload MP4 video or Poster image directly to KEGAFILMS server
                 </span>
-                <span className="mt-1 text-xs text-zinc-400">
+                <span className="mt-1 text-xs text-slate-600">
                   Large MP4 files upload in chunks automatically.
                 </span>
                 <input
@@ -1511,17 +1511,17 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
             {/* MediaFire Remote Folder Contents */}
             {remoteMediaFireFiles.length > 0 && (
               <div className="space-y-2.5">
-                <h3 className="font-display text-lg font-bold text-white">
+                <h3 className="font-display text-lg font-bold text-slate-900">
                   Remote MediaFire Account Files ({remoteMediaFireFiles.length})
                 </h3>
                 {remoteMediaFireFiles.map((rf) => (
                   <div
                     key={rf.quickKey}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/20 bg-[#121216] p-4"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white truncate">{rf.filename}</p>
-                      <p className="font-mono text-xs text-zinc-400">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{rf.filename}</p>
+                      <p className="font-mono text-xs text-slate-600">
                         QuickKey: {rf.quickKey} · {formatBytes(rf.sizeBytes)} · {rf.mimeType}
                       </p>
                     </div>
@@ -1530,7 +1530,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         type="button"
                         onClick={() => void handleRefreshMediaFireLinks(rf.quickKey)}
                         disabled={refreshingQuickKey === rf.quickKey}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/15 px-3 text-xs font-medium text-sky-200 hover:bg-sky-500/25 disabled:opacity-50 cursor-pointer"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-medium text-sky-800 hover:bg-sky-100 disabled:opacity-50 cursor-pointer"
                       >
                         <RefreshCw
                           className={`h-3.5 w-3.5 ${
@@ -1552,7 +1552,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setPendingDeleteQuickKey(null)}
-                            className="h-8 rounded-lg border border-white/15 px-2.5 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                            className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -1561,7 +1561,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setPendingDeleteQuickKey(rf.quickKey)}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-500/20 bg-red-500/10 px-3 text-xs text-red-300 hover:bg-red-500/20 cursor-pointer"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>Delete Remote</span>
@@ -1575,7 +1575,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
             {/* Database Media Registry */}
             <div className="space-y-2.5">
-              <h3 className="font-display text-lg font-bold text-white">
+              <h3 className="font-display text-lg font-bold text-slate-900">
                 Media Registry ({data.mediaFiles.length})
               </h3>
               {data.mediaFiles.map((m) => {
@@ -1587,31 +1587,31 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 return (
                   <div
                     key={m.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] p-4"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-white truncate">{m.originalName}</p>
-                        <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-zinc-300">
+                        <p className="text-sm font-semibold text-slate-900 truncate">{m.originalName}</p>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-700">
                           {m.storageProvider || 'local'}
                         </span>
                         {(m.storageProvider || 'local') === 'local' && m.availableOnDisk === false && (
-                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] text-amber-800">
                             Missing on Disk
                           </span>
                         )}
                       </div>
-                      <p className="font-mono text-xs text-zinc-400 break-all">
+                      <p className="font-mono text-xs text-slate-600 break-all">
                         {displayUrl} · {formatBytes(m.sizeBytes)} · {m.mimeType}
                         {isMf ? ` · QuickKey: ${m.remoteId}` : ''}
                       </p>
                       {isMf && !m.streamUrl && (
-                        <p className="text-[11px] text-amber-300">
+                        <p className="text-[11px] text-amber-800">
                           Direct streaming link not active — use Refresh Links or Download URL.
                         </p>
                       )}
                       {(m.storageProvider || 'local') === 'local' && m.availableOnDisk === false && (
-                        <p className="text-[11px] text-amber-300/90">
+                        <p className="text-[11px] text-amber-800">
                           File binary not found in server uploads directory (record preserved; re-upload or migrate to MediaFire/R2).
                         </p>
                       )}
@@ -1621,7 +1621,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       <button
                         type="button"
                         onClick={() => applyMediaRecordToEditingTitle(m)}
-                        className="h-8 rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
+                        className="h-8 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
                       >
                         {m.mimeType.startsWith('image/') ? 'Use as Poster' : 'Use as Movie Video'}
                       </button>
@@ -1633,7 +1633,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                               href={resolveApiUrl(m.downloadUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/15 px-2.5 text-xs text-zinc-200 hover:text-white"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-100"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                               <span>Download</span>
@@ -1643,7 +1643,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                             type="button"
                             onClick={() => void handleRefreshMediaFireLinks(m.remoteId!)}
                             disabled={refreshingQuickKey === m.remoteId}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2.5 text-xs text-sky-200 hover:bg-sky-500/25 disabled:opacity-50 cursor-pointer"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-2.5 text-xs font-medium text-sky-800 hover:bg-sky-100 disabled:opacity-50 cursor-pointer"
                           >
                             <RefreshCw
                               className={`h-3.5 w-3.5 ${
@@ -1666,7 +1666,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setPendingDeleteQuickKey(null)}
-                                className="h-8 rounded-lg border border-white/15 px-2.5 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                                className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -1675,7 +1675,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setPendingDeleteQuickKey(m.remoteId!)}
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-500/20 bg-red-500/10 px-2.5 text-xs text-red-300 hover:bg-red-500/20 cursor-pointer"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 text-xs font-medium text-red-700 hover:bg-red-100 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               <span>Delete Remote</span>
@@ -1695,24 +1695,24 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         {tab === 'users' && (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             <div className="space-y-3">
-              <h2 className="font-display text-xl font-bold text-white">
+              <h2 className="font-display text-xl font-bold text-slate-900">
                 VIP Requests ({data.vipRequests.length})
               </h2>
               {data.vipRequests.length === 0 ? (
-                <p className="rounded-xl border border-white/[0.08] bg-[#121216] p-6 text-sm text-zinc-400">
+                <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-xs">
                   No pending VIP requests.
                 </p>
               ) : (
                 data.vipRequests.map((vr) => (
                   <div
                     key={vr.id}
-                    className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#121216] p-4"
+                    className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
                   >
                     <div>
-                      <p className="text-sm font-bold text-white">
+                      <p className="text-sm font-bold text-slate-900">
                         {vr.userName} ({vr.plan})
                       </p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-slate-600">
                         Ref: {vr.paymentReference} · Status: {vr.status}
                       </p>
                     </div>
@@ -1726,7 +1726,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                               body: JSON.stringify({ action: 'approve' }),
                             }).then(() => loadOverview())
                           }
-                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white cursor-pointer"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                         >
                           <Check className="h-3.5 w-3.5" />
                           <span>Approve</span>
@@ -1739,17 +1739,17 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
             </div>
 
             <div className="space-y-3">
-              <h2 className="font-display text-xl font-bold text-white">
+              <h2 className="font-display text-xl font-bold text-slate-900">
                 Registered Accounts ({data.users.length})
               </h2>
               {data.users.map((u) => (
                 <div
                   key={u.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] p-4"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
                 >
                   <div>
-                    <p className="text-sm font-bold text-white">{u.name}</p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-sm font-bold text-slate-900">{u.name}</p>
+                    <p className="text-xs text-slate-600">
                       {u.email} · {u.role} · VIP: {u.vipStatus} · {u.status}
                     </p>
                   </div>
@@ -1764,7 +1764,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                           }),
                         }).then(() => loadOverview())
                       }
-                      className="h-8 rounded-lg border border-white/15 px-3 text-xs text-white cursor-pointer"
+                      className="h-8 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
                     >
                       Toggle VIP
                     </button>
@@ -1780,47 +1780,47 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             <form
               onSubmit={(e) => void handleSaveSettings(e)}
-              className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-6 lg:col-span-6"
+              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-6"
             >
-              <h2 className="font-display text-xl font-bold text-white">Platform Settings</h2>
+              <h2 className="font-display text-xl font-bold text-slate-900">Platform Settings</h2>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Site Name</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Site Name</label>
                 <input
                   type="text"
                   value={settingsDraft.siteName}
                   onChange={(e) => setSettingsDraft((s) => (s ? { ...s, siteName: e.target.value } : s))}
-                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">WhatsApp Support URL</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700">WhatsApp Support URL</label>
                 <input
                   type="text"
                   value={settingsDraft.whatsappUrl || ''}
                   onChange={(e) => setSettingsDraft((s) => (s ? { ...s, whatsappUrl: e.target.value } : s))}
-                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Instagram URL</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Instagram URL</label>
                 <input
                   type="text"
                   value={settingsDraft.instagramUrl || ''}
                   onChange={(e) => setSettingsDraft((s) => (s ? { ...s, instagramUrl: e.target.value } : s))}
-                  className="h-10 w-full rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-sm text-white"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                 />
               </div>
-              <div className="space-y-3 rounded-xl border border-white/10 bg-[#0A0A0D] p-4">
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-[#D6B46A] uppercase">
+                    <p className="text-xs font-bold text-slate-900 uppercase">
                       Google AdSense & ads.txt
                     </p>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-[11px] text-slate-600">
                       Banners display only when enabled and paired with real AdSense ad unit slot IDs.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-zinc-200 cursor-pointer shrink-0">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer shrink-0">
                     <input
                       type="checkbox"
                       checked={Boolean(settingsDraft.adsEnabled)}
@@ -1834,7 +1834,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">AdSense Client ID</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">AdSense Client ID</label>
                   <input
                     type="text"
                     value={settingsDraft.adsenseClientId}
@@ -1842,13 +1842,13 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       setSettingsDraft((s) => (s ? { ...s, adsenseClientId: e.target.value } : s))
                     }
                     placeholder="ca-pub-..."
-                    className="h-10 w-full rounded-lg border border-white/10 bg-[#121216] px-3 font-mono text-xs text-white"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs text-zinc-400">
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
                       AdSense Banner Slot ID
                     </label>
                     <input
@@ -1858,11 +1858,11 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         setSettingsDraft((s) => (s ? { ...s, bannerSlotId: e.target.value } : s))
                       }
                       placeholder="Paste real AdSense slot ID (blank = hidden)"
-                      className="h-10 w-full rounded-lg border border-white/10 bg-[#121216] px-3 font-mono text-xs text-white"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-zinc-400">
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
                       AdSense Inline Slot ID
                     </label>
                     <input
@@ -1872,42 +1872,42 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                         setSettingsDraft((s) => (s ? { ...s, inlineSlotId: e.target.value } : s))
                       }
                       placeholder="Paste optional inline slot ID"
-                      className="h-10 w-full rounded-lg border border-white/10 bg-[#121216] px-3 font-mono text-xs text-white"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">ads.txt Content</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">ads.txt Content</label>
                   <input
                     type="text"
                     value={settingsDraft.adsTxtContent || ''}
                     onChange={(e) =>
                       setSettingsDraft((s) => (s ? { ...s, adsTxtContent: e.target.value } : s))
                     }
-                    className="h-10 w-full rounded-lg border border-white/10 bg-[#121216] px-3 font-mono text-xs text-white"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900"
                   />
                 </div>
               </div>
               <button
                 type="submit"
-                className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white cursor-pointer"
+                className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white hover:bg-[#c80812] cursor-pointer shadow-xs"
               >
                 Save Settings
               </button>
             </form>
 
-            <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-6 lg:col-span-6">
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-6">
               <div className="flex items-center gap-2">
-                <Database className="h-5 w-5 text-[#D6B46A]" />
-                <h2 className="font-display text-xl font-bold text-white">
+                <Database className="h-5 w-5 text-[#E50914]" />
+                <h2 className="font-display text-xl font-bold text-slate-900">
                   Base44 / Catalog Migration & Backup
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => void handleExportJson()}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-xs font-semibold text-white cursor-pointer"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
               >
                 <Download className="h-4 w-4" />
                 <span>Export Catalog JSON</span>
@@ -1917,12 +1917,12 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 value={importJsonText}
                 onChange={(e) => setImportJsonText(e.target.value)}
                 placeholder='{"titles": [...], "narrators": [...]}'
-                className="w-full rounded-lg border border-white/10 bg-[#0A0A0D] p-3 font-mono text-xs text-white"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 p-3 font-mono text-xs text-slate-900 placeholder:text-slate-400"
               />
               <button
                 type="button"
                 onClick={() => void handleImportJson()}
-                className="h-10 rounded-lg border border-white/15 bg-white/[0.06] px-4 text-xs font-semibold text-white hover:bg-white/10 cursor-pointer"
+                className="h-10 rounded-lg border border-slate-300 bg-slate-50 px-4 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
               >
                 Import Catalog JSON
               </button>
