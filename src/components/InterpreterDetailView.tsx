@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { Narrator, TitleItem } from '../types/cinema';
-import { sanitizeMediaUrl } from '../utils/videoUrl';
+import { resolvePosterImageSrc } from '../utils/videoUrl';
 import { TitleCard } from './TitleCard';
 
 interface InterpreterDetailViewProps {
@@ -23,8 +23,13 @@ export const InterpreterDetailView: React.FC<InterpreterDetailViewProps> = ({
   onPlayTitle,
   onToggleMyList,
 }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [narrator.id, narrator.avatarUrl]);
+
   const catalog = titles.filter((t) => t.narratorId === narrator.id);
-  const avatarUrl = sanitizeMediaUrl(narrator.avatarUrl);
+  const avatarUrl = resolvePosterImageSrc(narrator.avatarUrl);
 
   return (
     <div className="min-h-screen bg-[#080808] pt-24 pb-24">
@@ -40,11 +45,12 @@ export const InterpreterDetailView: React.FC<InterpreterDetailViewProps> = ({
 
         <section className="flex flex-col sm:flex-row items-start sm:items-center gap-6 rounded-2xl border border-white/[0.08] bg-[#121216] p-6 sm:p-8">
           <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full border border-white/15 bg-zinc-900">
-            {avatarUrl ? (
+            {avatarUrl && !imgFailed ? (
               <img
                 src={avatarUrl}
                 alt={narrator.name}
                 referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
                 className="h-full w-full object-cover"
               />
             ) : (

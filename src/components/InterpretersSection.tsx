@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { Narrator, TitleItem } from '../types/cinema';
-import { sanitizeMediaUrl } from '../utils/videoUrl';
+import { resolvePosterImageSrc } from '../utils/videoUrl';
 
 interface InterpretersSectionProps {
   narrators: Narrator[];
@@ -16,6 +16,7 @@ export const InterpretersSection: React.FC<InterpretersSectionProps> = ({
   onSelectInterpreter,
   compact = false,
 }) => {
+  const [failedAvatarIds, setFailedAvatarIds] = useState<Record<string, boolean>>({});
   if (narrators.length === 0) return null;
 
   const list = compact ? narrators.slice(0, 6) : narrators;
@@ -36,7 +37,8 @@ export const InterpretersSection: React.FC<InterpretersSectionProps> = ({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((nar) => {
           const count = titles.filter((t) => t.narratorId === nar.id).length;
-          const avatarUrl = sanitizeMediaUrl(nar.avatarUrl);
+          const avatarUrl = resolvePosterImageSrc(nar.avatarUrl);
+          const showImg = Boolean(avatarUrl && !failedAvatarIds[nar.id]);
           return (
             <button
               key={nar.id}
@@ -45,11 +47,14 @@ export const InterpretersSection: React.FC<InterpretersSectionProps> = ({
               className="group flex items-center gap-4 rounded-xl border border-white/[0.08] bg-[#121216] p-4 text-left transition-colors duration-200 hover:border-white/25 hover:bg-[#17171C] cursor-pointer"
             >
               <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-white/15 bg-zinc-900">
-                {avatarUrl ? (
+                {showImg ? (
                   <img
                     src={avatarUrl}
                     alt={nar.name}
                     referrerPolicy="no-referrer"
+                    onError={() =>
+                      setFailedAvatarIds((prev) => ({ ...prev, [nar.id]: true }))
+                    }
                     className="h-full w-full object-cover"
                   />
                 ) : (

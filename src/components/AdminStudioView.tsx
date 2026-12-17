@@ -139,11 +139,13 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   const [posterPreviewFailed, setPosterPreviewFailed] = useState(false);
 
   // Narrator Form State
+  const [editingNarrator, setEditingNarrator] = useState<Narrator | null>(null);
   const [narName, setNarName] = useState('');
   const [narHandle, setNarHandle] = useState('');
   const [narBio, setNarBio] = useState('');
   const [narGenres, setNarGenres] = useState('Action, Drama');
   const [narAvatarUrl, setNarAvatarUrl] = useState('');
+  const [narAvatarPreviewFailed, setNarAvatarPreviewFailed] = useState(false);
 
   // Settings & Migration State
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings | null>(null);
@@ -224,6 +226,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   useEffect(() => {
     setPosterPreviewFailed(false);
   }, [editingTitle.posterUrl]);
+
+  useEffect(() => {
+    setNarAvatarPreviewFailed(false);
+  }, [narAvatarUrl]);
+
+  useEffect(() => {
+    setNarAvatarPreviewFailed(false);
+  }, [narAvatarUrl]);
 
   const startEditTitle = (t: TitleItem) => {
     setEditingTitle({
@@ -624,28 +634,62 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     });
   };
 
-  const handleSaveNarrator = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!narName.trim()) return;
-    await apiRequest('/api/admin/narrators', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: narName.trim(),
-        handle: narHandle.trim() || undefined,
-        bio: narBio.trim() || undefined,
-        specialtyGenres: narGenres
-          .split(',')
-          .map((g) => g.trim())
-          .filter(Boolean),
-        avatarUrl: narAvatarUrl.trim() || undefined,
-      }),
-    });
+  const startEditNarrator = (n: Narrator) => {
+    setEditingNarrator(n);
+    setNarName(n.name || '');
+    setNarHandle(n.handle || '');
+    setNarBio(n.bio || '');
+    setNarGenres((Array.isArray(n.specialtyGenres) ? n.specialtyGenres : []).join(', '));
+    setNarAvatarUrl(n.avatarUrl || '');
+    setNarAvatarPreviewFailed(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelEditNarrator = () => {
+    setEditingNarrator(null);
     setNarName('');
     setNarHandle('');
     setNarBio('');
+    setNarGenres('Action, Drama');
     setNarAvatarUrl('');
-    setStatusMsg('Interpreter saved.');
-    await Promise.all([loadOverview(), onCatalogMutated()]);
+    setNarAvatarPreviewFailed(false);
+  };
+
+  const handleSaveNarrator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!narName.trim()) return;
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const normalizedAvatar = narAvatarUrl.trim()
+        ? resolvePosterImageSrc(narAvatarUrl.trim()) || narAvatarUrl.trim()
+        : undefined;
+      await apiRequest('/api/admin/narrators', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: editingNarrator?.id,
+          name: narName.trim(),
+          handle: narHandle.trim() || undefined,
+          bio: narBio.trim() || undefined,
+          tagline: editingNarrator?.tagline,
+          featuredQuote: editingNarrator?.featuredQuote,
+          accentColor: editingNarrator?.accentColor,
+          avatarPreset: editingNarrator?.avatarPreset,
+          followersCount: editingNarrator?.followersCount,
+          specialtyGenres: narGenres
+            .split(',')
+            .map((g) => g.trim())
+            .filter(Boolean),
+          avatarUrl: normalizedAvatar,
+        }),
+      });
+      const wasEditing = Boolean(editingNarrator);
+      cancelEditNarrator();
+      setStatusMsg(wasEditing ? 'Interpreter updated.' : 'Interpreter saved.');
+      await Promise.all([loadOverview(), onCatalogMutated()]);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save interpreter.');
+    }
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -1377,7 +1421,20 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
               onSubmit={(e) => void handleSaveNarrator(e)}
               className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5"
             >
-              <h2 className="font-display text-xl font-bold text-slate-900">Add / Update Interpreter</h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-xl font-bold text-slate-900">
+                  {editingNarrator ? `Edit: ${editingNarrator.name}` : 'Add / Update Interpreter'}
+                </h2>
+                {editingNarrator && (
+                  <button
+                    type="button"
+                    onClick={cancelEditNarrator}
+                    className="text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
               <input
                 type="text"
                 required
@@ -1400,30 +1457,80 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 onChange={(e) => setNarGenres(e.target.value)}
                 className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
               />
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Avatar URL"
-                  value={narAvatarUrl}
-                  onChange={(e) => setNarAvatarUrl(e.target.value)}
-                  className="h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
-                />
-                <label className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-100">
-                  Upload Photo
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-2">
                   <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
+                    type="text"
+                    placeholder="Avatar Photo URL (direct image, Google Images, or Google Drive)"
+                    value={narAvatarUrl}
                     onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleUploadMedia(f, 'avatar');
+                      const raw = e.target.value;
+                      const resolved = resolvePosterImageSrc(raw);
+                      setNarAvatarUrl(resolved && raw.includes('google.') ? resolved : raw);
                     }}
+                    className="h-10 min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                   />
-                </label>
+                  <label className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-100">
+                    Local
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) void handleUploadMedia(f, 'avatar');
+                      }}
+                    />
+                  </label>
+                  <label className="inline-flex h-10 items-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
+                    MediaFire
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) void handleUploadToMediaFire(f, 'avatar');
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {narAvatarUrl.trim() && (
+                  <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2">
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-200">
+                      {!narAvatarPreviewFailed ? (
+                        <img
+                          src={resolvePosterImageSrc(narAvatarUrl) || narAvatarUrl}
+                          alt="Interpreter avatar preview"
+                          referrerPolicy="no-referrer"
+                          onError={() => setNarAvatarPreviewFailed(true)}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-red-600">
+                          ERR
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold text-slate-700">
+                        {narAvatarPreviewFailed
+                          ? 'Photo failed to load — upload from device or paste a direct image URL'
+                          : 'Photo preview ready'}
+                      </p>
+                      <p className="truncate text-[10px] text-slate-500">
+                        {resolvePosterImageSrc(narAvatarUrl) || narAvatarUrl}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
               <textarea
                 rows={3}
-                placeholder="Short bio..."
+                placeholder="Description / Short bio..."
                 value={narBio}
                 onChange={(e) => setNarBio(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
@@ -1432,7 +1539,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 type="submit"
                 className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white hover:bg-[#c80812] cursor-pointer shadow-xs"
               >
-                Save Interpreter
+                {editingNarrator ? 'Update Interpreter' : 'Save Interpreter'}
               </button>
             </form>
 
@@ -1440,32 +1547,68 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
               <h2 className="font-display text-xl font-bold text-slate-900">
                 Interpreters ({data.narrators.length})
               </h2>
-              {data.narrators.map((n) => (
-                <div
-                  key={n.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
-                >
-                  <div>
-                    <p className="font-display text-base font-bold text-slate-900">
-                      {n.name} <span className="text-xs font-normal text-slate-500">{n.handle}</span>
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      {(Array.isArray(n.specialtyGenres) ? n.specialtyGenres : []).join(' · ')}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void apiRequest(`/api/admin/narrators/${n.id}`, { method: 'DELETE' }).then(() =>
-                        loadOverview()
-                      );
-                    }}
-                    className="h-8 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 cursor-pointer"
+              {data.narrators.map((n) => {
+                const thumbUrl = resolvePosterImageSrc(n.avatarUrl);
+                return (
+                  <div
+                    key={n.id}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
                   >
-                    Delete
-                  </button>
-                </div>
-              ))}
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+                        {thumbUrl ? (
+                          <img
+                            src={thumbUrl}
+                            alt={n.name}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-full w-full items-center justify-center text-xs font-bold text-white"
+                            style={{ backgroundColor: n.accentColor || '#E50914' }}
+                          >
+                            {(n.name || 'KA').slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-display text-base font-bold text-slate-900 truncate">
+                          {n.name} <span className="text-xs font-normal text-slate-500">{n.handle}</span>
+                        </p>
+                        <p className="text-xs text-slate-600 truncate">
+                          {(Array.isArray(n.specialtyGenres) ? n.specialtyGenres : []).join(' · ')}
+                        </p>
+                        {n.bio && (
+                          <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{n.bio}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEditNarrator(n)}
+                        className="h-8 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!window.confirm(`Delete interpreter "${n.name}"?`)) return;
+                          void apiRequest(`/api/admin/narrators/${n.id}`, { method: 'DELETE' }).then(() => {
+                            if (editingNarrator?.id === n.id) cancelEditNarrator();
+                            return Promise.all([loadOverview(), onCatalogMutated()]);
+                          });
+                        }}
+                        className="h-8 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

@@ -53,6 +53,8 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   const [catalogNarratorId, setCatalogNarratorId] = useState<string>('all');
   const [inlineQuery, setInlineQuery] = useState<string>('');
   const [visibleExtraCount, setVisibleExtraCount] = useState<number>(12);
+  const [failedAvatarIds, setFailedAvatarIds] = useState<Record<string, boolean>>({});
+  const [failedAvatarIds, setFailedAvatarIds] = useState<Record<string, boolean>>({});
 
   const genreTabs = useMemo(() => {
     const merged = Array.from(
@@ -320,11 +322,14 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
                   className="group flex shrink-0 items-center gap-3 rounded-full border border-white/[0.08] bg-[#141418] py-1.5 pl-1.5 pr-4 text-left transition-colors hover:border-[#D6B46A]/60 hover:bg-[#19191F] cursor-pointer"
                 >
                   <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/15 bg-zinc-900">
-                    {avatar ? (
+                    {avatar && !failedAvatarIds[nar.id] ? (
                       <img
                         src={avatar}
                         alt={nar.name}
                         referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedAvatarIds((prev) => ({ ...prev, [nar.id]: true }))
+                        }
                         className="h-full w-full object-cover"
                       />
                     ) : (
