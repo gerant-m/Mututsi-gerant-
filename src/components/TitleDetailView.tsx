@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Play,
   Send,
+  Share2,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { CommentItem, Episode, Narrator, PublicUser, TitleItem } from '../types/cinema';
@@ -115,6 +116,14 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
     activeBunnyUrl,
   ]);
   const activeDownloadUrl = explicitDownload || derivedDownload;
+
+  const sharePageUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?title=${encodeURIComponent(freshTitle.slug || freshTitle.id)}`
+      : '';
+  const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(
+    `Reba "${freshTitle.title}" (${freshTitle.year}) mu Kinyarwanda kuri KEGAFILMS: ${sharePageUrl}`
+  )}`;
 
   const relatedTitles = useMemo(() => {
     const baseGenres = Array.isArray(freshTitle.genres) ? freshTitle.genres : [];
@@ -319,6 +328,16 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               ) : !isLocked ? (
                 <span className="text-xs text-zinc-500">Download link unavailable</span>
               ) : null}
+
+              <a
+                href={whatsappShareHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 text-sm font-medium text-emerald-300 hover:bg-emerald-500/20"
+              >
+                <Share2 className="h-4 w-4" />
+                <span>Share WhatsApp</span>
+              </a>
             </div>
           </div>
         </section>

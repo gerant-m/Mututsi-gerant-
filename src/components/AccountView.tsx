@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Crown, KeyRound, LogOut, Shield, UserCheck } from 'lucide-react';
+import { Check, Copy, Crown, KeyRound, LogOut, Shield, UserCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { Narrator, PublicUser, SiteSettings, TitleItem } from '../types/cinema';
 import { TitleCard } from './TitleCard';
@@ -50,6 +50,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
   const [paymentRef, setPaymentRef] = useState('');
   const [vipNotes, setVipNotes] = useState('');
   const [vipMessage, setVipMessage] = useState<string | null>(null);
+  const [copiedMomo, setCopiedMomo] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -537,7 +538,9 @@ export const AccountView: React.FC<AccountViewProps> = ({
                       : 'border-white/10 bg-[#0A0A0D] text-zinc-400'
                   }`}
                 >
-                  <p className="text-xs font-semibold">Monthly Plan</p>
+                  <p className="text-xs font-semibold">
+                    Monthly Plan{settings?.vipMonthlyPrice ? ` · ${settings.vipMonthlyPrice}` : ''}
+                  </p>
                   <p className="text-[11px] text-zinc-400">30 Days Full VIP</p>
                 </button>
                 <button
@@ -549,10 +552,63 @@ export const AccountView: React.FC<AccountViewProps> = ({
                       : 'border-white/10 bg-[#0A0A0D] text-zinc-400'
                   }`}
                 >
-                  <p className="text-xs font-semibold">Annual Plan</p>
+                  <p className="text-xs font-semibold">
+                    Annual Plan{settings?.vipAnnualPrice ? ` · ${settings.vipAnnualPrice}` : ''}
+                  </p>
                   <p className="text-[11px] text-zinc-400">365 Days Full VIP</p>
                 </button>
               </div>
+              {(settings?.vipMomoCode || settings?.vipMomoName) && (
+                <div className="rounded-xl border border-[#D6B46A]/30 bg-[#0A0A0D] p-3.5 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[#D6B46A]">
+                      Pay via MTN MoMo / Mobile Money
+                    </span>
+                    {settings?.vipMomoCode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(settings.vipMomoCode || '').then(() => {
+                            setCopiedMomo(true);
+                            window.setTimeout(() => setCopiedMomo(false), 2000);
+                          });
+                        }}
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2.5 text-[11px] font-medium text-white hover:bg-white/10 cursor-pointer"
+                      >
+                        {copiedMomo ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-400" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                  {settings?.vipMomoCode && (
+                    <p className="font-mono text-sm font-bold text-white select-all">
+                      {settings.vipMomoCode}
+                    </p>
+                  )}
+                  <p className="text-zinc-400">
+                    {settings?.vipMomoName ? `Account: ${settings.vipMomoName}` : ''}
+                    {settings?.vipMomoName &&
+                    ((vipPlan === 'monthly' && settings?.vipMonthlyPrice) ||
+                      (vipPlan === 'annual' && settings?.vipAnnualPrice))
+                      ? ' · '
+                      : ''}
+                    {vipPlan === 'monthly' && settings?.vipMonthlyPrice
+                      ? `Amount: ${settings.vipMonthlyPrice}`
+                      : vipPlan === 'annual' && settings?.vipAnnualPrice
+                        ? `Amount: ${settings.vipAnnualPrice}`
+                        : ''}
+                  </p>
+                </div>
+              )}
               <input
                 type="text"
                 required

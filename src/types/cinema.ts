@@ -97,6 +97,10 @@ export interface SiteSettings {
   whatsappUrl?: string;
   instagramUrl?: string;
   vipNoticeText?: string;
+  vipMonthlyPrice?: string;
+  vipAnnualPrice?: string;
+  vipMomoCode?: string;
+  vipMomoName?: string;
   seoDefaultTitle?: string;
   seoDefaultDescription?: string;
   homepageSections: HomepageSectionConfig[];

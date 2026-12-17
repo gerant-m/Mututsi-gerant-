@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AdBanner } from './components/AdBanner';
 import { AccountView } from './components/AccountView';
 import { AdminStudioView } from './components/AdminStudioView';
@@ -52,17 +52,46 @@ export function App() {
   const [selectedTitle, setSelectedTitle] = useState<TitleItem | null>(null);
   const [autoPlayDetail, setAutoPlayDetail] = useState(false);
   const [inspectInterpreterId, setInspectInterpreterId] = useState<string | null>(null);
+  const deepLinkAppliedRef = useRef(false);
+
+  const syncTitleQueryUrl = (title?: TitleItem | null) => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (title) {
+      url.searchParams.set('title', title.slug || title.id);
+    } else {
+      url.searchParams.delete('title');
+    }
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  };
+
+  useEffect(() => {
+    if (deepLinkAppliedRef.current || titles.length === 0 || typeof window === 'undefined') return;
+    const key = new URLSearchParams(window.location.search).get('title')?.trim();
+    if (!key) {
+      deepLinkAppliedRef.current = true;
+      return;
+    }
+    const found = titles.find((t) => t.id === key || t.slug === key);
+    if (found) {
+      setSelectedTitle(found);
+      setAutoPlayDetail(false);
+    }
+    deepLinkAppliedRef.current = true;
+  }, [titles]);
 
   const handleNavigate = (view: AppView) => {
     setActiveView(view);
     setSelectedTitle(null);
     setInspectInterpreterId(null);
+    syncTitleQueryUrl(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleOpenTitle = (title: TitleItem, playImmediately = false) => {
     setSelectedTitle(title);
     setAutoPlayDetail(playImmediately);
+    syncTitleQueryUrl(title);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -233,10 +262,14 @@ export function App() {
               narrators={narrators}
               user={user}
               autoPlay={autoPlayDetail}
-              onClose={() => setSelectedTitle(null)}
+              onClose={() => {
+                setSelectedTitle(null);
+                syncTitleQueryUrl(null);
+              }}
               onSelectTitle={(t) => handleOpenTitle(t, false)}
               onSelectInterpreter={(id) => {
                 setSelectedTitle(null);
+                syncTitleQueryUrl(null);
                 setInspectInterpreterId(id);
               }}
               onToggleMyList={(id) => void handleToggleMyList(id)}

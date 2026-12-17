@@ -1811,6 +1811,89 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 />
               </div>
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div>
+                  <p className="text-xs font-bold text-slate-900 uppercase">
+                    VIP Pricing & MoMo Pay
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Shown to members on the Upgrade to VIP page before they send payment.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      Monthly VIP Price
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.vipMonthlyPrice || ''}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => (s ? { ...s, vipMonthlyPrice: e.target.value } : s))
+                      }
+                      placeholder="e.g. 2,000 RWF"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      Annual VIP Price
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.vipAnnualPrice || ''}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => (s ? { ...s, vipAnnualPrice: e.target.value } : s))
+                      }
+                      placeholder="e.g. 15,000 RWF"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      MoMo Pay Code or Phone Number
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.vipMomoCode || ''}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => (s ? { ...s, vipMomoCode: e.target.value } : s))
+                      }
+                      placeholder="e.g. *182*8*1*123456# or 078..."
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:text-slate-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      MoMo Account Name
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.vipMomoName || ''}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => (s ? { ...s, vipMomoName: e.target.value } : s))
+                      }
+                      placeholder="e.g. KEGAFILMS"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    VIP Notice / Instructions
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={settingsDraft.vipNoticeText || ''}
+                    onChange={(e) =>
+                      setSettingsDraft((s) => (s ? { ...s, vipNoticeText: e.target.value } : s))
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900"
+                  />
+                </div>
+              </div>
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold text-slate-900 uppercase">

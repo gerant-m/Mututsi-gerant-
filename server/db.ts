@@ -51,6 +51,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   instagramUrl: 'https://www.instagram.com/kega_update',
   vipNoticeText:
     'VIP membership unlocks exclusive Kinyarwanda Agasobanuye premieres, VIP series seasons, and 1080p / 480p Data Saver access.',
+  vipMonthlyPrice: '',
+  vipAnnualPrice: '',
+  vipMomoCode: '',
+  vipMomoName: '',
   seoDefaultTitle: 'KEGAFILMS — The Home of Agasobanuye',
   seoDefaultDescription:
     'Watch curated movies and multi-season series in Kinyarwanda (Agasobanuye) with top interpreters, VIP premieres, and HD streaming on KEGAFILMS.',
@@ -207,6 +211,22 @@ export function saveSettings(next: Partial<SiteSettings>): SiteSettings {
         : current.inlineSlotId || '',
     adsTxtContent:
       typeof next.adsTxtContent === 'string' ? next.adsTxtContent.trim() : current.adsTxtContent,
+    vipMonthlyPrice:
+      typeof next.vipMonthlyPrice === 'string'
+        ? next.vipMonthlyPrice.trim()
+        : current.vipMonthlyPrice || '',
+    vipAnnualPrice:
+      typeof next.vipAnnualPrice === 'string'
+        ? next.vipAnnualPrice.trim()
+        : current.vipAnnualPrice || '',
+    vipMomoCode:
+      typeof next.vipMomoCode === 'string'
+        ? next.vipMomoCode.trim()
+        : current.vipMomoCode || '',
+    vipMomoName:
+      typeof next.vipMomoName === 'string'
+        ? next.vipMomoName.trim()
+        : current.vipMomoName || '',
   };
   db.prepare(
     'INSERT INTO settings (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'

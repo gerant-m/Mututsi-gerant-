@@ -46,6 +46,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   adsenseClientId: 'ca-pub-7019914801167413',
   bannerSlotId: '',
   inlineSlotId: '',
+  vipMonthlyPrice: '',
+  vipAnnualPrice: '',
+  vipMomoCode: '',
+  vipMomoName: '',
   homepageSections: [],
 };
 

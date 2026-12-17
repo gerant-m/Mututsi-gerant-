@@ -1166,6 +1166,10 @@ app.put('/api/admin/settings', requireAdmin, (req: AuthedRequest, res: Response)
   if (typeof raw.whatsappUrl === 'string') cleanPayload.whatsappUrl = raw.whatsappUrl.trim().slice(0, 300);
   if (typeof raw.instagramUrl === 'string') cleanPayload.instagramUrl = raw.instagramUrl.trim().slice(0, 300);
   if (typeof raw.vipNoticeText === 'string') cleanPayload.vipNoticeText = raw.vipNoticeText.trim().slice(0, 500);
+  if (typeof raw.vipMonthlyPrice === 'string') cleanPayload.vipMonthlyPrice = raw.vipMonthlyPrice.trim().slice(0, 60);
+  if (typeof raw.vipAnnualPrice === 'string') cleanPayload.vipAnnualPrice = raw.vipAnnualPrice.trim().slice(0, 60);
+  if (typeof raw.vipMomoCode === 'string') cleanPayload.vipMomoCode = raw.vipMomoCode.trim().slice(0, 120);
+  if (typeof raw.vipMomoName === 'string') cleanPayload.vipMomoName = raw.vipMomoName.trim().slice(0, 120);
   if (typeof raw.seoDefaultTitle === 'string') cleanPayload.seoDefaultTitle = raw.seoDefaultTitle.trim().slice(0, 160);
   if (typeof raw.seoDefaultDescription === 'string') cleanPayload.seoDefaultDescription = raw.seoDefaultDescription.trim().slice(0, 320);
   if (Array.isArray(raw.homepageSections)) cleanPayload.homepageSections = raw.homepageSections;
