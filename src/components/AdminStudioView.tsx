@@ -27,6 +27,7 @@ import type {
   VipRequestItem,
 } from '../types/cinema';
 import { formatBytes } from '../utils/formatters';
+import { resolvePosterImageSrc } from '../utils/videoUrl';
 
 interface MediaFireStatusSummary {
   configured: boolean;
@@ -135,6 +136,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   const [editingTitle, setEditingTitle] = useState<Partial<TitleItem>>(EMPTY_TITLE);
   const [genresText, setGenresText] = useState('Action');
   const [savingTitle, setSavingTitle] = useState(false);
+  const [posterPreviewFailed, setPosterPreviewFailed] = useState(false);
 
   // Narrator Form State
   const [narName, setNarName] = useState('');
@@ -218,6 +220,10 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
       void loadMediaFireStatus();
     }
   }, [tab, loadMediaFireStatus]);
+
+  useEffect(() => {
+    setPosterPreviewFailed(false);
+  }, [editingTitle.posterUrl]);
 
   const startEditTitle = (t: TitleItem) => {
     setEditingTitle(t);
@@ -860,7 +866,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                     <input
                       type="text"
                       value={editingTitle.posterUrl || ''}
-                      onChange={(e) => setEditingTitle((p) => ({ ...p, posterUrl: e.target.value }))}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const cleaned =
+                          /google\.[^/]+\/(?:imgres|url)/i.test(raw)
+                            ? resolvePosterImageSrc(raw) || raw
+                            : raw;
+                        setEditingTitle((p) => ({ ...p, posterUrl: cleaned }));
+                      }}
                       placeholder="https://... or /api/media/..."
                       className="h-10 min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                     />
@@ -889,6 +902,34 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       />
                     </label>
                   </div>
+                  {editingTitle.posterUrl?.trim() && (
+                    <div className="mt-2 flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-2">
+                      {!posterPreviewFailed && resolvePosterImageSrc(editingTitle.posterUrl) ? (
+                        <img
+                          src={resolvePosterImageSrc(editingTitle.posterUrl)}
+                          alt="Poster preview"
+                          referrerPolicy="no-referrer"
+                          onError={() => setPosterPreviewFailed(true)}
+                          className="h-12 w-9 shrink-0 rounded object-cover border border-slate-200 bg-white"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-9 shrink-0 items-center justify-center rounded border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-600">
+                          ERR
+                        </div>
+                      )}
+                      <p
+                        className={`text-[11px] leading-snug ${
+                          posterPreviewFailed || !resolvePosterImageSrc(editingTitle.posterUrl)
+                            ? 'text-rose-700 font-medium'
+                            : 'text-emerald-700 font-medium'
+                        }`}
+                      >
+                        {posterPreviewFailed || !resolvePosterImageSrc(editingTitle.posterUrl)
+                          ? "Iyi link y'ifoto ntiyabashije gufunguka. Kanda 'Local' ushyireho ifoto iri muri telefone cyangwa ukoreshe link ya i.ibb.co / Google Drive."
+                          : 'Ifoto imeze neza — izagaragara kuri film.'}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div>

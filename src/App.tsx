@@ -52,6 +52,7 @@ export function App() {
   const [selectedTitle, setSelectedTitle] = useState<TitleItem | null>(null);
   const [autoPlayDetail, setAutoPlayDetail] = useState(false);
   const [inspectInterpreterId, setInspectInterpreterId] = useState<string | null>(null);
+  const [vipFocused, setVipFocused] = useState(false);
   const deepLinkAppliedRef = useRef(false);
 
   const syncTitleQueryUrl = (title?: TitleItem | null) => {
@@ -84,8 +85,25 @@ export function App() {
     setActiveView(view);
     setSelectedTitle(null);
     setInspectInterpreterId(null);
+    setVipFocused(false);
     syncTitleQueryUrl(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenVip = () => {
+    setActiveView('account');
+    setSelectedTitle(null);
+    setInspectInterpreterId(null);
+    setVipFocused(true);
+    syncTitleQueryUrl(null);
+    window.setTimeout(() => {
+      const el = document.getElementById('vip-upgrade');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 60);
   };
 
   const handleOpenTitle = (title: TitleItem, playImmediately = false) => {
@@ -220,6 +238,7 @@ export function App() {
         <Navbar
           activeView={activeView}
           onNavigate={handleNavigate}
+          onOpenVip={handleOpenVip}
           searchQuery={searchQuery}
           onSearchChange={(q) => {
             setSearchQuery(q);
@@ -276,7 +295,7 @@ export function App() {
               onToggleWatchLater={(id) => void handleToggleWatchLater(id)}
               onRecordView={(id) => void recordView(id)}
               onRecordProgress={(id, sec, dur, epId) => void recordWatchProgress(id, sec, dur, epId)}
-              onOpenVipUpgrade={() => handleNavigate('account')}
+              onOpenVipUpgrade={handleOpenVip}
             />
           ) : inspectedInterpreter ? (
             <InterpreterDetailView
@@ -307,6 +326,7 @@ export function App() {
               onSelectTitle={(t) => handleOpenTitle(t, false)}
               onPlayTitle={(t) => handleOpenTitle(t, true)}
               onToggleMyList={(id) => void handleToggleMyList(id)}
+              vipFocused={vipFocused}
             />
           ) : activeView === 'community' ? (
             <CommunityView

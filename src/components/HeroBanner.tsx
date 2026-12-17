@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Bookmark, Check, ChevronLeft, ChevronRight, Info, Play } from 'lucide-react';
 import type { Narrator, TitleItem } from '../types/cinema';
 import { formatDuration } from '../utils/formatters';
-import { sanitizeMediaUrl } from '../utils/videoUrl';
+import { resolvePosterImageSrc, sanitizeMediaUrl } from '../utils/videoUrl';
 import { PosterArtwork } from './PosterArtwork';
 
 interface HeroBannerProps {
@@ -60,7 +60,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
 
   const narrator = narrators.find((n) => n.id === activeTitle.narratorId);
   const isSaved = myList.includes(activeTitle.id);
-  const backdropUrl = sanitizeMediaUrl(activeTitle.backdropUrl || activeTitle.posterUrl);
+  const backdropUrl = resolvePosterImageSrc(activeTitle.backdropUrl || activeTitle.posterUrl);
   const runtimeLabel =
     activeTitle.type === 'series'
       ? `${activeTitle.seasons?.length || 1} Season${(activeTitle.seasons?.length || 1) > 1 ? 's' : ''}`

@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import type { VideoSource } from '../types/cinema';
 import { formatTimeClock } from '../utils/formatters';
-import { deriveMediaFireDownloadUrl, parseVideoUrl, sanitizeMediaUrl } from '../utils/videoUrl';
+import {
+  deriveMediaFireDownloadUrl,
+  parseVideoUrl,
+  resolvePosterImageSrc,
+  sanitizeMediaUrl,
+} from '../utils/videoUrl';
 
 interface VideoPlayerProps {
   title: string;
@@ -212,7 +217,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       <div className="relative aspect-video w-full bg-black">
         <video
           ref={videoRef}
-          poster={sanitizeMediaUrl(posterUrl) || undefined}
+          poster={resolvePosterImageSrc(posterUrl) || undefined}
           playsInline
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;

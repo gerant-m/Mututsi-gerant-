@@ -21,6 +21,43 @@ export function sanitizeMediaUrl(raw?: string | null): string {
   }
 }
 
+export function resolvePosterImageSrc(raw?: string | null, depth = 0): string {
+  const safe = sanitizeMediaUrl(raw);
+  if (!safe) return '';
+  if (depth >= 2) return safe;
+  try {
+    const u = new URL(safe, window.location.origin);
+    const host = u.hostname.toLowerCase();
+
+    if ((host === 'google.com' || host.endsWith('.google.com')) && u.pathname === '/imgres') {
+      const imgUrl = u.searchParams.get('imgurl');
+      if (imgUrl) {
+        const cleaned = sanitizeMediaUrl(imgUrl);
+        if (cleaned) return resolvePosterImageSrc(cleaned, depth + 1);
+      }
+    }
+
+    if ((host === 'google.com' || host.endsWith('.google.com')) && u.pathname === '/url') {
+      const target = u.searchParams.get('url') || u.searchParams.get('q');
+      if (target) {
+        const cleaned = sanitizeMediaUrl(target);
+        if (cleaned) return resolvePosterImageSrc(cleaned, depth + 1);
+      }
+    }
+
+    if (host === 'drive.google.com' || host === 'docs.google.com') {
+      const fileMatch = u.pathname.match(/\/file\/d\/([^/]+)/);
+      const id = fileMatch?.[1] || u.searchParams.get('id');
+      if (id) {
+        return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1000`;
+      }
+    }
+  } catch {
+    return safe;
+  }
+  return safe;
+}
+
 export function extractMediaFireQuickKey(raw?: string | null): string | null {
   const trimmed = (raw || '').trim();
   if (!trimmed) return null;

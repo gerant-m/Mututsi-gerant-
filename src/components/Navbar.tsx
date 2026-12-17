@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Search, User, X } from 'lucide-react';
+import { Bell, Crown, Search, User, X } from 'lucide-react';
 import type { NotificationItem, PublicUser } from '../types/cinema';
 
 export type AppView = 'home' | 'movies' | 'series' | 'interpreters' | 'community' | 'account' | 'admin';
@@ -7,6 +7,7 @@ export type AppView = 'home' | 'movies' | 'series' | 'interpreters' | 'community
 interface NavbarProps {
   activeView: AppView;
   onNavigate: (view: AppView) => void;
+  onOpenVip: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   user: PublicUser | null;
@@ -18,6 +19,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   activeView,
   onNavigate,
+  onOpenVip,
   searchQuery,
   onSearchChange,
   user,
@@ -55,12 +57,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             : 'bg-gradient-to-b from-black/90 via-black/55 to-transparent'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 sm:gap-8 px-4 sm:px-8 lg:px-12">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 sm:gap-8 px-3 sm:px-8 lg:px-12">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
             KEGA<span className="text-[#E50914]">FILMS</span>
           </button>
@@ -184,10 +186,23 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               type="button"
-              onClick={() => onNavigate(user?.role === 'admin' && activeView !== 'admin' ? 'account' : 'account')}
-              className="flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#c80812] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={onOpenVip}
+              className={`${searchOpen ? 'hidden sm:inline-flex' : 'inline-flex'} h-9 sm:h-10 items-center gap-1.5 rounded-lg px-2.5 sm:px-3.5 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                user?.vipStatus === 'active'
+                  ? 'border border-[#D6B46A]/50 bg-[#D6B46A]/15 text-[#D6B46A] hover:bg-[#D6B46A]/25'
+                  : 'bg-[#D6B46A] text-black hover:bg-[#c5a155]'
+              }`}
             >
-              <User className="h-4 w-4" aria-hidden="true" />
+              <Crown className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+              <span>VIP</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('account')}
+              className={`${searchOpen ? 'hidden sm:flex' : 'flex'} h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-lg bg-[#E50914] px-2.5 sm:px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#c80812] transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
+            >
+              <User className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               <span>{user ? (user.name || 'Member').split(' ')[0] : 'MY KEGA'}</span>
             </button>
           </div>

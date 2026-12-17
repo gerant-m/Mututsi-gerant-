@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Copy, Crown, KeyRound, LogOut, Shield, UserCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { Narrator, PublicUser, SiteSettings, TitleItem } from '../types/cinema';
@@ -17,6 +17,7 @@ interface AccountViewProps {
   onSelectTitle: (title: TitleItem) => void;
   onPlayTitle: (title: TitleItem) => void;
   onToggleMyList: (titleId: string) => void;
+  vipFocused?: boolean;
 }
 
 export const AccountView: React.FC<AccountViewProps> = ({
@@ -32,6 +33,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
   onSelectTitle,
   onPlayTitle,
   onToggleMyList,
+  vipFocused = false,
 }) => {
   const [authTab, setAuthTab] = useState<'login' | 'register' | 'reset' | 'admin-claim' | 'passcode'>(
     adminSetupRequired ? 'admin-claim' : 'login'
@@ -51,6 +53,14 @@ export const AccountView: React.FC<AccountViewProps> = ({
   const [vipNotes, setVipNotes] = useState('');
   const [vipMessage, setVipMessage] = useState<string | null>(null);
   const [copiedMomo, setCopiedMomo] = useState(false);
+
+  useEffect(() => {
+    if (!vipFocused || !user) return;
+    const el = document.getElementById('vip-upgrade');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [vipFocused, user]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -497,7 +507,10 @@ export const AccountView: React.FC<AccountViewProps> = ({
         </section>
 
         {/* VIP Membership Section */}
-        <section className="grid grid-cols-1 gap-6 rounded-2xl border border-[#D6B46A]/25 bg-[#121216] p-6 sm:p-8 lg:grid-cols-12">
+        <section
+          id="vip-upgrade"
+          className="scroll-mt-24 grid grid-cols-1 gap-6 rounded-2xl border border-[#D6B46A]/25 bg-[#121216] p-6 sm:p-8 lg:grid-cols-12"
+        >
           <div className="space-y-3 lg:col-span-6">
             <div className="flex items-center gap-2 text-[#D6B46A]">
               <Crown className="h-5 w-5" />
