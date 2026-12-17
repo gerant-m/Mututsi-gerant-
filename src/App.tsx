@@ -10,6 +10,7 @@ import { CommunityView } from './components/CommunityView';
 import { InterpreterDetailView } from './components/InterpreterDetailView';
 import { InterpretersSection } from './components/InterpretersSection';
 import { Navbar, type AppView } from './components/Navbar';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { TitleCard } from './components/TitleCard';
 import { TitleDetailView } from './components/TitleDetailView';
 import { useCatalogStore } from './hooks/useCatalogStore';
@@ -466,6 +467,7 @@ export function App() {
           }}
           onNavigate={handleNavigate}
         />
+        <OfflineIndicator />
       </div>
   );
 }

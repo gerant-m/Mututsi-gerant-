@@ -1,6 +1,7 @@
 import React from 'react';
 import type { SiteSettings } from '../types/cinema';
 import type { AppView } from './Navbar';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface FooterProps {
   settings: SiteSettings;
@@ -50,6 +51,7 @@ export const Footer: React.FC<FooterProps> = ({
                   Instagram @kega_update
                 </a>
               )}
+              <PWAInstallButton compact />
             </div>
           </div>
 

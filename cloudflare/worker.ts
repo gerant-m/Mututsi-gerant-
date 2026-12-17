@@ -263,6 +263,76 @@ interface UploadSessionState {
   mimeType: string;
 }
 
+function isSafePublicHttpUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    const h = u.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '::1' ||
+      h.endsWith('.local') ||
+      h.startsWith('10.') ||
+      h.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
+      h.startsWith('169.254.')
+    ) {
+      return null;
+    }
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+async function resolveGoogleShareImageUrl(raw?: string): Promise<string | undefined> {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return undefined;
+  let currentUrl: string;
+  try {
+    const u = new URL(trimmed);
+    const host = u.hostname.toLowerCase();
+    const isGoogleShare =
+      host === 'share.google' ||
+      ((host === 'google.com' || host.endsWith('.google.com')) && u.pathname === '/share.google');
+    if (!isGoogleShare || u.protocol !== 'https:') {
+      return trimmed;
+    }
+    currentUrl = u.toString();
+  } catch {
+    return trimmed;
+  }
+
+  for (let hop = 0; hop < 4; hop++) {
+    try {
+      const parsed = new URL(currentUrl);
+      const host = parsed.hostname.toLowerCase();
+      if ((host === 'google.com' || host.endsWith('.google.com')) && parsed.pathname === '/imgres') {
+        const img = parsed.searchParams.get('imgurl');
+        const safe = img ? isSafePublicHttpUrl(img) : null;
+        if (safe) return safe;
+      }
+      if ((host === 'google.com' || host.endsWith('.google.com')) && parsed.pathname === '/url') {
+        const target = parsed.searchParams.get('url') || parsed.searchParams.get('q');
+        const safe = target ? isSafePublicHttpUrl(target) : null;
+        if (safe) return safe;
+      }
+      const isAllowedGoogleHop =
+        host === 'share.google' || host === 'google.com' || host.endsWith('.google.com');
+      if (!isAllowedGoogleHop) break;
+
+      const resp = await fetch(currentUrl, { redirect: 'manual' });
+      const loc = resp.headers.get('location');
+      if (!loc || resp.status < 300 || resp.status >= 400) break;
+      currentUrl = new URL(loc, currentUrl).toString();
+    } catch {
+      break;
+    }
+  }
+  return trimmed;
+}
+
 async function handleApiRequest(
   request: Request,
   env: WorkerEnv,
@@ -700,6 +770,21 @@ async function handleApiRequest(
       200,
       corsHeaders
     );
+  }
+
+  if (path === '/api/resolve-image' && method === 'GET') {
+    const rawTarget = url.searchParams.get('url')?.trim() || '';
+    if (!rawTarget) {
+      return jsonResponse({ error: 'Image URL is required.' }, 400, corsHeaders);
+    }
+    const resolved = await resolveGoogleShareImageUrl(rawTarget);
+    if (!resolved || resolved === rawTarget) {
+      return jsonResponse({ error: 'Unable to resolve image target.' }, 404, corsHeaders);
+    }
+    const headers = new Headers(corsHeaders);
+    headers.set('Cache-Control', 'public, max-age=86400');
+    headers.set('Location', resolved);
+    return new Response(null, { status: 302, headers });
   }
 
   const titleViewMatch = path.match(/^\/api\/titles\/([^/]+)\/view$/);
@@ -1153,8 +1238,8 @@ async function handleApiRequest(
       synopsis: body.synopsis?.trim() || '',
       seoTitle: body.seoTitle?.trim() || undefined,
       seoDescription: body.seoDescription?.trim() || undefined,
-      posterUrl: body.posterUrl?.trim() || undefined,
-      backdropUrl: body.backdropUrl?.trim() || undefined,
+      posterUrl: await resolveGoogleShareImageUrl(body.posterUrl),
+      backdropUrl: await resolveGoogleShareImageUrl(body.backdropUrl),
       trailerUrl: body.trailerUrl?.trim() || undefined,
       posterArtStyle: body.posterArtStyle || 'noir-crimson',
       videoSources: Array.isArray(body.videoSources) ? body.videoSources : [],
@@ -1203,7 +1288,15 @@ async function handleApiRequest(
     if (!existing) return jsonResponse({ error: 'Title not found.' }, 404, corsHeaders);
     const body = await readJsonBody<Partial<TitleItem>>(request);
     if (!body) return jsonResponse({ error: 'Invalid JSON payload.' }, 400, corsHeaders);
-    const updated: TitleItem = { ...existing, ...body, id: existing.id };
+    const resolvedPoster = body.posterUrl !== undefined ? await resolveGoogleShareImageUrl(body.posterUrl) : existing.posterUrl;
+    const resolvedBackdrop = body.backdropUrl !== undefined ? await resolveGoogleShareImageUrl(body.backdropUrl) : existing.backdropUrl;
+    const updated: TitleItem = {
+      ...existing,
+      ...body,
+      posterUrl: resolvedPoster,
+      backdropUrl: resolvedBackdrop,
+      id: existing.id,
+    };
     const saved = await upsertTitle(db, updated);
     await logAdminAction(
       db,
@@ -1260,7 +1353,7 @@ async function handleApiRequest(
       featuredQuote: body.featuredQuote?.trim() || '',
       accentColor: body.accentColor || '#E50914',
       avatarPreset: body.avatarPreset || 'noir-crimson',
-      avatarUrl: body.avatarUrl?.trim() || undefined,
+      avatarUrl: await resolveGoogleShareImageUrl(body.avatarUrl),
       followersCount: typeof body.followersCount === 'number' ? body.followersCount : 0,
     };
     const saved = await upsertNarrator(db, narrator);
@@ -2002,6 +2095,31 @@ export default {
         headers: {
           'Content-Type': 'application/xml; charset=utf-8',
           'Cache-Control': 'public, max-age=600',
+        },
+      });
+    }
+
+    if (url.pathname === '/.well-known/assetlinks.json' && request.method === 'GET') {
+      const pkg = (env.ANDROID_PACKAGE_NAME || '').trim();
+      const sha = (env.ANDROID_SHA256_FINGERPRINT || '').trim();
+      const payload =
+        pkg && sha
+          ? [
+              {
+                relation: ['delegate_permission/common.handle_all_urls'],
+                target: {
+                  namespace: 'android_app',
+                  package_name: pkg,
+                  sha256_cert_fingerprints: sha.split(',').map((s) => s.trim()).filter(Boolean),
+                },
+              },
+            ]
+          : [];
+      return new Response(JSON.stringify(payload, null, 2), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
         },
       });
     }

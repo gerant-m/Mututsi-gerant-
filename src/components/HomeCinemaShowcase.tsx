@@ -54,7 +54,6 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   const [inlineQuery, setInlineQuery] = useState<string>('');
   const [visibleExtraCount, setVisibleExtraCount] = useState<number>(12);
   const [failedAvatarIds, setFailedAvatarIds] = useState<Record<string, boolean>>({});
-  const [failedAvatarIds, setFailedAvatarIds] = useState<Record<string, boolean>>({});
 
   const genreTabs = useMemo(() => {
     const merged = Array.from(

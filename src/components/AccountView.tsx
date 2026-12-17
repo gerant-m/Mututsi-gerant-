@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Copy, Crown, KeyRound, LogOut, Shield, UserCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { Narrator, PublicUser, SiteSettings, TitleItem } from '../types/cinema';
+import { PWAInstallButton } from './PWAInstallButton';
 import { TitleCard } from './TitleCard';
 
 interface AccountViewProps {
@@ -485,6 +486,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <PWAInstallButton compact />
             {user.role === 'admin' && (
               <button
                 type="button"

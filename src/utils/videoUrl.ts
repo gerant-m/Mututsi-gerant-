@@ -45,6 +45,13 @@ export function resolvePosterImageSrc(raw?: string | null, depth = 0): string {
       }
     }
 
+    if (
+      host === 'share.google' ||
+      ((host === 'google.com' || host.endsWith('.google.com')) && u.pathname === '/share.google')
+    ) {
+      return resolveApiUrl(`/api/resolve-image?url=${encodeURIComponent(safe)}`);
+    }
+
     if (host === 'drive.google.com' || host === 'docs.google.com') {
       const fileMatch = u.pathname.match(/\/file\/d\/([^/]+)/);
       const id = fileMatch?.[1] || u.searchParams.get('id');

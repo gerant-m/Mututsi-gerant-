@@ -90,6 +90,76 @@ interface AuthedRequest extends Request {
   authToken?: string | null;
 }
 
+function isSafePublicHttpUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    const h = u.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '::1' ||
+      h.endsWith('.local') ||
+      h.startsWith('10.') ||
+      h.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
+      h.startsWith('169.254.')
+    ) {
+      return null;
+    }
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+async function resolveGoogleShareImageUrl(raw?: string): Promise<string | undefined> {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return undefined;
+  let currentUrl: string;
+  try {
+    const u = new URL(trimmed);
+    const host = u.hostname.toLowerCase();
+    const isGoogleShare =
+      host === 'share.google' ||
+      ((host === 'google.com' || host.endsWith('.google.com')) && u.pathname === '/share.google');
+    if (!isGoogleShare || u.protocol !== 'https:') {
+      return trimmed;
+    }
+    currentUrl = u.toString();
+  } catch {
+    return trimmed;
+  }
+
+  for (let hop = 0; hop < 4; hop++) {
+    try {
+      const parsed = new URL(currentUrl);
+      const host = parsed.hostname.toLowerCase();
+      if ((host === 'google.com' || host.endsWith('.google.com')) && parsed.pathname === '/imgres') {
+        const img = parsed.searchParams.get('imgurl');
+        const safe = img ? isSafePublicHttpUrl(img) : null;
+        if (safe) return safe;
+      }
+      if ((host === 'google.com' || host.endsWith('.google.com')) && parsed.pathname === '/url') {
+        const target = parsed.searchParams.get('url') || parsed.searchParams.get('q');
+        const safe = target ? isSafePublicHttpUrl(target) : null;
+        if (safe) return safe;
+      }
+      const isAllowedGoogleHop =
+        host === 'share.google' || host === 'google.com' || host.endsWith('.google.com');
+      if (!isAllowedGoogleHop) break;
+
+      const resp = await fetch(currentUrl, { redirect: 'manual' });
+      const loc = resp.headers.get('location');
+      if (!loc || resp.status < 300 || resp.status >= 400) break;
+      currentUrl = new URL(loc, currentUrl).toString();
+    } catch {
+      break;
+    }
+  }
+  return trimmed;
+}
+
 // Sliding-window auth rate limiter
 const authAttempts = new Map<string, number[]>();
 function rateLimitAuth(req: Request, res: Response, next: NextFunction): void {
@@ -668,6 +738,21 @@ app.get('/api/community', (req: AuthedRequest, res: Response) => {
   });
 });
 
+app.get('/api/resolve-image', async (req: Request, res: Response) => {
+  const rawTarget = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+  if (!rawTarget) {
+    res.status(400).json({ error: 'Image URL is required.' });
+    return;
+  }
+  const resolved = await resolveGoogleShareImageUrl(rawTarget);
+  if (!resolved || resolved === rawTarget) {
+    res.status(404).json({ error: 'Unable to resolve image target.' });
+    return;
+  }
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.redirect(302, resolved);
+});
+
 // Media streaming endpoint (supports Range requests + VIP gating)
 app.get('/api/media/:id', async (req: AuthedRequest, res: Response) => {
   const record = getMediaRecord(req.params.id);
@@ -1044,7 +1129,7 @@ app.get('/api/admin/overview', requireAdmin, async (_req: AuthedRequest, res: Re
   });
 });
 
-app.post('/api/admin/titles', requireAdmin, (req: AuthedRequest, res: Response) => {
+app.post('/api/admin/titles', requireAdmin, async (req: AuthedRequest, res: Response) => {
   const body = req.body as Partial<TitleItem>;
   if (!body.title || !body.title.trim()) {
     res.status(400).json({ error: 'Title is required.' });
@@ -1072,8 +1157,8 @@ app.post('/api/admin/titles', requireAdmin, (req: AuthedRequest, res: Response) 
     synopsis: body.synopsis?.trim() || '',
     seoTitle: body.seoTitle?.trim() || undefined,
     seoDescription: body.seoDescription?.trim() || undefined,
-    posterUrl: body.posterUrl?.trim() || undefined,
-    backdropUrl: body.backdropUrl?.trim() || undefined,
+    posterUrl: await resolveGoogleShareImageUrl(body.posterUrl),
+    backdropUrl: await resolveGoogleShareImageUrl(body.backdropUrl),
     trailerUrl: body.trailerUrl?.trim() || undefined,
     posterArtStyle: body.posterArtStyle || 'noir-crimson',
     videoSources: Array.isArray(body.videoSources) ? body.videoSources : [],
@@ -1105,16 +1190,20 @@ app.post('/api/admin/titles', requireAdmin, (req: AuthedRequest, res: Response) 
   res.json({ title: saved });
 });
 
-app.put('/api/admin/titles/:id', requireAdmin, (req: AuthedRequest, res: Response) => {
+app.put('/api/admin/titles/:id', requireAdmin, async (req: AuthedRequest, res: Response) => {
   const existing = getTitleByIdOrSlug(req.params.id, true);
   if (!existing) {
     res.status(404).json({ error: 'Title not found.' });
     return;
   }
   const body = req.body as Partial<TitleItem>;
+  const resolvedPoster = body.posterUrl !== undefined ? await resolveGoogleShareImageUrl(body.posterUrl) : existing.posterUrl;
+  const resolvedBackdrop = body.backdropUrl !== undefined ? await resolveGoogleShareImageUrl(body.backdropUrl) : existing.backdropUrl;
   const updated: TitleItem = {
     ...existing,
     ...body,
+    posterUrl: resolvedPoster,
+    backdropUrl: resolvedBackdrop,
     id: existing.id,
   };
   const saved = upsertTitle(updated);
@@ -1132,7 +1221,7 @@ app.delete('/api/admin/titles/:id', requireAdmin, (req: AuthedRequest, res: Resp
   res.json({ ok: true });
 });
 
-app.post('/api/admin/narrators', requireAdmin, (req: AuthedRequest, res: Response) => {
+app.post('/api/admin/narrators', requireAdmin, async (req: AuthedRequest, res: Response) => {
   const body = req.body as Partial<Narrator>;
   if (!body.name?.trim()) {
     res.status(400).json({ error: 'Interpreter name is required.' });
@@ -1154,7 +1243,7 @@ app.post('/api/admin/narrators', requireAdmin, (req: AuthedRequest, res: Respons
     featuredQuote: body.featuredQuote?.trim() || '',
     accentColor: body.accentColor || '#E50914',
     avatarPreset: body.avatarPreset || 'noir-crimson',
-    avatarUrl: body.avatarUrl?.trim() || undefined,
+    avatarUrl: await resolveGoogleShareImageUrl(body.avatarUrl),
     followersCount: typeof body.followersCount === 'number' ? body.followersCount : 0,
   };
   const saved = upsertNarrator(narrator);
@@ -1479,6 +1568,25 @@ app.get('/sitemap.xml', (req: Request, res: Response) => {
     .send(
       `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>`
     );
+});
+
+app.get('/.well-known/assetlinks.json', (_req: Request, res: Response) => {
+  const pkg = (process.env.ANDROID_PACKAGE_NAME || '').trim();
+  const sha = (process.env.ANDROID_SHA256_FINGERPRINT || '').trim();
+  const payload =
+    pkg && sha
+      ? [
+          {
+            relation: ['delegate_permission/common.handle_all_urls'],
+            target: {
+              namespace: 'android_app',
+              package_name: pkg,
+              sha256_cert_fingerprints: sha.split(',').map((s) => s.trim()).filter(Boolean),
+            },
+          },
+        ]
+      : [];
+  res.type('application/json').send(JSON.stringify(payload, null, 2));
 });
 
 async function startServer() {
