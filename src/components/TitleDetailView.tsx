@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
@@ -65,22 +65,47 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   const [activeEpisode, setActiveEpisode] = useState<Episode | null>(null);
   const [playerActive, setPlayerActive] = useState(autoPlay);
 
+  const onRecordViewRef = useRef(onRecordView);
+  onRecordViewRef.current = onRecordView;
+  const autoPlayRef = useRef(autoPlay);
+  autoPlayRef.current = autoPlay;
+
   useEffect(() => {
     setFreshTitle(title);
     setSelectedSeasonIdx(0);
-    setPlayerActive(autoPlay);
+    setPlayerActive(autoPlayRef.current);
     const firstEp = title.seasons?.[0]?.episodes?.[0] || null;
     setActiveEpisode(firstEp);
-    void onRecordView(title.id);
+    void onRecordViewRef.current(title.id);
 
     let cancelled = false;
     apiRequest<{ title: TitleItem; comments: CommentItem[] }>(`/api/titles/${title.id}`)
       .then((res) => {
         if (cancelled) return;
-        setFreshTitle(res.title);
-        setComments(res.comments);
-        if (res.title.type === 'series' && res.title.seasons?.[0]?.episodes?.[0]) {
-          setActiveEpisode(res.title.seasons[0].episodes[0]);
+        const normalizedSeasons = Array.isArray(res.title.seasons)
+          ? res.title.seasons.map((s) => ({
+              ...s,
+              episodes: Array.isArray(s.episodes)
+                ? s.episodes.map((ep) => ({
+                    ...ep,
+                    videoSources: Array.isArray(ep.videoSources) ? ep.videoSources : [],
+                  }))
+                : [],
+            }))
+          : [];
+        const normalizedTitle: TitleItem = { ...res.title, seasons: normalizedSeasons };
+        setFreshTitle(normalizedTitle);
+        setComments(Array.isArray(res.comments) ? res.comments : []);
+        if (normalizedTitle.type === 'series') {
+          setActiveEpisode((current) => {
+            if (current) {
+              for (const s of normalizedSeasons) {
+                const match = s.episodes.find((ep) => ep.id === current.id);
+                if (match) return match;
+              }
+            }
+            return normalizedSeasons[0]?.episodes?.[0] || null;
+          });
         }
       })
       .catch(() => {});
@@ -88,7 +113,15 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [title.id, autoPlay, onRecordView]);
+    // Only reset viewer state when navigating to a different title ID
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title.id]);
+
+  useEffect(() => {
+    if (autoPlay) {
+      setPlayerActive(true);
+    }
+  }, [autoPlay]);
 
   const narrator = narrators.find((n) => n.id === freshTitle.narratorId);
   const isUserVip =
@@ -222,6 +255,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               </div>
             ) : (
               <VideoPlayer
+                key={`${freshTitle.id}:${activeEpisode?.id || 'movie'}`}
                 title={
                   activeEpisode
                     ? `${freshTitle.title} — E${activeEpisode.episodeNumber}: ${activeEpisode.title}`
@@ -419,7 +453,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                       type="button"
                       onClick={() => {
                         setSelectedSeasonIdx(idx);
-                        if (s.episodes[0]) setActiveEpisode(s.episodes[0]);
+                        setActiveEpisode(s.episodes[0] || null);
                       }}
                       className={`h-9 rounded-lg px-4 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                         idx === selectedSeasonIdx
@@ -427,7 +461,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                           : 'border border-white/10 bg-[#121216] text-zinc-300 hover:text-white'
                       }`}
                     >
-                      Season {s.seasonNumber}
+                      Season {s.seasonNumber} ({s.episodes.length})
                     </button>
                   ))}
                 </div>
@@ -439,6 +473,10 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 {currentSeason.episodes.map((ep) => {
                   const selected = activeEpisode?.id === ep.id;
                   const epLocked = (ep.accessTier || freshTitle.accessTier) === 'vip' && !isUserVip;
+                  const hasStream = Boolean(
+                    ep.bunnyPlayerUrl?.trim() ||
+                      (ep.videoSources || []).some((src) => Boolean(src?.url?.trim()))
+                  );
                   return (
                     <button
                       key={ep.id}
@@ -469,6 +507,18 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="text-[#D6B46A] font-semibold">VIP</span>
+                            </>
+                          )}
+                          {selected && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[#E50914] font-semibold">Active</span>
+                            </>
+                          )}
+                          {!hasStream && !epLocked && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-amber-400">No Stream Yet</span>
                             </>
                           )}
                         </div>

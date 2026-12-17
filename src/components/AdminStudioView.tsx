@@ -226,7 +226,25 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   }, [editingTitle.posterUrl]);
 
   const startEditTitle = (t: TitleItem) => {
-    setEditingTitle(t);
+    setEditingTitle({
+      ...t,
+      videoSources: Array.isArray(t.videoSources)
+        ? t.videoSources.map((vs) => ({ ...vs }))
+        : [{ quality: '1080p HD', url: '' }],
+      seasons: Array.isArray(t.seasons)
+        ? t.seasons.map((s) => ({
+            ...s,
+            episodes: Array.isArray(s.episodes)
+              ? s.episodes.map((ep) => ({
+                  ...ep,
+                  videoSources: Array.isArray(ep.videoSources)
+                    ? ep.videoSources.map((vs) => ({ ...vs }))
+                    : [{ quality: '1080p HD', url: '' }],
+                }))
+              : [],
+          }))
+        : [],
+    });
     setGenresText((t.genres || []).join(', '));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -583,23 +601,27 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   };
 
   const addSeasonToEditing = () => {
-    const existing = editingTitle.seasons || [];
-    const nextNum = existing.length + 1;
-    const nextSeason: Season = {
-      id: `ssn_${Date.now()}_${nextNum}`,
-      seasonNumber: nextNum,
-      title: `Season ${nextNum}`,
-      episodes: [
-        {
-          id: `ep_${Date.now()}_1`,
-          episodeNumber: 1,
-          title: 'Episode 1',
-          durationMinutes: 45,
-          videoSources: [{ quality: '1080p HD', url: '' }],
-        },
-      ],
-    };
-    setEditingTitle((prev) => ({ ...prev, seasons: [...existing, nextSeason] }));
+    setEditingTitle((prev) => {
+      const existing = prev.seasons || [];
+      const maxNum = existing.reduce((m, s) => Math.max(m, s.seasonNumber || 0), 0);
+      const nextNum = Math.max(existing.length + 1, maxNum + 1);
+      const nextSeason: Season = {
+        id: `ssn_${Date.now()}_${nextNum}`,
+        seasonNumber: nextNum,
+        title: `Season ${nextNum}`,
+        episodes: [
+          {
+            id: `ep_${Date.now()}_1`,
+            episodeNumber: 1,
+            title: 'Episode 1',
+            durationMinutes: 45,
+            videoSources: [{ quality: '1080p HD', url: '' }],
+            downloadUrl: '',
+          },
+        ],
+      };
+      return { ...prev, seasons: [...existing, nextSeason] };
+    });
   };
 
   const handleSaveNarrator = async (e: React.FormEvent) => {
@@ -1024,98 +1046,199 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
                   {(editingTitle.seasons || []).map((season, sIdx) => (
                     <div key={season.id} className="space-y-2 border-t border-slate-200 pt-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-900">Season {season.seasonNumber}</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nextSeasons = [...(editingTitle.seasons || [])];
-                            const epNum = nextSeasons[sIdx].episodes.length + 1;
-                            nextSeasons[sIdx] = {
-                              ...nextSeasons[sIdx],
-                              episodes: [
-                                ...nextSeasons[sIdx].episodes,
-                                {
-                                  id: `ep_${Date.now()}_${epNum}`,
-                                  episodeNumber: epNum,
-                                  title: `Episode ${epNum}`,
-                                  durationMinutes: 45,
-                                  videoSources: [{ quality: '1080p HD', url: '' }],
-                                  downloadUrl: '',
-                                },
-                              ],
-                            };
-                            setEditingTitle((p) => ({ ...p, seasons: nextSeasons }));
-                          }}
-                          className="text-xs font-semibold text-[#E50914] hover:underline cursor-pointer"
-                        >
-                          + Add Episode
-                        </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900">
+                          Season {season.seasonNumber} ({season.episodes.length} episodes)
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTitle((prev) => {
+                                const seasons = [...(prev.seasons || [])];
+                                const target = seasons[sIdx];
+                                if (!target) return prev;
+                                const maxEpNum = target.episodes.reduce(
+                                  (m, ep) => Math.max(m, ep.episodeNumber || 0),
+                                  0
+                                );
+                                const epNum = Math.max(target.episodes.length + 1, maxEpNum + 1);
+                                seasons[sIdx] = {
+                                  ...target,
+                                  episodes: [
+                                    ...target.episodes,
+                                    {
+                                      id: `ep_${Date.now()}_${epNum}`,
+                                      episodeNumber: epNum,
+                                      title: `Episode ${epNum}`,
+                                      durationMinutes: 45,
+                                      videoSources: [{ quality: '1080p HD', url: '' }],
+                                      downloadUrl: '',
+                                    },
+                                  ],
+                                };
+                                return { ...prev, seasons };
+                              });
+                            }}
+                            className="text-xs font-semibold text-[#E50914] hover:underline cursor-pointer"
+                          >
+                            + Add Episode
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTitle((prev) => ({
+                                ...prev,
+                                seasons: (prev.seasons || []).filter((_, idx) => idx !== sIdx),
+                              }));
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-red-600 cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Remove Season</span>
+                          </button>
+                        </div>
                       </div>
 
-                      {season.episodes.map((ep, eIdx) => (
-                        <div key={ep.id} className="space-y-2 rounded-lg border border-slate-200 bg-white p-2.5">
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <input
-                              type="text"
-                              value={ep.title}
-                              onChange={(e) => {
-                                const next = [...(editingTitle.seasons || [])];
-                                next[sIdx].episodes[eIdx] = { ...ep, title: e.target.value };
-                                setEditingTitle((p) => ({ ...p, seasons: next }));
-                              }}
-                              placeholder={`Episode ${ep.episodeNumber} title`}
-                              className="h-9 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
-                            />
-                            <input
-                              type="text"
-                              value={ep.videoSources?.[0]?.url || ''}
-                              onChange={(e) => {
-                                const next = [...(editingTitle.seasons || [])];
-                                next[sIdx].episodes[eIdx] = {
-                                  ...ep,
-                                  videoSources: [{ quality: '1080p HD', url: e.target.value }],
-                                };
-                                setEditingTitle((p) => ({ ...p, seasons: next }));
-                              }}
-                              placeholder="Episode stream URL (YouTube / Google Drive)"
-                              className="h-9 sm:col-span-5 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
-                            />
-                            <label className="inline-flex h-9 sm:col-span-3 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
-                              Upload MediaFire
-                              <input
-                                type="file"
-                                accept="video/*"
-                                className="hidden"
-                                onChange={(e) => {
-                                  const f = e.target.files?.[0];
-                                  if (f) {
-                                    void handleUploadToMediaFire(f, {
-                                      kind: 'episode',
-                                      seasonIdx: sIdx,
-                                      epIdx: eIdx,
-                                    });
-                                  }
+                      {season.episodes.map((ep, eIdx) => {
+                        const hasEpisodeVideo = Boolean(ep.videoSources?.[0]?.url?.trim() || ep.bunnyPlayerUrl?.trim());
+                        return (
+                          <div key={ep.id} className="space-y-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono font-bold text-slate-800">
+                                  S{season.seasonNumber} · E{ep.episodeNumber}
+                                </span>
+                                <span
+                                  className={`font-semibold ${
+                                    hasEpisodeVideo ? 'text-emerald-700' : 'text-amber-600'
+                                  }`}
+                                >
+                                  {hasEpisodeVideo ? 'Stream Ready' : 'Missing Video URL'}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingTitle((prev) => {
+                                    const seasons = (prev.seasons || []).map((s, idx) =>
+                                      idx === sIdx
+                                        ? {
+                                            ...s,
+                                            episodes: s.episodes
+                                              .filter((_, epi) => epi !== eIdx)
+                                              .map((item, epi) => ({
+                                                ...item,
+                                                episodeNumber: epi + 1,
+                                              })),
+                                          }
+                                        : s
+                                    );
+                                    return { ...prev, seasons };
+                                  });
                                 }}
+                                aria-label={`Delete Episode ${ep.episodeNumber}`}
+                                className="inline-flex items-center gap-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                              <input
+                                type="text"
+                                value={ep.title}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditingTitle((prev) => ({
+                                    ...prev,
+                                    seasons: (prev.seasons || []).map((s, idx) =>
+                                      idx === sIdx
+                                        ? {
+                                            ...s,
+                                            episodes: s.episodes.map((item, epi) =>
+                                              epi === eIdx ? { ...item, title: val } : item
+                                            ),
+                                          }
+                                        : s
+                                    ),
+                                  }));
+                                }}
+                                placeholder={`Episode ${ep.episodeNumber} title`}
+                                className="h-9 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
                               />
-                            </label>
+                              <input
+                                type="text"
+                                value={ep.videoSources?.[0]?.url || ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditingTitle((prev) => ({
+                                    ...prev,
+                                    seasons: (prev.seasons || []).map((s, idx) =>
+                                      idx === sIdx
+                                        ? {
+                                            ...s,
+                                            episodes: s.episodes.map((item, epi) =>
+                                              epi === eIdx
+                                                ? {
+                                                    ...item,
+                                                    videoSources: [{ quality: '1080p HD', url: val }],
+                                                  }
+                                                : item
+                                            ),
+                                          }
+                                        : s
+                                    ),
+                                  }));
+                                }}
+                                placeholder="Episode stream URL (YouTube / Google Drive)"
+                                className="h-9 sm:col-span-5 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
+                              />
+                              <label className="inline-flex h-9 sm:col-span-3 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
+                                Upload MediaFire
+                                <input
+                                  type="file"
+                                  accept="video/*"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (f) {
+                                      void handleUploadToMediaFire(f, {
+                                        kind: 'episode',
+                                        seasonIdx: sIdx,
+                                        epIdx: eIdx,
+                                      });
+                                    }
+                                  }}
+                                />
+                              </label>
+                            </div>
+                            <input
+                              type="text"
+                              value={ep.downloadUrl || ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setEditingTitle((prev) => ({
+                                  ...prev,
+                                  seasons: (prev.seasons || []).map((s, idx) =>
+                                    idx === sIdx
+                                      ? {
+                                          ...s,
+                                          episodes: s.episodes.map((item, epi) =>
+                                            epi === eIdx ? { ...item, downloadUrl: val } : item
+                                          ),
+                                        }
+                                      : s
+                                  ),
+                                }));
+                              }}
+                              placeholder="Episode download URL (paste MediaFire link here)"
+                              className="h-8 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-[11px] text-slate-800 placeholder:text-slate-400"
+                            />
                           </div>
-                          <input
-                            type="text"
-                            value={ep.downloadUrl || ''}
-                            onChange={(e) => {
-                              const next = [...(editingTitle.seasons || [])];
-                              next[sIdx].episodes[eIdx] = {
-                                ...ep,
-                                downloadUrl: e.target.value,
-                              };
-                              setEditingTitle((p) => ({ ...p, seasons: next }));
-                            }}
-                            placeholder="Episode download URL (paste MediaFire link here)"
-                            className="h-8 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-[11px] text-slate-800 placeholder:text-slate-400"
-                          />
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ))}
                 </div>

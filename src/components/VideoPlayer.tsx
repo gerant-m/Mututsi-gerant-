@@ -81,7 +81,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setSelectedIndex(0);
     setPlaybackError(null);
     setIsPlaying(false);
-  }, [title, availableSources.length]);
+    setCurrentTime(0);
+    setDuration(0);
+  }, [title, activeSource?.url]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -179,6 +181,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
         <div className="relative aspect-video w-full">
           <iframe
+            key={parsed.embedUrl}
             src={parsed.embedUrl}
             title={title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"

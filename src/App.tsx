@@ -275,8 +275,8 @@ export function App() {
               }}
               onToggleMyList={(id) => void handleToggleMyList(id)}
               onToggleWatchLater={(id) => void handleToggleWatchLater(id)}
-              onRecordView={(id) => void recordView(id)}
-              onRecordProgress={(id, sec, dur, epId) => void recordWatchProgress(id, sec, dur, epId)}
+              onRecordView={recordView}
+              onRecordProgress={recordWatchProgress}
               onOpenVipUpgrade={handleOpenVip}
               onOpenAccount={() => handleNavigate('account')}
             />
