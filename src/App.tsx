@@ -3,10 +3,10 @@ import { AdBanner } from './components/AdBanner';
 import { AccountView } from './components/AccountView';
 import { AdminStudioView } from './components/AdminStudioView';
 import { CategoryBrowseBar } from './components/CategoryBrowseBar';
-import { CinemaShelf } from './components/CinemaShelf';
-import { CommunityView } from './components/CommunityView';
 import { Footer } from './components/Footer';
 import { HeroBanner } from './components/HeroBanner';
+import { HomeCinemaShowcase } from './components/HomeCinemaShowcase';
+import { CommunityView } from './components/CommunityView';
 import { InterpreterDetailView } from './components/InterpreterDetailView';
 import { InterpretersSection } from './components/InterpretersSection';
 import { Navbar, type AppView } from './components/Navbar';
@@ -198,35 +198,6 @@ export function App() {
     [titles]
   );
 
-  const trendingTitles = useMemo(
-    () => titles.filter((t) => t.isTrending || (t.views || 0) > 0).sort((a, b) => (b.views || 0) - (a.views || 0)),
-    [titles]
-  );
-
-  const latestTitles = useMemo(
-    () => [...titles].sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || '')),
-    [titles]
-  );
-
-  const popularMovies = useMemo(
-    () => titles.filter((t) => t.type === 'movie').sort((a, b) => (b.views || 0) - (a.views || 0)),
-    [titles]
-  );
-
-  const top10Movies = useMemo(
-    () =>
-      titles
-        .filter((t) => t.type === 'movie')
-        .sort((a, b) => (b.views || 0) - (a.views || 0) || Number(Boolean(b.isTrending)) - Number(Boolean(a.isTrending)))
-        .slice(0, 10),
-    [titles]
-  );
-
-  const popularSeries = useMemo(
-    () => titles.filter((t) => t.type === 'series').sort((a, b) => (b.views || 0) - (a.views || 0)),
-    [titles]
-  );
-
   const inspectedInterpreter = inspectInterpreterId
     ? narrators.find((n) => n.id === inspectInterpreterId) || null
     : null;
@@ -408,20 +379,8 @@ export function App() {
                 onSelectInterpreter={(id) => setInspectInterpreterId(id)}
               />
 
-              <CategoryBrowseBar
-                titles={titles}
-                narrators={narrators}
-                selectedCategory={selectedCategory}
-                onSelectCategory={setSelectedCategory}
-                selectedNarratorId={selectedNarratorId}
-                onSelectNarratorId={setSelectedNarratorId}
-                sortBy={sortBy}
-                onSortChange={setSortBy}
-                showVisualCards
-              />
-
               {isFiltering ? (
-                <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-6 space-y-5">
+                <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-8 space-y-5">
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-2xl font-bold text-white">
                       Filtered Results ({filteredCatalog.length})
@@ -460,79 +419,19 @@ export function App() {
                 </section>
               ) : (
                 <>
-                  {continueWatchingTitles.length > 0 && (
-                    <CinemaShelf
-                      title="Continue Watching"
-                      items={continueWatchingTitles}
-                      narrators={narrators}
-                      myList={myListIds}
-                      progressMap={progressMap}
-                      onSelectTitle={(t) => handleOpenTitle(t, false)}
-                      onPlayTitle={(t) => handleOpenTitle(t, true)}
-                      onToggleMyList={(id) => void handleToggleMyList(id)}
-                    />
-                  )}
-
-                  <CinemaShelf
-                    title="Trending Movies"
-                    subtitle="Most talked-about Agasobanuye releases this week"
-                    items={trendingTitles}
+                  <HomeCinemaShowcase
+                    titles={titles}
                     narrators={narrators}
                     myList={myListIds}
+                    progressMap={progressMap}
+                    continueWatchingTitles={continueWatchingTitles}
                     onSelectTitle={(t) => handleOpenTitle(t, false)}
                     onPlayTitle={(t) => handleOpenTitle(t, true)}
                     onToggleMyList={(id) => void handleToggleMyList(id)}
-                    onViewAll={() => handleNavigate('movies')}
-                  />
-
-                  <CinemaShelf
-                    title="Latest Movies"
-                    subtitle="Fresh Kinyarwanda translations added to KEGAFILMS"
-                    items={latestTitles}
-                    narrators={narrators}
-                    myList={myListIds}
-                    onSelectTitle={(t) => handleOpenTitle(t, false)}
-                    onPlayTitle={(t) => handleOpenTitle(t, true)}
-                    onToggleMyList={(id) => void handleToggleMyList(id)}
-                    onViewAll={() => handleNavigate('movies')}
+                    onSelectInterpreter={(id) => setInspectInterpreterId(id)}
                   />
 
                   <AdBanner settings={settings} />
-
-                  <CinemaShelf
-                    title="Top 10 Movies on KEGAFILMS"
-                    subtitle="Ranked by real viewer streams across the platform"
-                    items={top10Movies}
-                    narrators={narrators}
-                    ranked
-                    myList={myListIds}
-                    onSelectTitle={(t) => handleOpenTitle(t, false)}
-                    onPlayTitle={(t) => handleOpenTitle(t, true)}
-                    onToggleMyList={(id) => void handleToggleMyList(id)}
-                  />
-
-                  <CinemaShelf
-                    title="Popular Movies"
-                    items={popularMovies}
-                    narrators={narrators}
-                    myList={myListIds}
-                    onSelectTitle={(t) => handleOpenTitle(t, false)}
-                    onPlayTitle={(t) => handleOpenTitle(t, true)}
-                    onToggleMyList={(id) => void handleToggleMyList(id)}
-                    onViewAll={() => handleNavigate('movies')}
-                  />
-
-                  <CinemaShelf
-                    title="Popular Series"
-                    subtitle="Multi-season Kinyarwanda series with episode guides"
-                    items={popularSeries}
-                    narrators={narrators}
-                    myList={myListIds}
-                    onSelectTitle={(t) => handleOpenTitle(t, false)}
-                    onPlayTitle={(t) => handleOpenTitle(t, true)}
-                    onToggleMyList={(id) => void handleToggleMyList(id)}
-                    onViewAll={() => handleNavigate('series')}
-                  />
 
                   <InterpretersSection
                     narrators={narrators}
