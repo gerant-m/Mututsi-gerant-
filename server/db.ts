@@ -644,6 +644,11 @@ export function addComment(titleId: string, userId: string, userName: string, bo
   return item;
 }
 
+export function deleteComment(commentId: string): boolean {
+  const res = db.prepare('DELETE FROM comments WHERE id = ?').run(commentId);
+  return res.changes > 0;
+}
+
 export function listNotificationsForUser(userId?: string): NotificationItem[] {
   const rows = db
     .prepare('SELECT id, title_id as titleId, episode_id as episodeId, kind, title, message, created_at as createdAt FROM notifications ORDER BY created_at DESC LIMIT 30')

@@ -24,6 +24,7 @@ import {
   createNotification,
   createSession,
   db,
+  deleteComment,
   deleteMediaRecord,
   deleteNarrator,
   deleteSessionByToken,
@@ -940,6 +941,23 @@ app.post('/api/titles/:id/comments', requireAuth, (req: AuthedRequest, res: Resp
   res.json({ comment });
 });
 
+app.delete('/api/admin/comments/:id', requireAdmin, (req: AuthedRequest, res: Response) => {
+  const ok = deleteComment(req.params.id);
+  if (!ok) {
+    res.status(404).json({ error: 'Comment not found.' });
+    return;
+  }
+  logAdminAction(
+    req.authUser!.id,
+    req.authUser!.email,
+    'delete_comment',
+    'comment',
+    req.params.id,
+    `Deleted comment ${req.params.id}`
+  );
+  res.json({ ok: true });
+});
+
 app.get('/api/notifications', requireAuth, (req: AuthedRequest, res: Response) => {
   res.json({ notifications: listNotificationsForUser(req.authUser!.id) });
 });
@@ -1436,6 +1454,31 @@ app.patch('/api/admin/requests/:id', requireAdmin, (req: AuthedRequest, res: Res
     req.params.id
   );
   res.json({ ok: true });
+});
+
+app.get('/robots.txt', (req: Request, res: Response) => {
+  const origin = `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
+});
+
+app.get('/sitemap.xml', (req: Request, res: Response) => {
+  const origin = `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
+  const titles = getAllTitles(false);
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const entries = [
+    `  <url><loc>${esc(`${origin}/`)}</loc><priority>1.0</priority></url>`,
+    ...titles.map((t) => {
+      const loc = `${origin}/?title=${encodeURIComponent(t.slug || t.id)}`;
+      const lastmod = (t.addedAt || '').slice(0, 10);
+      return `  <url><loc>${esc(loc)}</loc>${lastmod ? `<lastmod>${esc(lastmod)}</lastmod>` : ''}<priority>0.8</priority></url>`;
+    }),
+  ];
+  res
+    .type('application/xml')
+    .send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>`
+    );
 });
 
 async function startServer() {

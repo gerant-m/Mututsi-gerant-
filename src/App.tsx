@@ -81,6 +81,21 @@ export function App() {
     deepLinkAppliedRef.current = true;
   }, [titles]);
 
+  const inspectedInterpreter = inspectInterpreterId
+    ? narrators.find((n) => n.id === inspectInterpreterId) || null
+    : null;
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (selectedTitle) {
+      document.title = `${selectedTitle.title} (${selectedTitle.year}) · Agasobanuye — KEGAFILMS.NET`;
+    } else if (inspectedInterpreter) {
+      document.title = `${inspectedInterpreter.name} · Abasobanuzi — KEGAFILMS.NET`;
+    } else {
+      document.title = settings?.seoDefaultTitle || 'KEGAFILMS — The Home of Agasobanuye';
+    }
+  }, [selectedTitle, inspectedInterpreter, settings?.seoDefaultTitle]);
+
   const handleNavigate = (view: AppView) => {
     setActiveView(view);
     setSelectedTitle(null);
@@ -198,10 +213,6 @@ export function App() {
     [titles]
   );
 
-  const inspectedInterpreter = inspectInterpreterId
-    ? narrators.find((n) => n.id === inspectInterpreterId) || null
-    : null;
-
   const myListIds = Array.isArray(user?.myList) ? user.myList : [];
 
   return (
@@ -267,6 +278,7 @@ export function App() {
               onRecordView={(id) => void recordView(id)}
               onRecordProgress={(id, sec, dur, epId) => void recordWatchProgress(id, sec, dur, epId)}
               onOpenVipUpgrade={handleOpenVip}
+              onOpenAccount={() => handleNavigate('account')}
             />
           ) : inspectedInterpreter ? (
             <InterpreterDetailView

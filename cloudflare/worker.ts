@@ -19,6 +19,7 @@ import {
   createMovieRequest,
   createNotification,
   createSession,
+  deleteComment,
   deleteMediaRecord,
   deleteNarrator,
   deleteSessionByToken,
@@ -1284,6 +1285,25 @@ async function handleApiRequest(
     return jsonResponse({ ok: true }, 200, corsHeaders);
   }
 
+  const adminCommentMatch = path.match(/^\/api\/admin\/comments\/([^/]+)$/);
+  if (adminCommentMatch && method === 'DELETE') {
+    const denied = requireAdmin();
+    if (denied) return denied;
+    const commentId = decodeURIComponent(adminCommentMatch[1]);
+    const ok = await deleteComment(db, commentId);
+    if (!ok) return jsonResponse({ error: 'Comment not found.' }, 404, corsHeaders);
+    await logAdminAction(
+      db,
+      authUser!.id,
+      authUser!.email,
+      'delete_comment',
+      'comment',
+      commentId,
+      `Deleted comment ${commentId}`
+    );
+    return jsonResponse({ ok: true }, 200, corsHeaders);
+  }
+
   if (path === '/api/admin/settings' && method === 'PUT') {
     const denied = requireAdmin();
     if (denied) return denied;
@@ -1879,6 +1899,42 @@ async function handleApiRequest(
   return jsonResponse({ error: 'API endpoint not found.' }, 404, corsHeaders);
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeXml(raw: string): string {
+  return escapeHtml(raw);
+}
+
+function resolveSharePosterUrl(raw: string | undefined, origin: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/')) return `${origin}${trimmed}`;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    const host = u.hostname.toLowerCase();
+    if ((host === 'google.com' || host.endsWith('.google.com')) && u.pathname === '/imgres') {
+      const inner = u.searchParams.get('imgurl');
+      if (inner) return resolveSharePosterUrl(inner, origin);
+    }
+    if (host === 'drive.google.com' || host === 'docs.google.com') {
+      const fileMatch = u.pathname.match(/\/file\/d\/([^/]+)/);
+      const id = fileMatch?.[1] || u.searchParams.get('id');
+      if (id) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1200`;
+    }
+    return u.toString();
+  } catch {
+    return '';
+  }
+}
+
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
@@ -1899,6 +1955,145 @@ export default {
       }
     }
 
-    return env.ASSETS.fetch(request);
+    if (url.pathname === '/robots.txt' && request.method === 'GET') {
+      const body = `User-agent: *\nAllow: /\nSitemap: ${url.origin}/sitemap.xml\n`;
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        },
+      });
+    }
+
+    if (url.pathname === '/sitemap.xml' && request.method === 'GET') {
+      const urls: Array<{ loc: string; lastmod?: string; priority: string }> = [
+        { loc: `${url.origin}/`, priority: '1.0' },
+      ];
+      if (env.DB) {
+        try {
+          await ensureD1Schema(env.DB);
+          const titles = await getAllTitles(env.DB, false);
+          for (const item of titles) {
+            const key = encodeURIComponent(item.slug || item.id);
+            urls.push({
+              loc: `${url.origin}/?title=${key}`,
+              lastmod: (item.addedAt || '').slice(0, 10) || undefined,
+              priority: item.isSpotlight || item.isTrending ? '0.9' : '0.8',
+            });
+          }
+        } catch {
+          // fallback to root URL only
+        }
+      }
+      const xml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        ...urls.map(
+          (entry) =>
+            `  <url><loc>${escapeXml(entry.loc)}</loc>${
+              entry.lastmod ? `<lastmod>${escapeXml(entry.lastmod)}</lastmod>` : ''
+            }<priority>${entry.priority}</priority></url>`
+        ),
+        '</urlset>',
+      ].join('\n');
+      return new Response(xml, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=600',
+        },
+      });
+    }
+
+    const titleParam = url.pathname === '/' ? url.searchParams.get('title')?.trim() : '';
+    const assetResponse = await env.ASSETS.fetch(request);
+
+    if (
+      titleParam &&
+      env.DB &&
+      request.method === 'GET' &&
+      (assetResponse.headers.get('content-type') || '').includes('text/html')
+    ) {
+      try {
+        await ensureD1Schema(env.DB);
+        const found = await getTitleByIdOrSlug(env.DB, titleParam, false);
+        if (found) {
+          const narrators = await getAllNarrators(env.DB);
+          const narrator = found.narratorId
+            ? narrators.find((n) => n.id === found.narratorId)
+            : undefined;
+          const pageTitle = escapeHtml(
+            found.seoTitle?.trim() ||
+              `${found.title} (${found.year}) · Agasobanuye${
+                narrator ? ` by ${narrator.name}` : ''
+              } — KEGAFILMS.NET`
+          );
+          const rawDesc =
+            found.seoDescription?.trim() ||
+            found.synopsis?.trim() ||
+            `Reba cyangwa ukore download ya ${found.title} (${found.year}) mu Kinyarwanda kuri KEGAFILMS.NET.`;
+          const pageDesc = escapeHtml(rawDesc.slice(0, 280));
+          const canonicalUrl = `${url.origin}/?title=${encodeURIComponent(found.slug || found.id)}`;
+          const imageUrl = resolveSharePosterUrl(found.backdropUrl || found.posterUrl, url.origin);
+          const jsonLd = JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': found.type === 'series' ? 'TVSeries' : 'Movie',
+            name: found.title,
+            datePublished: String(found.year || ''),
+            description: rawDesc.slice(0, 280),
+            url: canonicalUrl,
+            ...(imageUrl ? { image: imageUrl } : {}),
+            ...(narrator ? { creator: { '@type': 'Person', name: narrator.name } } : {}),
+          }).replace(/</g, '\\u003c');
+
+          let html = await assetResponse.text();
+          html = html
+            .replace(/<title>[\s\S]*?<\/title>/i, `<title>${pageTitle}</title>`)
+            .replace(
+              /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+              `<meta name="description" content="${pageDesc}" />`
+            )
+            .replace(
+              /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+              `<meta property="og:title" content="${pageTitle}" />`
+            )
+            .replace(
+              /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+              `<meta property="og:description" content="${pageDesc}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
+              `<meta name="twitter:title" content="${pageTitle}" />`
+            )
+            .replace(
+              /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
+              `<meta name="twitter:description" content="${pageDesc}" />`
+            );
+
+          const extraHead = [
+            `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
+            `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
+            ...(imageUrl
+              ? [
+                  `<meta property="og:image" content="${escapeHtml(imageUrl)}" />`,
+                  `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`,
+                ]
+              : []),
+            `<script type="application/ld+json">${jsonLd}</script>`,
+          ].join('\n    ');
+
+          html = html.replace('</head>', `    ${extraHead}\n  </head>`);
+          const headers = new Headers(assetResponse.headers);
+          headers.set('Content-Type', 'text/html; charset=utf-8');
+          headers.delete('Content-Length');
+          return new Response(html, { status: assetResponse.status, headers });
+        }
+      } catch {
+        return assetResponse;
+      }
+    }
+
+    return assetResponse;
   },
 };

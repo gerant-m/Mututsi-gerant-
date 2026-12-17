@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clapperboard,
   Heart,
+  Mic2,
   Play,
   Plus,
   Search,
@@ -293,6 +294,62 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
           </div>
         )}
       </section>
+
+      {/* ABASOBANUZI QUICK STRIP */}
+      {narrators.length > 0 && (
+        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Mic2 className="h-4 w-4 text-[#D6B46A]" aria-hidden="true" />
+              <h2 className="font-display text-base sm:text-lg font-bold text-white">
+                Abasobanuzi (Popular VJs)
+              </h2>
+            </div>
+            <span className="text-xs text-zinc-400">Tap interpreter to view all films</span>
+          </div>
+
+          <div className="no-scrollbar flex items-center gap-3.5 overflow-x-auto pb-1">
+            {narrators.map((nar) => {
+              const avatar = resolvePosterImageSrc(nar.avatarUrl);
+              const titleCount = titles.filter((t) => t.narratorId === nar.id).length;
+              return (
+                <button
+                  key={nar.id}
+                  type="button"
+                  onClick={() => onSelectInterpreter(nar.id)}
+                  className="group flex shrink-0 items-center gap-3 rounded-full border border-white/[0.08] bg-[#141418] py-1.5 pl-1.5 pr-4 text-left transition-colors hover:border-[#D6B46A]/60 hover:bg-[#19191F] cursor-pointer"
+                >
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/15 bg-zinc-900">
+                    {avatar ? (
+                      <img
+                        src={avatar}
+                        alt={nar.name}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full items-center justify-center text-xs font-bold text-white"
+                        style={{ backgroundColor: nar.accentColor || '#E50914' }}
+                      >
+                        {(nar.name || 'KA').slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-white group-hover:text-[#D6B46A] transition-colors whitespace-nowrap">
+                      {nar.name}
+                    </p>
+                    <p className="text-[11px] text-zinc-400 tabular-nums whitespace-nowrap">
+                      {titleCount} {titleCount === 1 ? 'Film' : 'Films'}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* BAND 2: MOVIES / SERIES EXPLORER + INLINE THEATER SHOWCASE */}
       <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 space-y-5">

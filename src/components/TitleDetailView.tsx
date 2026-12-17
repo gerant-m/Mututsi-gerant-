@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   Bookmark,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Download,
   Lock,
@@ -10,6 +12,7 @@ import {
   Play,
   Send,
   Share2,
+  Trash2,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { CommentItem, Episode, Narrator, PublicUser, TitleItem } from '../types/cinema';
@@ -33,6 +36,7 @@ interface TitleDetailViewProps {
   onRecordView: (titleId: string) => void;
   onRecordProgress: (titleId: string, progressSeconds: number, durationSeconds?: number, episodeId?: string) => void;
   onOpenVipUpgrade: () => void;
+  onOpenAccount: () => void;
 }
 
 export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
@@ -49,6 +53,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   onRecordView,
   onRecordProgress,
   onOpenVipUpgrade,
+  onOpenAccount,
 }) => {
   const [freshTitle, setFreshTitle] = useState<TitleItem>(title);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -159,6 +164,27 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
     }
   };
 
+  const handleDeleteComment = async (commentId: string) => {
+    try {
+      await apiRequest(`/api/admin/comments/${encodeURIComponent(commentId)}`, {
+        method: 'DELETE',
+      });
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+    } catch (err) {
+      setCommentError(err instanceof Error ? err.message : 'Unable to delete comment.');
+    }
+  };
+
+  const currentEpisodes = currentSeason?.episodes || [];
+  const activeEpisodeIndex = activeEpisode
+    ? currentEpisodes.findIndex((ep) => ep.id === activeEpisode.id)
+    : -1;
+  const prevEpisode = activeEpisodeIndex > 0 ? currentEpisodes[activeEpisodeIndex - 1] : null;
+  const nextEpisode =
+    activeEpisodeIndex >= 0 && activeEpisodeIndex < currentEpisodes.length - 1
+      ? currentEpisodes[activeEpisodeIndex + 1]
+      : null;
+
   return (
     <div className="min-h-screen bg-[#080808] pt-20 pb-24">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 space-y-10">
@@ -211,6 +237,38 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   void onRecordProgress(freshTitle.id, curr, dur, activeEpisode?.id)
                 }
               />
+            )}
+
+            {freshTitle.type === 'series' && (prevEpisode || nextEpisode) && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-2.5">
+                <span className="text-xs text-zinc-400">
+                  {activeEpisode
+                    ? `Playing S${currentSeason?.seasonNumber || 1} · Episode ${activeEpisode.episodeNumber}`
+                    : 'Episode Controls'}
+                </span>
+                <div className="flex items-center gap-2">
+                  {prevEpisode && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveEpisode(prevEpisode)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-zinc-200 hover:bg-white/10 cursor-pointer"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span>Ep {prevEpisode.episodeNumber}</span>
+                    </button>
+                  )}
+                  {nextEpisode && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveEpisode(nextEpisode)}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#E50914] px-3.5 text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+                    >
+                      <span>Next: Ep {nextEpisode.episodeNumber}</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
           </section>
         )}
@@ -451,7 +509,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 type="text"
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Share your thoughts on this Agasobanuye release..."
+                placeholder="Tanga igitekerezo cyangwa ubaze kuri iyi film / episode..."
                 className="h-11 flex-1 rounded-lg border border-white/10 bg-[#121216] px-4 text-sm text-white placeholder-zinc-500 focus:border-[#E50914] focus:outline-none"
               />
               <button
@@ -464,25 +522,52 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               </button>
             </form>
           ) : (
-            <p className="text-xs sm:text-sm text-zinc-400">
-              Sign in via MY KEGA to join the discussion.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-3">
+              <p className="text-xs sm:text-sm text-zinc-300">
+                Injira muri konti yawe ya MY KEGA kugira ngo utange igitekerezo kuri iyi film.
+              </p>
+              <button
+                type="button"
+                onClick={onOpenAccount}
+                className="h-9 rounded-lg bg-[#E50914] px-4 text-xs font-semibold text-white hover:bg-[#c80812] whitespace-nowrap cursor-pointer"
+              >
+                Sign in to Comment
+              </button>
+            </div>
           )}
           {commentError && <p className="text-xs text-red-400">{commentError}</p>}
 
           <div className="space-y-3">
-            {comments.map((c) => (
-              <div
-                key={c.id}
-                className="rounded-xl border border-white/[0.06] bg-[#121216] p-4 space-y-1"
-              >
-                <div className="flex items-center justify-between text-xs text-zinc-400">
-                  <span className="font-semibold text-white">{c.userName}</span>
-                  <span>{new Date(c.createdAt).toLocaleDateString()}</span>
+            {comments.length === 0 ? (
+              <p className="rounded-xl border border-white/[0.06] bg-[#121216] p-5 text-xs sm:text-sm text-zinc-400">
+                Nta gitekerezo kirandikwa kuri iyi film. Ba uwa mbere!
+              </p>
+            ) : (
+              comments.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-xl border border-white/[0.06] bg-[#121216] p-4 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
+                    <span className="font-semibold text-white">{c.userName}</span>
+                    <div className="flex items-center gap-3">
+                      <span>{new Date(c.createdAt).toLocaleDateString()}</span>
+                      {user?.role === 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteComment(c.id)}
+                          aria-label="Delete comment"
+                          className="text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-sm text-zinc-300">{c.body}</p>
                 </div>
-                <p className="text-sm text-zinc-300">{c.body}</p>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
 

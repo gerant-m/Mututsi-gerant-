@@ -675,6 +675,11 @@ export async function addComment(
   return item;
 }
 
+export async function deleteComment(db: D1Database, commentId: string): Promise<boolean> {
+  const res = await db.prepare('DELETE FROM comments WHERE id = ?').bind(commentId).run();
+  return Number(res.meta?.changes || 0) > 0;
+}
+
 export async function listNotificationsForUser(
   db: D1Database,
   userId?: string
