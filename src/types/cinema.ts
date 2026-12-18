@@ -110,6 +110,10 @@ export interface SiteSettings {
   whatsappChannelUrl?: string;
   whatsappChannelText?: string;
   instagramUrl?: string;
+  youtubeUrl?: string;
+  tiktokUrl?: string;
+  contactPhone?: string;
+  contactEmail?: string;
   vipNoticeText?: string;
   vipMonthlyPrice?: string;
   vipAnnualPrice?: string;

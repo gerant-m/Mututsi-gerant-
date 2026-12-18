@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AdBanner } from './components/AdBanner';
 import { AccountView } from './components/AccountView';
 import { AdminStudioView } from './components/AdminStudioView';
+import { AppInstallPrompt } from './components/AppInstallPrompt';
 import { CategoryBrowseBar } from './components/CategoryBrowseBar';
 import { Footer } from './components/Footer';
 import { HeroBanner } from './components/HeroBanner';
@@ -11,6 +12,7 @@ import { InterpreterDetailView } from './components/InterpreterDetailView';
 import { InterpretersSection } from './components/InterpretersSection';
 import { Navbar, type AppView } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PolicyInfoView, type PolicySection } from './components/PolicyInfoView';
 import { TitleCard } from './components/TitleCard';
 import { TitleDetailView } from './components/TitleDetailView';
 import { WhatsAppChannelBar } from './components/WhatsAppChannelBar';
@@ -70,6 +72,14 @@ export function App() {
   };
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const page = new URLSearchParams(window.location.search).get('page')?.trim();
+    if (page === 'about' || page === 'privacy' || page === 'terms') {
+      setActiveView(page);
+    }
+  }, []);
+
+  useEffect(() => {
     if (deepLinkAppliedRef.current || titles.length === 0 || typeof window === 'undefined') return;
     const key = new URLSearchParams(window.location.search).get('title')?.trim();
     if (!key) {
@@ -94,17 +104,32 @@ export function App() {
       document.title = `${selectedTitle.title} (${selectedTitle.year}) · Agasobanuye — KEGAFILMS.NET`;
     } else if (inspectedInterpreter) {
       document.title = `${inspectedInterpreter.name} · Abasobanuzi — KEGAFILMS.NET`;
+    } else if (activeView === 'about') {
+      document.title = 'About Us — KEGAFILMS.NET';
+    } else if (activeView === 'privacy') {
+      document.title = 'Privacy Policy — KEGAFILMS.NET';
+    } else if (activeView === 'terms') {
+      document.title = 'Terms & Conditions — KEGAFILMS.NET';
     } else {
       document.title = settings?.seoDefaultTitle || 'KEGAFILMS — The Home of Agasobanuye';
     }
-  }, [selectedTitle, inspectedInterpreter, settings?.seoDefaultTitle]);
+  }, [selectedTitle, inspectedInterpreter, activeView, settings?.seoDefaultTitle]);
 
   const handleNavigate = (view: AppView) => {
     setActiveView(view);
     setSelectedTitle(null);
     setInspectInterpreterId(null);
     setVipFocused(false);
-    syncTitleQueryUrl(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('title');
+      if (view === 'about' || view === 'privacy' || view === 'terms') {
+        url.searchParams.set('page', view);
+      } else {
+        url.searchParams.delete('page');
+      }
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -298,6 +323,13 @@ export function App() {
               onBackToSite={() => handleNavigate('home')}
               onCatalogMutated={refreshCatalog}
             />
+          ) : activeView === 'about' || activeView === 'privacy' || activeView === 'terms' ? (
+            <PolicyInfoView
+              section={activeView as PolicySection}
+              settings={settings}
+              onSelectSection={(sec) => handleNavigate(sec)}
+              onBack={() => handleNavigate('home')}
+            />
           ) : activeView === 'account' ? (
             <AccountView
               user={user}
@@ -312,6 +344,7 @@ export function App() {
               onSelectTitle={(t) => handleOpenTitle(t, false)}
               onPlayTitle={(t) => handleOpenTitle(t, true)}
               onToggleMyList={(id) => void handleToggleMyList(id)}
+              onBack={() => handleNavigate('home')}
               vipFocused={vipFocused}
             />
           ) : activeView === 'community' ? (
@@ -473,6 +506,7 @@ export function App() {
           }}
           onNavigate={handleNavigate}
         />
+        <AppInstallPrompt />
         <OfflineIndicator />
       </div>
   );

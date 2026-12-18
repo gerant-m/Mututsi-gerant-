@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Crown, KeyRound, LogOut, PhoneCall, Shield, UserCheck } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Crown, KeyRound, LogOut, PhoneCall, Shield, UserCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { Narrator, PublicUser, SiteSettings, TitleItem } from '../types/cinema';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -18,6 +18,7 @@ interface AccountViewProps {
   onSelectTitle: (title: TitleItem) => void;
   onPlayTitle: (title: TitleItem) => void;
   onToggleMyList: (titleId: string) => void;
+  onBack?: () => void;
   vipFocused?: boolean;
 }
 
@@ -60,6 +61,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
   onSelectTitle,
   onPlayTitle,
   onToggleMyList,
+  onBack,
   vipFocused = false,
 }) => {
   const [authTab, setAuthTab] = useState<'login' | 'register' | 'reset' | 'admin-claim' | 'passcode'>(
@@ -216,18 +218,31 @@ export const AccountView: React.FC<AccountViewProps> = ({
   if (!user) {
     return (
       <div className="min-h-screen bg-[#080808] pt-24 pb-24 px-4 sm:px-8">
-        <div className="mx-auto max-w-md rounded-2xl border border-white/[0.08] bg-[#121216] p-6 sm:p-8 space-y-6">
-          <div className="space-y-1 text-center">
-            <p className="text-xs font-semibold tracking-[0.2em] text-[#D6B46A] uppercase">
-              MY KEGA
-            </p>
-            <h1 className="font-display text-2xl font-extrabold text-white">
-              Sign In to KEGAFILMS.NET
-            </h1>
-            <p className="text-xs text-zinc-400">
-              Sync My List, Continue Watching, VIP Access, and Admin Studio.
-            </p>
-          </div>
+        <div className="mx-auto max-w-md space-y-4">
+          {onBack && (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D6B46A] hover:underline cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Subira aho wari uri</span>
+              </button>
+            </div>
+          )}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-6 sm:p-8 space-y-6">
+            <div className="space-y-1 text-center">
+              <p className="text-xs font-semibold tracking-[0.2em] text-[#D6B46A] uppercase">
+                MY KEGA
+              </p>
+              <h1 className="font-display text-2xl font-extrabold text-white">
+                Sign In to KEGAFILMS.NET
+              </h1>
+              <p className="text-xs text-zinc-400">
+                Sync My List, Continue Watching, VIP Access, and Admin Studio.
+              </p>
+            </div>
 
           <div className="flex flex-wrap gap-1.5 rounded-xl bg-[#09090C] p-1">
             <button
@@ -479,6 +494,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
               </button>
             </form>
           )}
+          </div>
         </div>
       </div>
     );

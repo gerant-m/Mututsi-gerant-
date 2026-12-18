@@ -1483,6 +1483,10 @@ async function handleApiRequest(
     if (typeof raw.whatsappChannelUrl === 'string') cleanPayload.whatsappChannelUrl = sanitizePublicActionUrl(raw.whatsappChannelUrl);
     if (typeof raw.whatsappChannelText === 'string') cleanPayload.whatsappChannelText = raw.whatsappChannelText.trim().slice(0, 280);
     if (typeof raw.instagramUrl === 'string') cleanPayload.instagramUrl = sanitizePublicActionUrl(raw.instagramUrl);
+    if (typeof raw.youtubeUrl === 'string') cleanPayload.youtubeUrl = sanitizePublicActionUrl(raw.youtubeUrl);
+    if (typeof raw.tiktokUrl === 'string') cleanPayload.tiktokUrl = sanitizePublicActionUrl(raw.tiktokUrl);
+    if (typeof raw.contactPhone === 'string') cleanPayload.contactPhone = raw.contactPhone.trim().slice(0, 40);
+    if (typeof raw.contactEmail === 'string') cleanPayload.contactEmail = raw.contactEmail.trim().slice(0, 120);
     if (typeof raw.vipNoticeText === 'string') cleanPayload.vipNoticeText = raw.vipNoticeText.trim().slice(0, 500);
     if (typeof raw.vipMonthlyPrice === 'string') cleanPayload.vipMonthlyPrice = raw.vipMonthlyPrice.trim().slice(0, 60);
     if (typeof raw.vipAnnualPrice === 'string') cleanPayload.vipAnnualPrice = raw.vipAnnualPrice.trim().slice(0, 60);

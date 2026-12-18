@@ -54,6 +54,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   vipMomoName: '',
   whatsappChannelUrl: '',
   whatsappChannelText: 'Kurikira WhatsApp Channel yacu umenye filime nshya zikimara kugera ku rubuga',
+  youtubeUrl: '',
+  tiktokUrl: '',
+  contactPhone: '+250 794 186 614',
+  contactEmail: 'info@kegafilms.net',
   homepageSections: [],
 };
 

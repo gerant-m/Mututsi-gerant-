@@ -2220,6 +2220,50 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                 />
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">YouTube URL</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.youtubeUrl || ''}
+                    onChange={(e) => setSettingsDraft((s) => (s ? { ...s, youtubeUrl: e.target.value } : s))}
+                    placeholder="https://youtube.com/@..."
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">TikTok URL</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.tiktokUrl || ''}
+                    onChange={(e) => setSettingsDraft((s) => (s ? { ...s, tiktokUrl: e.target.value } : s))}
+                    placeholder="https://tiktok.com/@..."
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Contact Phone</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.contactPhone || ''}
+                    onChange={(e) => setSettingsDraft((s) => (s ? { ...s, contactPhone: e.target.value } : s))}
+                    placeholder="+250 794 186 614"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Contact Email</label>
+                  <input
+                    type="email"
+                    value={settingsDraft.contactEmail || ''}
+                    onChange={(e) => setSettingsDraft((s) => (s ? { ...s, contactEmail: e.target.value } : s))}
+                    placeholder="info@kegafilms.net"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                  />
+                </div>
+              </div>
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div>
                   <p className="text-xs font-bold text-slate-900 uppercase">

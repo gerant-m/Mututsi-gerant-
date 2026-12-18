@@ -1,0 +1,134 @@
+import React, { useEffect, useState } from 'react';
+import { MonitorPlay, Smartphone, X } from 'lucide-react';
+import { usePWAInstall } from '../hooks/usePWAInstall';
+
+const DISMISS_KEY = 'kegafilms_app_prompt_dismissed_v1';
+
+export const AppInstallPrompt: React.FC = () => {
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const [dismissed, setDismissed] = useState(true);
+  const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DISMISS_KEY);
+      setDismissed(saved === '1');
+    } catch {
+      setDismissed(false);
+    }
+  }, []);
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(DISMISS_KEY, '1');
+    } catch {
+      // ignore storage failure
+    }
+  };
+
+  if (isInstalled || dismissed || (!isInstallable && !isIOS)) {
+    return null;
+  }
+
+  return (
+    <>
+      <aside
+        aria-label="Install app"
+        className="fixed bottom-16 md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[400px] z-30 rounded-2xl border border-white/15 bg-[#121216]/95 p-3.5 shadow-2xl backdrop-blur-md space-y-3"
+      >
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E50914] text-white">
+            {isIOS ? (
+              <Smartphone className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <MonitorPlay className="h-5 w-5" aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-sm font-bold text-white">
+              Reba utabangamiwe kuri App
+            </p>
+            <p className="text-xs text-zinc-400 leading-snug">
+              Shyira KEGAFILMS kuri telefone cyangwa TV yawe urebe HD vuba.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Close app prompt"
+            className="text-zinc-500 hover:text-white cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (isInstallable) {
+                void install().then((accepted) => {
+                  if (accepted) handleDismiss();
+                });
+              } else if (isIOS) {
+                setShowIOSGuide(true);
+              }
+            }}
+            className="h-9 rounded-lg bg-[#E50914] text-xs font-bold text-white hover:bg-[#c80812] transition-colors cursor-pointer"
+          >
+            Download App
+          </button>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            className="h-9 rounded-lg border border-white/10 bg-white/[0.06] text-xs font-semibold text-zinc-200 hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            Oya
+          </button>
+        </div>
+      </aside>
+
+      {showIOSGuide && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#121216] p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-white">
+                Install KEGAFILMS on iOS
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowIOSGuide(false)}
+                aria-label="Close"
+                className="text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <ol className="space-y-2 text-sm text-zinc-300 list-decimal list-inside">
+              <li>
+                Kanda <strong className="text-white">Share</strong> hasi muri Safari.
+              </li>
+              <li>
+                Hitamo <strong className="text-white">Add to Home Screen</strong>.
+              </li>
+              <li>
+                Kanda <strong className="text-white">Add</strong> — app ihita ijya kuri screen yawe.
+              </li>
+            </ol>
+            <button
+              type="button"
+              onClick={() => {
+                setShowIOSGuide(false);
+                handleDismiss();
+              }}
+              className="h-10 w-full rounded-lg bg-[#E50914] text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+            >
+              Sawa, Ndabibonye
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

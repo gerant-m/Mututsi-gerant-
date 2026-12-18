@@ -1,8 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Crown, Search, User, X } from 'lucide-react';
+import { Bell, Crown, Film, Home, Mic, Search, Tv, User, Users, X } from 'lucide-react';
 import type { NotificationItem, PublicUser } from '../types/cinema';
 
-export type AppView = 'home' | 'movies' | 'series' | 'interpreters' | 'community' | 'account' | 'admin';
+export type AppView =
+  | 'home'
+  | 'movies'
+  | 'series'
+  | 'interpreters'
+  | 'community'
+  | 'account'
+  | 'admin'
+  | 'about'
+  | 'privacy'
+  | 'terms';
 
 interface NavbarProps {
   activeView: AppView;
@@ -194,7 +204,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <Crown className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-              <span>VIP</span>
+              <span>{user?.vipStatus === 'active' ? 'VIP' : 'Gura VIP'}</span>
             </button>
 
             <button
@@ -209,28 +219,30 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </header>
 
-      {/* Mobile Bottom Navigation Bar (< 15% viewport height) */}
+      {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-40 flex h-14 items-center justify-around border-t border-white/[0.08] bg-[#080808]/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 inset-x-0 z-40 flex h-15 items-center justify-around border-t border-white/[0.08] bg-[#080808]/95 backdrop-blur-md md:hidden"
         aria-label="Mobile navigation"
       >
         {[
-          { id: 'home' as AppView, label: 'Home' },
-          { id: 'movies' as AppView, label: 'Movies' },
-          { id: 'series' as AppView, label: 'Series' },
-          { id: 'community' as AppView, label: 'Community' },
-          { id: 'account' as AppView, label: 'MY KEGA' },
+          { id: 'home' as AppView, label: 'Ahabanza', icon: Home },
+          { id: 'movies' as AppView, label: 'Filime', icon: Film },
+          { id: 'series' as AppView, label: 'Series', icon: Tv },
+          { id: 'interpreters' as AppView, label: 'Abasobanuzi', icon: Mic },
+          { id: 'community' as AppView, label: 'Community', icon: Users },
         ].map((item) => {
           const active = activeView === item.id;
+          const Icon = item.icon;
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className={`flex h-11 flex-1 flex-col items-center justify-center text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`flex h-12 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 active ? 'text-[#E50914]' : 'text-zinc-400 hover:text-white'
               }`}
             >
+              <Icon className="h-4 w-4" aria-hidden="true" />
               <span>{item.label}</span>
             </button>
           );

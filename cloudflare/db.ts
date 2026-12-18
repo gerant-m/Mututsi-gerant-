@@ -39,6 +39,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   whatsappChannelText:
     'Kurikira WhatsApp Channel yacu umenye filime nshya zikimara kugera ku rubuga',
   instagramUrl: 'https://www.instagram.com/kega_update',
+  youtubeUrl: '',
+  tiktokUrl: '',
+  contactPhone: '+250 794 186 614',
+  contactEmail: 'info@kegafilms.net',
   vipNoticeText:
     'VIP membership unlocks exclusive Kinyarwanda Agasobanuye premieres, VIP series seasons, and 1080p / 480p Data Saver access.',
   vipMonthlyPrice: '',
@@ -192,6 +196,18 @@ export async function saveSettings(db: D1Database, next: Partial<SiteSettings>):
       typeof next.whatsappChannelText === 'string'
         ? next.whatsappChannelText.trim()
         : current.whatsappChannelText || DEFAULT_SETTINGS.whatsappChannelText,
+    youtubeUrl:
+      typeof next.youtubeUrl === 'string' ? next.youtubeUrl.trim() : current.youtubeUrl || '',
+    tiktokUrl:
+      typeof next.tiktokUrl === 'string' ? next.tiktokUrl.trim() : current.tiktokUrl || '',
+    contactPhone:
+      typeof next.contactPhone === 'string'
+        ? next.contactPhone.trim()
+        : current.contactPhone || DEFAULT_SETTINGS.contactPhone,
+    contactEmail:
+      typeof next.contactEmail === 'string'
+        ? next.contactEmail.trim()
+        : current.contactEmail || DEFAULT_SETTINGS.contactEmail,
   };
   await db
     .prepare(
