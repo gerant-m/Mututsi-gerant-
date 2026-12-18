@@ -15,7 +15,6 @@ database_name = "kegafilms-db"
 database_id = "f2f0f785-ee5b-4caa-a2b0-97a6be9d937d"
 migrations_dir = "migrations"
 
-# Optional R2 Bucket Binding (uncomment after creating bucket `kegafilms-media` in R2):
-# [[r2_buckets]]
-# binding = "MEDIA_BUCKET"
-# bucket_name = "kegafilms-media"
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "kegafilms-media"
