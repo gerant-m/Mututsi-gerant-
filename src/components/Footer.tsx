@@ -1,5 +1,6 @@
 import React from 'react';
 import { Mail, MessageCircle, Phone } from 'lucide-react';
+import kegaIconUrl from '../assets/images/kega_films_icon_1797616508324.jpg';
 import type { SiteSettings } from '../types/cinema';
 import type { AppView } from './Navbar';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -41,8 +42,16 @@ export const Footer: React.FC<FooterProps> = ({
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="space-y-3 md:col-span-4">
-            <div className="font-display text-xl font-extrabold tracking-tight text-white">
-              KEGA<span className="text-[#E50914]">FILMS</span>
+            <div className="inline-flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight text-white">
+              <img
+                src={kegaIconUrl}
+                alt="KEGA FILMS logo"
+                referrerPolicy="no-referrer"
+                className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/10"
+              />
+              <span>
+                KEGA<span className="text-[#E50914]">FILMS</span>
+              </span>
             </div>
             <p className="text-xs font-semibold tracking-[0.18em] text-[#D6B46A] uppercase">
               The Home of Agasobanuye

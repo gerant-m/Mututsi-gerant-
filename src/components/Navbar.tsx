@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, Crown, Film, Home, Mic, Search, Tv, User, Users, X } from 'lucide-react';
+import kegaIconUrl from '../assets/images/kega_films_icon_1797616508324.jpg';
 import type { NotificationItem, PublicUser } from '../types/cinema';
 
 export type AppView =
@@ -63,18 +64,26 @@ export const Navbar: React.FC<NavbarProps> = ({
       <header
         className={`fixed top-0 inset-x-0 z-40 transition-colors duration-200 ${
           scrolled || activeView !== 'home'
-            ? 'bg-[#080808]/95 backdrop-blur-md border-b border-white/[0.08]'
+            ? 'bg-[#070709]/95 backdrop-blur-md border-b border-white/[0.08]'
             : 'bg-gradient-to-b from-black/90 via-black/55 to-transparent'
         }`}
       >
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 sm:gap-8 px-3 sm:px-8 lg:px-12">
-          {/* Zone 1: Single-line Brand Wordmark */}
+          {/* Zone 1: New KF Monogram + Single-line Brand Wordmark */}
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
-            KEGA<span className="text-[#E50914]">FILMS</span>
+            <img
+              src={kegaIconUrl}
+              alt="KEGA FILMS logo"
+              referrerPolicy="no-referrer"
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg object-cover ring-1 ring-white/10"
+            />
+            <span>
+              KEGA<span className="text-[#E50914]">FILMS</span>
+            </span>
           </button>
 
           {/* Zone 2: Clean Single-Line Nav Links */}
