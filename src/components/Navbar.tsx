@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Crown, Film, Home, Menu, Mic, Search, Tv, User, Users, X } from 'lucide-react';
+import { Crown, Film, Home, Menu, Mic, Search, Tv, User, Users, X } from 'lucide-react';
 import kegaIconUrl from '../assets/images/kega_films_icon_1797616508324.jpg';
 import type { NotificationItem, PublicUser } from '../types/cinema';
 
@@ -38,13 +38,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchQuery,
   onSearchChange,
   user,
-  notifications,
-  onMarkNotificationRead,
-  onSelectNotificationTitle,
 }) => {
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -71,9 +67,6 @@ export const Navbar: React.FC<NavbarProps> = ({
       document.removeEventListener('keydown', onKey);
     };
   }, [menuOpen]);
-
-  const safeNotifications = Array.isArray(notifications) ? notifications : [];
-  const unreadCount = safeNotifications.filter((n) => !n.isRead).length;
 
   const navItems: Array<{ id: AppView; label: string }> = [
     { id: 'home', label: 'Home' },
@@ -171,68 +164,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {user && (
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setNotifOpen((prev) => !prev);
-                  }}
-                  aria-label="Notifications"
-                  className="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
-                >
-                  <Bell className="h-4 w-4" />
-                  {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E50914] px-1 text-[10px] font-bold text-white tabular-nums">
-                      {unreadCount}
-                    </span>
-                  )}
-                </button>
-
-                {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 rounded-xl border border-white/10 bg-[#0E0E13] p-3 shadow-2xl">
-                    <div className="mb-2 flex items-center justify-between border-b border-white/[0.08] pb-2">
-                      <span className="text-xs font-semibold text-white">Updates</span>
-                      <button
-                        type="button"
-                        onClick={() => setNotifOpen(false)}
-                        className="text-xs text-zinc-400 hover:text-white cursor-pointer"
-                      >
-                        Close
-                      </button>
-                    </div>
-                    {notifications.length === 0 ? (
-                      <p className="py-4 text-center text-xs text-zinc-400">No new notifications yet.</p>
-                    ) : (
-                      <ul className="max-h-72 space-y-1.5 overflow-y-auto">
-                        {notifications.map((n) => (
-                          <li key={n.id}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onMarkNotificationRead(n.id);
-                                onSelectNotificationTitle(n.titleId);
-                                setNotifOpen(false);
-                              }}
-                              className={`w-full rounded-lg p-2.5 text-left transition-colors cursor-pointer ${
-                                n.isRead
-                                  ? 'bg-transparent text-zinc-400 hover:bg-white/[0.04]'
-                                  : 'bg-white/[0.05] text-white hover:bg-white/10'
-                              }`}
-                            >
-                              <p className="text-xs font-semibold line-clamp-1">{n.title}</p>
-                              <p className="mt-0.5 text-[11px] text-zinc-400 line-clamp-2">{n.message}</p>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
             <button
               type="button"
               onClick={onOpenVip}
@@ -260,7 +191,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setNotifOpen(false);
                   setMenuOpen((prev) => !prev);
                 }}
                 aria-label={menuOpen ? 'Close menu' : 'Open categories menu'}
@@ -308,20 +238,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                       className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
                     >
                       Seasons / Series
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onNavigate('account');
-                      }}
-                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-[#DFB76C] hover:bg-white/[0.08] transition-colors cursor-pointer"
-                    >
-                      {user?.role === 'admin'
-                        ? 'Admin Studio'
-                        : user
-                          ? 'My Account'
-                          : 'Login / Admin'}
                     </button>
                     <button
                       type="button"
