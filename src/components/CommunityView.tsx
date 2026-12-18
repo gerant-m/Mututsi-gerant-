@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
-import { Award, Bell, Calendar, Film, Send, ThumbsUp } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Award, Bell, Calendar, Check, Film, Mic, Send, ThumbsUp } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type {
   AwardCycle,
   MovieRequestItem,
+  Narrator,
+  NarratorVotesSummary,
   PremiereItem,
   PublicUser,
   RedCarpetPost,
 } from '../types/cinema';
+import { resolvePosterImageSrc } from '../utils/videoUrl';
 
 interface CommunityViewProps {
   user: PublicUser | null;
+  narrators: Narrator[];
+  narratorVotes: NarratorVotesSummary | null;
   awards: AwardCycle[];
   premieres: PremiereItem[];
   redCarpetPosts: RedCarpetPost[];
@@ -21,6 +26,8 @@ interface CommunityViewProps {
 
 export const CommunityView: React.FC<CommunityViewProps> = ({
   user,
+  narrators,
+  narratorVotes,
   awards,
   premieres,
   redCarpetPosts,
@@ -96,6 +103,38 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
     await onRefreshCommunity();
   };
 
+  const [votingNarratorId, setVotingNarratorId] = useState<string | null>(null);
+
+  const narratorLeaderboard = useMemo(() => {
+    const countMap = new Map<string, number>();
+    for (const c of narratorVotes?.counts || []) {
+      countMap.set(c.narratorId, c.voteCount || 0);
+    }
+    const list = narrators.map((n) => ({
+      narrator: n,
+      voteCount: countMap.get(n.id) || 0,
+    }));
+    list.sort((a, b) => b.voteCount - a.voteCount);
+    const totalVotes = list.reduce((sum, item) => sum + item.voteCount, 0);
+    return { list, totalVotes };
+  }, [narrators, narratorVotes]);
+
+  const voteForNarrator = async (narratorId: string) => {
+    if (!user) {
+      onOpenAccount();
+      return;
+    }
+    setVotingNarratorId(narratorId);
+    try {
+      await apiRequest(`/api/narrators/${encodeURIComponent(narratorId)}/vote`, {
+        method: 'POST',
+      });
+      await onRefreshCommunity();
+    } finally {
+      setVotingNarratorId(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#080808] pt-24 pb-24">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 space-y-12">
@@ -110,6 +149,104 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             Request your next Agasobanuye film, vote on community picks, set premiere reminders, and follow KEGA Voices news.
           </p>
         </header>
+
+        {/* Tora Umusobanuzi w'Ukwezi */}
+        {narratorLeaderboard.list.length > 0 && (
+          <section className="space-y-5 rounded-2xl border border-[#D6B46A]/20 bg-[#121216] p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-[#D6B46A]">
+                  <Mic className="h-4 w-4" aria-hidden="true" />
+                  <span className="text-xs font-semibold uppercase tracking-wider">
+                    Amatora y&apos;Ukwezi {narratorVotes?.monthKey ? `(${narratorVotes.monthKey})` : ''}
+                  </span>
+                </div>
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+                  Tora Umusobanuzi w&apos;Ukwezi
+                </h2>
+              </div>
+              <span className="text-xs font-medium text-zinc-400 tabular-nums">
+                Amajwi yose: {narratorLeaderboard.totalVotes}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {narratorLeaderboard.list.map(({ narrator, voteCount }, idx) => {
+                const voted = narratorVotes?.userVotedNarratorId === narrator.id;
+                const pct =
+                  narratorLeaderboard.totalVotes > 0
+                    ? Math.round((voteCount / narratorLeaderboard.totalVotes) * 100)
+                    : 0;
+                const avatarSrc = resolvePosterImageSrc(narrator.avatarUrl);
+                return (
+                  <div
+                    key={narrator.id}
+                    className={`rounded-xl border p-4 space-y-3 transition-colors ${
+                      voted
+                        ? 'border-[#E50914] bg-[#E50914]/10'
+                        : 'border-white/[0.08] bg-[#0A0A0D]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="font-mono text-xs font-bold text-[#D6B46A] tabular-nums">
+                          #{idx + 1}
+                        </span>
+                        {avatarSrc ? (
+                          <img
+                            src={avatarSrc}
+                            alt={narrator.name}
+                            referrerPolicy="no-referrer"
+                            className="h-10 w-10 shrink-0 rounded-full object-cover border border-white/10"
+                          />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-xs font-bold text-white">
+                            {narrator.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-display text-sm font-bold text-white truncate">
+                            {narrator.name}
+                          </p>
+                          <p className="text-[11px] text-zinc-400 truncate">
+                            {narrator.handle}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={votingNarratorId === narrator.id}
+                        onClick={() => void voteForNarrator(narrator.id)}
+                        className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-semibold cursor-pointer ${
+                          voted
+                            ? 'bg-[#E50914] text-white'
+                            : 'border border-white/15 bg-white/[0.05] text-zinc-200 hover:bg-white/10'
+                        }`}
+                      >
+                        {voted && <Check className="h-3.5 w-3.5" />}
+                        <span>{voted ? 'Watoye' : 'Tora'}</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                        <div
+                          className="h-full rounded-full bg-[#E50914] transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-zinc-400 tabular-nums">
+                        <span>{voteCount} amajwi</span>
+                        <span>{pct}%</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Request an Agasobanuye Title */}
         <section className="grid grid-cols-1 gap-8 lg:grid-cols-12">

@@ -30,6 +30,8 @@ interface VideoPlayerProps {
   skipIntroSeconds?: number;
   skipRecapSeconds?: number;
   initialTimeSeconds?: number;
+  nextEpisodeLabel?: string;
+  onAutoNextEpisode?: () => void;
   onProgress?: (currentSeconds: number, durationSeconds: number) => void;
 }
 
@@ -42,6 +44,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   skipIntroSeconds = 0,
   skipRecapSeconds = 0,
   initialTimeSeconds = 0,
+  nextEpisodeLabel,
+  onAutoNextEpisode,
   onProgress,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -66,6 +70,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const [autoNextCountdown, setAutoNextCountdown] = useState<number | null>(null);
 
   const activeSource = availableSources[selectedIndex] || availableSources[0];
   const parsed = useMemo(() => parseVideoUrl(activeSource?.url), [activeSource?.url]);
@@ -83,7 +88,21 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(0);
+    setAutoNextCountdown(null);
   }, [title, activeSource?.url]);
+
+  useEffect(() => {
+    if (autoNextCountdown === null) return;
+    if (autoNextCountdown <= 0) {
+      setAutoNextCountdown(null);
+      onAutoNextEpisode?.();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setAutoNextCountdown((c) => (c === null ? null : c - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoNextCountdown, onAutoNextEpisode]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -236,11 +255,23 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               onProgress(v.currentTime, v.duration || 0);
             }
           }}
-          onPlay={() => setIsPlaying(true)}
+          onPlay={() => {
+            setIsPlaying(true);
+            setAutoNextCountdown(null);
+          }}
           onPause={() => {
             setIsPlaying(false);
             if (videoRef.current && onProgress) {
               onProgress(videoRef.current.currentTime, videoRef.current.duration || 0);
+            }
+          }}
+          onEnded={() => {
+            setIsPlaying(false);
+            if (videoRef.current && onProgress) {
+              onProgress(videoRef.current.duration || 0, videoRef.current.duration || 0);
+            }
+            if (onAutoNextEpisode) {
+              setAutoNextCountdown(5);
             }
           }}
           onError={() => {
@@ -299,6 +330,40 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             </button>
           )}
 
+        {/* Netflix-style Auto-Next Episode Countdown */}
+        {!playbackError && autoNextCountdown !== null && onAutoNextEpisode && (
+          <div className="absolute right-4 bottom-16 z-20 w-[min(320px,calc(100%-2rem))] rounded-xl border border-white/15 bg-[#0D0D11]/95 p-4 shadow-2xl backdrop-blur-md space-y-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D6B46A]">
+              Episode ikurikira mu masegonda {autoNextCountdown}...
+            </p>
+            {nextEpisodeLabel && (
+              <p className="text-xs sm:text-sm font-bold text-white truncate">
+                {nextEpisodeLabel}
+              </p>
+            )}
+            <div className="flex items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoNextCountdown(null);
+                  onAutoNextEpisode();
+                }}
+                className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#E50914] px-3 text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>Reba Ubu</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAutoNextCountdown(null)}
+                className="h-8 rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-zinc-200 hover:bg-white/10 cursor-pointer"
+              >
+                Hagarika
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Error / Retry Overlay */}
         {playbackError && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09090B]/95 p-6 text-center">
@@ -325,7 +390,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                   className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-4 text-xs sm:text-sm font-medium text-white hover:bg-white/15"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>Download File</span>
+                  <span>
+                    Download File
+                    {typeof activeSource?.sizeMb === 'number' && activeSource.sizeMb > 0
+                      ? ` (${activeSource.sizeMb} MB)`
+                      : ''}
+                  </span>
                 </a>
               )}
             </div>
@@ -421,6 +491,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {typeof activeSource?.sizeMb === 'number' && activeSource.sizeMb > 0 && (
+              <span className="hidden sm:inline-flex h-8 items-center rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 text-[11px] font-medium text-emerald-300 tabular-nums">
+                Data Saver · {activeSource.sizeMb} MB
+              </span>
+            )}
+
             <button
               type="button"
               onClick={cycleRate}
@@ -439,6 +515,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 {availableSources.map((src, idx) => (
                   <option key={`${src.quality}-${idx}`} value={idx} className="bg-[#121216]">
                     {src.quality}
+                    {typeof src.sizeMb === 'number' && src.sizeMb > 0 ? ` · ${src.sizeMb} MB` : ''}
                   </option>
                 ))}
               </select>

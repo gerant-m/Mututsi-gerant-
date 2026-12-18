@@ -5,6 +5,7 @@ export interface VideoSource {
   quality: string;
   url: string;
   label?: string;
+  sizeMb?: number;
 }
 
 export interface Episode {
@@ -57,6 +58,11 @@ export interface TitleItem {
   accessTier: AccessTier;
   isPublished: boolean;
   views: number;
+  likesCount?: number;
+  averageRating?: number;
+  ratingCount?: number;
+  userLiked?: boolean;
+  userRating?: number | null;
   isSpotlight?: boolean;
   isTrending?: boolean;
   isLatest?: boolean;
@@ -80,6 +86,12 @@ export interface Narrator {
   followersCount?: number;
 }
 
+export interface NarratorVotesSummary {
+  monthKey: string;
+  counts: Array<{ narratorId: string; voteCount: number }>;
+  userVotedNarratorId?: string | null;
+}
+
 export interface HomepageSectionConfig {
   id: string;
   label: string;
@@ -95,6 +107,8 @@ export interface SiteSettings {
   inlineSlotId?: string;
   adsTxtContent?: string;
   whatsappUrl?: string;
+  whatsappChannelUrl?: string;
+  whatsappChannelText?: string;
   instagramUrl?: string;
   vipNoticeText?: string;
   vipMonthlyPrice?: string;
@@ -155,6 +169,7 @@ export interface CommentItem {
   userId: string;
   userName: string;
   body: string;
+  parentId?: string | null;
   status: string;
   createdAt: string;
 }

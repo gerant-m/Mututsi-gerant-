@@ -13,6 +13,7 @@ import { Navbar, type AppView } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { TitleCard } from './components/TitleCard';
 import { TitleDetailView } from './components/TitleDetailView';
+import { WhatsAppChannelBar } from './components/WhatsAppChannelBar';
 import { useCatalogStore } from './hooks/useCatalogStore';
 import type { TitleItem } from './types/cinema';
 import { DEFAULT_CATEGORIES } from './utils/formatters';
@@ -26,6 +27,7 @@ export function App() {
     redCarpetPosts,
     premieres,
     movieRequests,
+    narratorVotes,
     notifications,
     user,
     adminSetupRequired,
@@ -315,6 +317,8 @@ export function App() {
           ) : activeView === 'community' ? (
             <CommunityView
               user={user}
+              narrators={narrators}
+              narratorVotes={narratorVotes}
               awards={awards}
               premieres={premieres}
               redCarpetPosts={redCarpetPosts}
@@ -391,6 +395,8 @@ export function App() {
                 onToggleMyList={(id) => void handleToggleMyList(id)}
                 onSelectInterpreter={(id) => setInspectInterpreterId(id)}
               />
+
+              <WhatsAppChannelBar settings={settings} />
 
               {isFiltering ? (
                 <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-8 space-y-5">

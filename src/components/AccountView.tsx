@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Crown, KeyRound, LogOut, Shield, UserCheck } from 'lucide-react';
+import { Check, Copy, Crown, KeyRound, LogOut, PhoneCall, Shield, UserCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { Narrator, PublicUser, SiteSettings, TitleItem } from '../types/cinema';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -19,6 +19,32 @@ interface AccountViewProps {
   onPlayTitle: (title: TitleItem) => void;
   onToggleMyList: (titleId: string) => void;
   vipFocused?: boolean;
+}
+
+function buildMomoTelHref(momoCode?: string, priceText?: string): string | null {
+  const cleaned = (momoCode || '').replace(/\s+/g, '');
+  if (!cleaned || !/^[0-9*#]+$/.test(cleaned)) return null;
+  const amountDigits = (priceText || '').replace(/[^\d]/g, '');
+
+  let ussd = '';
+  if (/^07\d{8}$/.test(cleaned)) {
+    ussd = `*182*1*1*${cleaned}${amountDigits ? `*${amountDigits}` : ''}#`;
+  } else if (/^2507\d{8}$/.test(cleaned)) {
+    ussd = `*182*1*1*0${cleaned.slice(3)}${amountDigits ? `*${amountDigits}` : ''}#`;
+  } else if (cleaned.startsWith('*')) {
+    const base = cleaned.endsWith('#') ? cleaned.slice(0, -1) : cleaned;
+    ussd =
+      /^\*182\*8\*1\*\d+$/.test(base) && amountDigits
+        ? `${base}*${amountDigits}#`
+        : `${base}#`;
+  } else if (/^\d{4,8}$/.test(cleaned)) {
+    ussd = `*182*8*1*${cleaned}${amountDigits ? `*${amountDigits}` : ''}#`;
+  } else {
+    return null;
+  }
+
+  if (!/^[0-9*#]+$/.test(ussd)) return null;
+  return `tel:${ussd.replace(/#/g, '%23')}`;
 }
 
 export const AccountView: React.FC<AccountViewProps> = ({
@@ -580,28 +606,44 @@ export const AccountView: React.FC<AccountViewProps> = ({
                       Pay via MTN MoMo / Mobile Money
                     </span>
                     {settings?.vipMomoCode && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void navigator.clipboard?.writeText(settings.vipMomoCode || '').then(() => {
-                            setCopiedMomo(true);
-                            window.setTimeout(() => setCopiedMomo(false), 2000);
-                          });
-                        }}
-                        className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2.5 text-[11px] font-medium text-white hover:bg-white/10 cursor-pointer"
-                      >
-                        {copiedMomo ? (
-                          <>
-                            <Check className="h-3 w-3 text-emerald-400" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3 w-3" />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(() => {
+                          const selectedPrice =
+                            vipPlan === 'monthly' ? settings.vipMonthlyPrice : settings.vipAnnualPrice;
+                          const momoHref = buildMomoTelHref(settings.vipMomoCode, selectedPrice);
+                          return momoHref ? (
+                            <a
+                              href={momoHref}
+                              className="inline-flex h-7 items-center gap-1 rounded-md bg-amber-400 px-2.5 text-[11px] font-bold text-black hover:bg-amber-300"
+                            >
+                              <PhoneCall className="h-3 w-3" />
+                              <span>Wishyure MoMo Ako Kanya</span>
+                            </a>
+                          ) : null;
+                        })()}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(settings.vipMomoCode || '').then(() => {
+                              setCopiedMomo(true);
+                              window.setTimeout(() => setCopiedMomo(false), 2000);
+                            });
+                          }}
+                          className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2.5 text-[11px] font-medium text-white hover:bg-white/10 cursor-pointer"
+                        >
+                          {copiedMomo ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-400" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     )}
                   </div>
                   {settings?.vipMomoCode && (

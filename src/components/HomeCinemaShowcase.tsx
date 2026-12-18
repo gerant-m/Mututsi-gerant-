@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clapperboard,
+  Flame,
   Heart,
   Mic2,
   Play,
@@ -41,6 +42,7 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   onSelectInterpreter,
 }) => {
   const trendsRailRef = useRef<HTMLDivElement>(null);
+  const topTenRailRef = useRef<HTMLDivElement>(null);
 
   // Band 1: Trends Now state
   const [trendsTab, setTrendsTab] = useState<'popular' | 'premieres' | 'recent'>('popular');
@@ -154,12 +156,20 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   const secondBatch = catalogItems.slice(12, 12 + visibleExtraCount);
   const hasMore = catalogItems.length > 12 + visibleExtraCount;
 
-  const scrollTrends = (dir: 'left' | 'right') => {
-    const el = trendsRailRef.current;
+  const topTenTitles = useMemo(() => {
+    const score = (t: TitleItem) =>
+      (t.views || 0) + (t.likesCount || 0) * 5 + (t.averageRating || 0) * 10;
+    return [...titles].sort((a, b) => score(b) - score(a)).slice(0, 10);
+  }, [titles]);
+
+  const scrollRail = (ref: React.RefObject<HTMLDivElement | null>, dir: 'left' | 'right') => {
+    const el = ref.current;
     if (!el) return;
     const offset = Math.max(260, el.clientWidth * 0.78);
     el.scrollBy({ left: dir === 'left' ? -offset : offset, behavior: 'smooth' });
   };
+
+  const scrollTrends = (dir: 'left' | 'right') => scrollRail(trendsRailRef, dir);
 
   return (
     <div className="space-y-12 pb-6">
@@ -185,6 +195,61 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
                 />
               </div>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* TOP 10 MU RWANDA */}
+      {topTenTitles.length > 0 && (
+        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 pt-1">
+          <div className="mb-4 flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3">
+            <div className="flex items-center gap-2.5">
+              <Flame className="h-5 w-5 text-[#E50914]" aria-hidden="true" />
+              <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
+                Top 10 mu Rwanda
+              </h2>
+            </div>
+            <span className="text-xs text-zinc-400">Izirebwa cyane kuri KEGAFILMS</span>
+          </div>
+
+          <div className="relative group/top10">
+            <button
+              type="button"
+              onClick={() => scrollRail(topTenRailRef, 'left')}
+              aria-label="Scroll Top 10 left"
+              className="hidden md:flex absolute -left-4 top-[42%] z-20 h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/80 text-white opacity-0 shadow-xl backdrop-blur-md transition-opacity group-hover/top10:opacity-100 hover:bg-[#E50914] hover:border-[#E50914] cursor-pointer"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+
+            <div
+              ref={topTenRailRef}
+              className="no-scrollbar flex gap-5 overflow-x-auto pb-2 snap-x"
+            >
+              {topTenTitles.map((item, idx) => (
+                <div key={item.id} className="shrink-0 snap-start">
+                  <TitleCard
+                    title={item}
+                    rank={idx + 1}
+                    narrator={narrators.find((n) => n.id === item.narratorId)}
+                    inMyList={myList.includes(item.id)}
+                    progressPercent={progressMap?.get(item.id)}
+                    onSelect={onSelectTitle}
+                    onPlay={onPlayTitle}
+                    onToggleMyList={onToggleMyList}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollRail(topTenRailRef, 'right')}
+              aria-label="Scroll Top 10 right"
+              className="hidden md:flex absolute -right-4 top-[42%] z-20 h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/80 text-white opacity-0 shadow-xl backdrop-blur-md transition-opacity group-hover/top10:opacity-100 hover:bg-[#E50914] hover:border-[#E50914] cursor-pointer"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
           </div>
         </section>
       )}

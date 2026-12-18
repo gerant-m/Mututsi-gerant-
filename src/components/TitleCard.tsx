@@ -31,6 +31,11 @@ export const TitleCard: React.FC<TitleCardProps> = ({
         : String(title.views)
       : null;
 
+  const badgeText =
+    typeof title.averageRating === 'number' && (title.ratingCount || 0) > 0
+      ? title.averageRating.toFixed(1)
+      : viewsFormatted || (title.type === 'series' ? `${title.seasons?.length || 1}S` : 'HD');
+
   return (
     <article
       className={`group relative flex flex-col shrink-0 ${
@@ -134,16 +139,19 @@ export const TitleCard: React.FC<TitleCardProps> = ({
                   onToggleMyList(title.id);
                 }}
                 aria-label={inMyList ? `Remove ${title.title} from My List` : `Save ${title.title} to My List`}
-                className="text-zinc-500 hover:text-[#E50914] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-0.5 text-zinc-500 hover:text-[#E50914] transition-colors cursor-pointer"
               >
                 <Heart
                   className={`h-3 w-3 ${inMyList ? 'fill-[#E50914] text-[#E50914]' : ''}`}
                 />
+                {typeof title.likesCount === 'number' && title.likesCount > 0 && (
+                  <span className="text-[10px] text-zinc-400">{title.likesCount}</span>
+                )}
               </button>
             )}
             <span className="inline-flex items-center gap-0.5 font-semibold text-amber-400">
               <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
-              <span>{viewsFormatted || (title.type === 'series' ? `${title.seasons?.length || 1}S` : 'HD')}</span>
+              <span>{badgeText}</span>
             </span>
           </div>
         </div>

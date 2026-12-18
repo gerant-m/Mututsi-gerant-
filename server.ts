@@ -18,8 +18,11 @@ import {
 } from './server/auth.ts';
 import {
   addComment,
+  attachTitlesEngagement,
   castAwardVote,
+  castNarratorVote,
   claimFirstAdminAtomic,
+  commentBelongsToTitle,
   createMovieRequest,
   createNotification,
   createSession,
@@ -36,6 +39,7 @@ import {
   getCommentsForTitle,
   getMediaRecord,
   getMediaRecordByRemoteId,
+  getNarratorVotesSummary,
   getSettings,
   getTitleByIdOrSlug,
   getUserByEmail,
@@ -55,6 +59,7 @@ import {
   listVipRequests,
   logAdminAction,
   markNotificationRead,
+  rateTitle,
   redactTitleForViewer,
   saveMediaRecord,
   saveSettings,
@@ -62,6 +67,7 @@ import {
   saveVipRequest,
   toggleMovieRequestVote,
   togglePremiereReminder,
+  toggleTitleLike,
   updateMediaRecordLinks,
   UPLOADS_DIR,
   upsertNarrator,
@@ -158,6 +164,17 @@ async function resolveGoogleShareImageUrl(raw?: string): Promise<string | undefi
     }
   }
   return trimmed;
+}
+
+function sanitizePublicActionUrl(raw: string): string {
+  const trimmed = raw.trim().slice(0, 300);
+  if (!trimmed) return '';
+  try {
+    const u = new URL(trimmed);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : '';
+  } catch {
+    return '';
+  }
 }
 
 // Sliding-window auth rate limiter
@@ -691,9 +708,10 @@ app.post('/api/auth/reset-password', rateLimitAuth, (req: Request, res: Response
 app.get('/api/catalog', (req: AuthedRequest, res: Response) => {
   const settings = getSettings();
   const isAdmin = req.authUser?.role === 'admin';
-  const titles = getAllTitles(isAdmin).map((t) =>
+  const rawTitles = getAllTitles(isAdmin).map((t) =>
     isAdmin ? t : redactTitleForViewer(t, req.authUser)
   );
+  const titles = attachTitlesEngagement(rawTitles, req.authUser?.id);
   const narrators = getAllNarrators();
   const collections = listCollections();
   const spotlightSelections = listSpotlightSelections();
@@ -712,20 +730,50 @@ app.get('/api/catalog', (req: AuthedRequest, res: Response) => {
 });
 
 app.get('/api/titles/:idOrSlug', (req: AuthedRequest, res: Response) => {
-  const isAdmin = req.authUser?.role === 'admin';
+  const isAdmin = authUserOrNull(req)?.role === 'admin';
   const raw = getTitleByIdOrSlug(req.params.idOrSlug, isAdmin);
   if (!raw) {
     res.status(404).json({ error: 'Title not found.' });
     return;
   }
-  const title = isAdmin ? raw : redactTitleForViewer(raw, req.authUser);
+  const redacted = isAdmin ? raw : redactTitleForViewer(raw, req.authUser);
+  const [title] = attachTitlesEngagement([redacted], req.authUser?.id);
   const comments = getCommentsForTitle(raw.id);
   res.json({ title, comments });
 });
 
+function authUserOrNull(req: AuthedRequest): StoredUser | null {
+  return req.authUser || null;
+}
+
 app.post('/api/titles/:id/view', (req: AuthedRequest, res: Response) => {
   const views = incrementTitleView(req.params.id);
   res.json({ ok: true, views });
+});
+
+app.post('/api/titles/:id/like', requireAuth, (req: AuthedRequest, res: Response) => {
+  const title = getTitleByIdOrSlug(req.params.id, false);
+  if (!title) {
+    res.status(404).json({ error: 'Title not found.' });
+    return;
+  }
+  const result = toggleTitleLike(title.id, req.authUser!.id);
+  res.json({ ok: true, ...result });
+});
+
+app.post('/api/titles/:id/rate', requireAuth, (req: AuthedRequest, res: Response) => {
+  const title = getTitleByIdOrSlug(req.params.id, false);
+  if (!title) {
+    res.status(404).json({ error: 'Title not found.' });
+    return;
+  }
+  const rating = Number(req.body?.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    res.status(400).json({ error: 'Rating must be a whole number from 1 to 5.' });
+    return;
+  }
+  const result = rateTitle(title.id, req.authUser!.id, rating);
+  res.json({ ok: true, ...result });
 });
 
 app.get('/api/community', (req: AuthedRequest, res: Response) => {
@@ -735,7 +783,19 @@ app.get('/api/community', (req: AuthedRequest, res: Response) => {
     premieres: listPremieres(req.authUser?.id),
     collections: listCollections(),
     movieRequests: listMovieRequests(req.authUser?.id),
+    narratorVotes: getNarratorVotesSummary(req.authUser?.id),
   });
+});
+
+app.post('/api/narrators/:id/vote', requireAuth, (req: AuthedRequest, res: Response) => {
+  const narratorId = decodeURIComponent(req.params.id || '').trim();
+  const exists = getAllNarrators().some((n) => n.id === narratorId);
+  if (!exists) {
+    res.status(404).json({ error: 'Interpreter not found.' });
+    return;
+  }
+  const narratorVotes = castNarratorVote(narratorId, req.authUser!.id);
+  res.json({ ok: true, narratorVotes });
 });
 
 app.get('/api/resolve-image', async (req: Request, res: Response) => {
@@ -1022,7 +1082,12 @@ app.post('/api/titles/:id/comments', requireAuth, (req: AuthedRequest, res: Resp
     res.status(400).json({ error: 'Comment must be between 1 and 1000 characters.' });
     return;
   }
-  const comment = addComment(title.id, req.authUser!.id, req.authUser!.name, body);
+  const rawParentId = typeof req.body?.parentId === 'string' ? req.body.parentId.trim() : '';
+  if (rawParentId && !commentBelongsToTitle(rawParentId, title.id)) {
+    res.status(400).json({ error: 'Parent comment not found on this title.' });
+    return;
+  }
+  const comment = addComment(title.id, req.authUser!.id, req.authUser!.name, body, rawParentId || null);
   res.json({ comment });
 });
 
@@ -1270,8 +1335,10 @@ app.put('/api/admin/settings', requireAdmin, (req: AuthedRequest, res: Response)
   if (typeof raw.bannerSlotId === 'string') cleanPayload.bannerSlotId = raw.bannerSlotId.trim().slice(0, 80);
   if (typeof raw.inlineSlotId === 'string') cleanPayload.inlineSlotId = raw.inlineSlotId.trim().slice(0, 80);
   if (typeof raw.adsTxtContent === 'string') cleanPayload.adsTxtContent = raw.adsTxtContent.trim().slice(0, 2000);
-  if (typeof raw.whatsappUrl === 'string') cleanPayload.whatsappUrl = raw.whatsappUrl.trim().slice(0, 300);
-  if (typeof raw.instagramUrl === 'string') cleanPayload.instagramUrl = raw.instagramUrl.trim().slice(0, 300);
+  if (typeof raw.whatsappUrl === 'string') cleanPayload.whatsappUrl = sanitizePublicActionUrl(raw.whatsappUrl);
+  if (typeof raw.whatsappChannelUrl === 'string') cleanPayload.whatsappChannelUrl = sanitizePublicActionUrl(raw.whatsappChannelUrl);
+  if (typeof raw.whatsappChannelText === 'string') cleanPayload.whatsappChannelText = raw.whatsappChannelText.trim().slice(0, 280);
+  if (typeof raw.instagramUrl === 'string') cleanPayload.instagramUrl = sanitizePublicActionUrl(raw.instagramUrl);
   if (typeof raw.vipNoticeText === 'string') cleanPayload.vipNoticeText = raw.vipNoticeText.trim().slice(0, 500);
   if (typeof raw.vipMonthlyPrice === 'string') cleanPayload.vipMonthlyPrice = raw.vipMonthlyPrice.trim().slice(0, 60);
   if (typeof raw.vipAnnualPrice === 'string') cleanPayload.vipAnnualPrice = raw.vipAnnualPrice.trim().slice(0, 60);

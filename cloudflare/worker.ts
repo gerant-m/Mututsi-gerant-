@@ -14,8 +14,11 @@ import {
 } from './auth.ts';
 import {
   addComment,
+  attachTitlesEngagement,
   castAwardVote,
+  castNarratorVote,
   claimFirstAdminAtomic,
+  commentBelongsToTitle,
   createMovieRequest,
   createNotification,
   createSession,
@@ -32,6 +35,7 @@ import {
   getCommentsForTitle,
   getMediaRecord,
   getMediaRecordByRemoteId,
+  getNarratorVotesSummary,
   getSettings,
   getTitleByIdOrSlug,
   getUserByEmail,
@@ -52,6 +56,7 @@ import {
   listVipRequests,
   logAdminAction,
   markNotificationRead,
+  rateTitle,
   redactTitleForViewer,
   saveMediaRecord,
   saveSettings,
@@ -59,6 +64,7 @@ import {
   saveVipRequest,
   toggleMovieRequestVote,
   togglePremiereReminder,
+  toggleTitleLike,
   updateMediaRecordLinks,
   upsertNarrator,
   upsertTitle,
@@ -331,6 +337,17 @@ async function resolveGoogleShareImageUrl(raw?: string): Promise<string | undefi
     }
   }
   return trimmed;
+}
+
+function sanitizePublicActionUrl(raw: string): string {
+  const trimmed = raw.trim().slice(0, 300);
+  if (!trimmed) return '';
+  try {
+    const u = new URL(trimmed);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : '';
+  } catch {
+    return '';
+  }
 }
 
 async function handleApiRequest(
@@ -749,7 +766,8 @@ async function handleApiRequest(
         listRedCarpetPosts(db),
         listPremieres(db, authUser?.id),
       ]);
-    const titles = rawTitles.map((t) => (isAdmin ? t : redactTitleForViewer(t, authUser)));
+    const redactedTitles = rawTitles.map((t) => (isAdmin ? t : redactTitleForViewer(t, authUser)));
+    const titles = await attachTitlesEngagement(db, redactedTitles, authUser?.id);
     return jsonResponse(
       { titles, narrators, settings, collections, spotlightSelections, redCarpetPosts, premieres },
       200,
@@ -758,18 +776,33 @@ async function handleApiRequest(
   }
 
   if (path === '/api/community' && method === 'GET') {
-    const [awards, redCarpetPosts, premieres, collections, movieRequests] = await Promise.all([
-      listAwardCycles(db, authUser?.id),
-      listRedCarpetPosts(db),
-      listPremieres(db, authUser?.id),
-      listCollections(db),
-      listMovieRequests(db, authUser?.id),
-    ]);
+    const [awards, redCarpetPosts, premieres, collections, movieRequests, narratorVotes] =
+      await Promise.all([
+        listAwardCycles(db, authUser?.id),
+        listRedCarpetPosts(db),
+        listPremieres(db, authUser?.id),
+        listCollections(db),
+        listMovieRequests(db, authUser?.id),
+        getNarratorVotesSummary(db, authUser?.id),
+      ]);
     return jsonResponse(
-      { awards, redCarpetPosts, premieres, collections, movieRequests },
+      { awards, redCarpetPosts, premieres, collections, movieRequests, narratorVotes },
       200,
       corsHeaders
     );
+  }
+
+  const narVoteMatch = path.match(/^\/api\/narrators\/([^/]+)\/vote$/);
+  if (narVoteMatch && method === 'POST') {
+    const denied = requireAuth();
+    if (denied) return denied;
+    const narratorId = decodeURIComponent(narVoteMatch[1]).trim();
+    const narrators = await getAllNarrators(db);
+    if (!narrators.some((n) => n.id === narratorId)) {
+      return jsonResponse({ error: 'Interpreter not found.' }, 404, corsHeaders);
+    }
+    const narratorVotes = await castNarratorVote(db, narratorId, authUser!.id);
+    return jsonResponse({ ok: true, narratorVotes }, 200, corsHeaders);
   }
 
   if (path === '/api/resolve-image' && method === 'GET') {
@@ -793,18 +826,54 @@ async function handleApiRequest(
     return jsonResponse({ ok: true, views }, 200, corsHeaders);
   }
 
+  const titleLikeMatch = path.match(/^\/api\/titles\/([^/]+)\/like$/);
+  if (titleLikeMatch && method === 'POST') {
+    const denied = requireAuth();
+    if (denied) return denied;
+    const title = await getTitleByIdOrSlug(db, decodeURIComponent(titleLikeMatch[1]), false);
+    if (!title) return jsonResponse({ error: 'Title not found.' }, 404, corsHeaders);
+    const result = await toggleTitleLike(db, title.id, authUser!.id);
+    return jsonResponse({ ok: true, ...result }, 200, corsHeaders);
+  }
+
+  const titleRateMatch = path.match(/^\/api\/titles\/([^/]+)\/rate$/);
+  if (titleRateMatch && method === 'POST') {
+    const denied = requireAuth();
+    if (denied) return denied;
+    const title = await getTitleByIdOrSlug(db, decodeURIComponent(titleRateMatch[1]), false);
+    if (!title) return jsonResponse({ error: 'Title not found.' }, 404, corsHeaders);
+    const body = await readJsonBody<{ rating?: unknown }>(request);
+    const rating = Number(body?.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return jsonResponse({ error: 'Rating must be a whole number from 1 to 5.' }, 400, corsHeaders);
+    }
+    const result = await rateTitle(db, title.id, authUser!.id, rating);
+    return jsonResponse({ ok: true, ...result }, 200, corsHeaders);
+  }
+
   const titleCommentMatch = path.match(/^\/api\/titles\/([^/]+)\/comments$/);
   if (titleCommentMatch && method === 'POST') {
     const denied = requireAuth();
     if (denied) return denied;
     const title = await getTitleByIdOrSlug(db, decodeURIComponent(titleCommentMatch[1]), false);
     if (!title) return jsonResponse({ error: 'Title not found.' }, 404, corsHeaders);
-    const body = await readJsonBody<{ body?: string }>(request);
+    const body = await readJsonBody<{ body?: string; parentId?: string }>(request);
     const text = typeof body?.body === 'string' ? body.body.trim() : '';
     if (!text || text.length > 1000) {
       return jsonResponse({ error: 'Comment must be between 1 and 1000 characters.' }, 400, corsHeaders);
     }
-    const comment = await addComment(db, title.id, authUser!.id, authUser!.name, text);
+    const rawParentId = typeof body?.parentId === 'string' ? body.parentId.trim() : '';
+    if (rawParentId && !(await commentBelongsToTitle(db, rawParentId, title.id))) {
+      return jsonResponse({ error: 'Parent comment not found on this title.' }, 400, corsHeaders);
+    }
+    const comment = await addComment(
+      db,
+      title.id,
+      authUser!.id,
+      authUser!.name,
+      text,
+      rawParentId || null
+    );
     return jsonResponse({ comment }, 200, corsHeaders);
   }
 
@@ -813,7 +882,8 @@ async function handleApiRequest(
     const isAdmin = authUser?.role === 'admin';
     const raw = await getTitleByIdOrSlug(db, decodeURIComponent(titleDetailMatch[1]), isAdmin);
     if (!raw) return jsonResponse({ error: 'Title not found.' }, 404, corsHeaders);
-    const title = isAdmin ? raw : redactTitleForViewer(raw, authUser);
+    const redacted = isAdmin ? raw : redactTitleForViewer(raw, authUser);
+    const [title] = await attachTitlesEngagement(db, [redacted], authUser?.id);
     const comments = await getCommentsForTitle(db, raw.id);
     return jsonResponse({ title, comments }, 200, corsHeaders);
   }
@@ -1409,8 +1479,10 @@ async function handleApiRequest(
     if (typeof raw.bannerSlotId === 'string') cleanPayload.bannerSlotId = raw.bannerSlotId.trim().slice(0, 80);
     if (typeof raw.inlineSlotId === 'string') cleanPayload.inlineSlotId = raw.inlineSlotId.trim().slice(0, 80);
     if (typeof raw.adsTxtContent === 'string') cleanPayload.adsTxtContent = raw.adsTxtContent.trim().slice(0, 2000);
-    if (typeof raw.whatsappUrl === 'string') cleanPayload.whatsappUrl = raw.whatsappUrl.trim().slice(0, 300);
-    if (typeof raw.instagramUrl === 'string') cleanPayload.instagramUrl = raw.instagramUrl.trim().slice(0, 300);
+    if (typeof raw.whatsappUrl === 'string') cleanPayload.whatsappUrl = sanitizePublicActionUrl(raw.whatsappUrl);
+    if (typeof raw.whatsappChannelUrl === 'string') cleanPayload.whatsappChannelUrl = sanitizePublicActionUrl(raw.whatsappChannelUrl);
+    if (typeof raw.whatsappChannelText === 'string') cleanPayload.whatsappChannelText = raw.whatsappChannelText.trim().slice(0, 280);
+    if (typeof raw.instagramUrl === 'string') cleanPayload.instagramUrl = sanitizePublicActionUrl(raw.instagramUrl);
     if (typeof raw.vipNoticeText === 'string') cleanPayload.vipNoticeText = raw.vipNoticeText.trim().slice(0, 500);
     if (typeof raw.vipMonthlyPrice === 'string') cleanPayload.vipMonthlyPrice = raw.vipMonthlyPrice.trim().slice(0, 60);
     if (typeof raw.vipAnnualPrice === 'string') cleanPayload.vipAnnualPrice = raw.vipAnnualPrice.trim().slice(0, 60);

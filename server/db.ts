@@ -16,6 +16,7 @@ import type {
   MediaFileRecord,
   MovieRequestItem,
   Narrator,
+  NarratorVotesSummary,
   NotificationItem,
   PremiereItem,
   PublicUser,
@@ -48,6 +49,9 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   inlineSlotId: '',
   adsTxtContent: 'google.com, pub-7019914801167413, DIRECT, f08c47fec0942fa0',
   whatsappUrl: 'https://wa.me/250794186614',
+  whatsappChannelUrl: '',
+  whatsappChannelText:
+    'Kurikira WhatsApp Channel yacu umenye filime nshya zikimara kugera ku rubuga',
   instagramUrl: 'https://www.instagram.com/kega_update',
   vipNoticeText:
     'VIP membership unlocks exclusive Kinyarwanda Agasobanuye premieres, VIP series seasons, and 1080p / 480p Data Saver access.',
@@ -102,8 +106,17 @@ db.exec(`
     id TEXT PRIMARY KEY, original_name TEXT NOT NULL, mime_type TEXT NOT NULL, size_bytes INTEGER NOT NULL, file_name TEXT NOT NULL, created_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS title_views (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, viewed_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS title_likes (
+    title_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (title_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS title_ratings (
+    title_id TEXT NOT NULL, user_id TEXT NOT NULL, rating INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (title_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS narrator_votes (
+    month_key TEXT NOT NULL, user_id TEXT NOT NULL, narrator_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (month_key, user_id)
+  );
   CREATE TABLE IF NOT EXISTS comments (
-    id TEXT PRIMARY KEY, title_id TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL
+    id TEXT PRIMARY KEY, title_id TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT NOT NULL, body TEXT NOT NULL, parent_id TEXT, status TEXT NOT NULL, created_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY, title_id TEXT NOT NULL, episode_id TEXT, kind TEXT NOT NULL, title TEXT NOT NULL, message TEXT NOT NULL, created_at TEXT NOT NULL
@@ -164,6 +177,14 @@ for (const [col, def] of mediaMigrations) {
   if (!existingMediaCols.has(col)) {
     db.exec(`ALTER TABLE media_files ADD COLUMN ${col} ${def};`);
   }
+}
+
+// Non-destructive migration for threaded comment replies
+const existingCommentCols = new Set(
+  (db.prepare('PRAGMA table_info(comments)').all() as Array<{ name: string }>).map((c) => c.name)
+);
+if (!existingCommentCols.has('parent_id')) {
+  db.exec('ALTER TABLE comments ADD COLUMN parent_id TEXT;');
 }
 
 function safeParseJson<T>(raw: string, fallback: T): T {
@@ -227,6 +248,14 @@ export function saveSettings(next: Partial<SiteSettings>): SiteSettings {
       typeof next.vipMomoName === 'string'
         ? next.vipMomoName.trim()
         : current.vipMomoName || '',
+    whatsappChannelUrl:
+      typeof next.whatsappChannelUrl === 'string'
+        ? next.whatsappChannelUrl.trim()
+        : current.whatsappChannelUrl || '',
+    whatsappChannelText:
+      typeof next.whatsappChannelText === 'string'
+        ? next.whatsappChannelText.trim()
+        : current.whatsappChannelText || DEFAULT_SETTINGS.whatsappChannelText,
   };
   db.prepare(
     'INSERT INTO settings (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'
@@ -310,6 +339,123 @@ export function incrementTitleView(titleId: string): number {
     Date.now()
   );
   return nextViews;
+}
+
+export function attachTitlesEngagement(titles: TitleItem[], userId?: string): TitleItem[] {
+  if (titles.length === 0) return titles;
+
+  const likeRows = db
+    .prepare('SELECT title_id, COUNT(*) as c FROM title_likes GROUP BY title_id')
+    .all() as Array<{ title_id: string; c: number }>;
+  const likeMap = new Map(likeRows.map((r) => [r.title_id, Number(r.c)]));
+
+  const ratingRows = db
+    .prepare('SELECT title_id, AVG(rating) as avgRating, COUNT(*) as c FROM title_ratings GROUP BY title_id')
+    .all() as Array<{ title_id: string; avgRating: number; c: number }>;
+  const ratingMap = new Map(
+    ratingRows.map((r) => [
+      r.title_id,
+      { average: Math.round(Number(r.avgRating) * 10) / 10, count: Number(r.c) },
+    ])
+  );
+
+  const userLikeSet = new Set<string>();
+  const userRatingMap = new Map<string, number>();
+  if (userId) {
+    const ulRows = db
+      .prepare('SELECT title_id FROM title_likes WHERE user_id = ?')
+      .all(userId) as Array<{ title_id: string }>;
+    ulRows.forEach((r) => userLikeSet.add(r.title_id));
+
+    const urRows = db
+      .prepare('SELECT title_id, rating FROM title_ratings WHERE user_id = ?')
+      .all(userId) as Array<{ title_id: string; rating: number }>;
+    urRows.forEach((r) => userRatingMap.set(r.title_id, Number(r.rating)));
+  }
+
+  return titles.map((t) => {
+    const rStats = ratingMap.get(t.id);
+    return {
+      ...t,
+      likesCount: likeMap.get(t.id) || 0,
+      averageRating: rStats ? rStats.average : 0,
+      ratingCount: rStats ? rStats.count : 0,
+      ...(userId
+        ? {
+            userLiked: userLikeSet.has(t.id),
+            userRating: userRatingMap.get(t.id) ?? null,
+          }
+        : {}),
+    };
+  });
+}
+
+export function toggleTitleLike(titleId: string, userId: string): { liked: boolean; likesCount: number } {
+  const exists = db
+    .prepare('SELECT 1 FROM title_likes WHERE title_id = ? AND user_id = ?')
+    .get(titleId, userId);
+  if (exists) {
+    db.prepare('DELETE FROM title_likes WHERE title_id = ? AND user_id = ?').run(titleId, userId);
+  } else {
+    db.prepare('INSERT INTO title_likes (title_id, user_id, created_at) VALUES (?, ?, ?)').run(
+      titleId,
+      userId,
+      new Date().toISOString()
+    );
+  }
+  const row = db
+    .prepare('SELECT COUNT(*) as c FROM title_likes WHERE title_id = ?')
+    .get(titleId) as { c: number } | undefined;
+  return { liked: !exists, likesCount: Number(row?.c || 0) };
+}
+
+export function rateTitle(
+  titleId: string,
+  userId: string,
+  rating: number
+): { averageRating: number; ratingCount: number; userRating: number } {
+  db.prepare(
+    `INSERT INTO title_ratings (title_id, user_id, rating, created_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(title_id, user_id) DO UPDATE SET rating = excluded.rating, created_at = excluded.created_at`
+  ).run(titleId, userId, rating, new Date().toISOString());
+  const row = db
+    .prepare('SELECT AVG(rating) as avgRating, COUNT(*) as c FROM title_ratings WHERE title_id = ?')
+    .get(titleId) as { avgRating: number; c: number } | undefined;
+  return {
+    averageRating: row ? Math.round(Number(row.avgRating) * 10) / 10 : rating,
+    ratingCount: Number(row?.c || 1),
+    userRating: rating,
+  };
+}
+
+export function getNarratorVotesSummary(userId?: string): NarratorVotesSummary {
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const countRows = db
+    .prepare('SELECT narrator_id as narratorId, COUNT(*) as voteCount FROM narrator_votes WHERE month_key = ? GROUP BY narrator_id')
+    .all(monthKey) as Array<{ narratorId: string; voteCount: number }>;
+  let userVotedNarratorId: string | null = null;
+  if (userId) {
+    const uRow = db
+      .prepare('SELECT narrator_id FROM narrator_votes WHERE month_key = ? AND user_id = ?')
+      .get(monthKey, userId) as { narrator_id: string } | undefined;
+    userVotedNarratorId = uRow?.narrator_id || null;
+  }
+  return {
+    monthKey,
+    counts: countRows.map((r) => ({ narratorId: r.narratorId, voteCount: Number(r.voteCount) })),
+    userVotedNarratorId,
+  };
+}
+
+export function castNarratorVote(narratorId: string, userId: string): NarratorVotesSummary {
+  const monthKey = new Date().toISOString().slice(0, 7);
+  db.prepare(
+    `INSERT INTO narrator_votes (month_key, user_id, narrator_id, created_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(month_key, user_id) DO UPDATE SET narrator_id = excluded.narrator_id, created_at = excluded.created_at`
+  ).run(monthKey, userId, narratorId, new Date().toISOString());
+  return getNarratorVotesSummary(userId);
 }
 
 export function redactTitleForViewer(title: TitleItem, viewer?: PublicUser | StoredUser | null): TitleItem {
@@ -624,28 +770,51 @@ export function listVipRequests(): VipRequestItem[] {
 
 export function getCommentsForTitle(titleId: string): CommentItem[] {
   return db
-    .prepare("SELECT id, title_id as titleId, user_id as userId, user_name as userName, body, status, created_at as createdAt FROM comments WHERE title_id = ? AND status = 'published' ORDER BY created_at DESC LIMIT 100")
+    .prepare("SELECT id, title_id as titleId, user_id as userId, user_name as userName, body, parent_id as parentId, status, created_at as createdAt FROM comments WHERE title_id = ? AND status = 'published' ORDER BY created_at DESC LIMIT 200")
     .all(titleId) as unknown as CommentItem[];
 }
 
-export function addComment(titleId: string, userId: string, userName: string, body: string): CommentItem {
+export function commentBelongsToTitle(commentId: string, titleId: string): boolean {
+  const row = db
+    .prepare('SELECT 1 FROM comments WHERE id = ? AND title_id = ?')
+    .get(commentId, titleId);
+  return Boolean(row);
+}
+
+export function addComment(
+  titleId: string,
+  userId: string,
+  userName: string,
+  body: string,
+  parentId?: string | null
+): CommentItem {
   const item: CommentItem = {
     id: `cmt_${crypto.randomBytes(8).toString('hex')}`,
     titleId,
     userId,
     userName,
     body,
+    parentId: parentId || null,
     status: 'published',
     createdAt: new Date().toISOString(),
   };
   db.prepare(
-    'INSERT INTO comments (id, title_id, user_id, user_name, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).run(item.id, item.titleId, item.userId, item.userName, item.body, item.status, item.createdAt);
+    'INSERT INTO comments (id, title_id, user_id, user_name, body, parent_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    item.id,
+    item.titleId,
+    item.userId,
+    item.userName,
+    item.body,
+    item.parentId || null,
+    item.status,
+    item.createdAt
+  );
   return item;
 }
 
 export function deleteComment(commentId: string): boolean {
-  const res = db.prepare('DELETE FROM comments WHERE id = ?').run(commentId);
+  const res = db.prepare('DELETE FROM comments WHERE id = ? OR parent_id = ?').run(commentId, commentId);
   return res.changes > 0;
 }
 

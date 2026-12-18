@@ -5,6 +5,7 @@ import type {
   CollectionItem,
   MovieRequestItem,
   Narrator,
+  NarratorVotesSummary,
   NotificationItem,
   PremiereItem,
   PublicUser,
@@ -37,6 +38,7 @@ interface CommunityResponse {
   premieres: PremiereItem[];
   collections: CollectionItem[];
   movieRequests: MovieRequestItem[];
+  narratorVotes?: NarratorVotesSummary;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -50,6 +52,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   vipAnnualPrice: '',
   vipMomoCode: '',
   vipMomoName: '',
+  whatsappChannelUrl: '',
+  whatsappChannelText: 'Kurikira WhatsApp Channel yacu umenye filime nshya zikimara kugera ku rubuga',
   homepageSections: [],
 };
 
@@ -112,6 +116,7 @@ export function useCatalogStore() {
   const [premieres, setPremieres] = useState<PremiereItem[]>([]);
   const [awards, setAwards] = useState<AwardCycle[]>([]);
   const [movieRequests, setMovieRequests] = useState<MovieRequestItem[]>([]);
+  const [narratorVotes, setNarratorVotes] = useState<NarratorVotesSummary | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const [user, setUser] = useState<PublicUser | null>(null);
@@ -143,6 +148,7 @@ export function useCatalogStore() {
     setPremieres(Array.isArray(data.premieres) ? data.premieres : []);
     setCollections(Array.isArray(data.collections) ? data.collections : []);
     setMovieRequests(Array.isArray(data.movieRequests) ? data.movieRequests : []);
+    setNarratorVotes(data.narratorVotes || null);
   }, []);
 
   const refreshCatalog = useCallback(async () => {
@@ -316,6 +322,7 @@ export function useCatalogStore() {
     premieres,
     awards,
     movieRequests,
+    narratorVotes,
     notifications,
     user,
     setUser,

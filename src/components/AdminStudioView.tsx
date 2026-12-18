@@ -1009,11 +1009,37 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       onChange={(e) =>
                         setEditingTitle((p) => ({
                           ...p,
-                          videoSources: [{ quality: '1080p HD', url: e.target.value }],
+                          videoSources: [
+                            {
+                              ...(p.videoSources?.[0] || { quality: '1080p HD', url: '' }),
+                              url: e.target.value,
+                            },
+                          ],
                         }))
                       }
                       placeholder="https://... or /api/mediafire/stream/..."
                       className="h-10 min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      value={editingTitle.videoSources?.[0]?.sizeMb ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        const num = raw ? Number(raw) : undefined;
+                        setEditingTitle((p) => ({
+                          ...p,
+                          videoSources: [
+                            {
+                              ...(p.videoSources?.[0] || { quality: '1080p HD', url: '' }),
+                              sizeMb: num && Number.isFinite(num) && num > 0 ? Math.round(num) : undefined,
+                            },
+                          ],
+                        }));
+                      }}
+                      placeholder="MB"
+                      title="File size in MB (Data Saver)"
+                      className="h-10 w-20 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none"
                     />
                     <label className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-100">
                       Local MP4
@@ -1226,7 +1252,15 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                                               epi === eIdx
                                                 ? {
                                                     ...item,
-                                                    videoSources: [{ quality: '1080p HD', url: val }],
+                                                    videoSources: [
+                                                      {
+                                                        ...(item.videoSources?.[0] || {
+                                                          quality: '1080p HD',
+                                                          url: '',
+                                                        }),
+                                                        url: val,
+                                                      },
+                                                    ],
                                                   }
                                                 : item
                                             ),
@@ -1236,7 +1270,48 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                                   }));
                                 }}
                                 placeholder="Episode stream URL (YouTube / Google Drive)"
-                                className="h-9 sm:col-span-5 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
+                                className="h-9 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
+                              />
+                              <input
+                                type="number"
+                                min={1}
+                                value={ep.videoSources?.[0]?.sizeMb ?? ''}
+                                onChange={(e) => {
+                                  const raw = e.target.value.trim();
+                                  const num = raw ? Number(raw) : undefined;
+                                  setEditingTitle((prev) => ({
+                                    ...prev,
+                                    seasons: (prev.seasons || []).map((s, idx) =>
+                                      idx === sIdx
+                                        ? {
+                                            ...s,
+                                            episodes: s.episodes.map((item, epi) =>
+                                              epi === eIdx
+                                                ? {
+                                                    ...item,
+                                                    videoSources: [
+                                                      {
+                                                        ...(item.videoSources?.[0] || {
+                                                          quality: '1080p HD',
+                                                          url: '',
+                                                        }),
+                                                        sizeMb:
+                                                          num && Number.isFinite(num) && num > 0
+                                                            ? Math.round(num)
+                                                            : undefined,
+                                                      },
+                                                    ],
+                                                  }
+                                                : item
+                                            ),
+                                          }
+                                        : s
+                                    ),
+                                  }));
+                                }}
+                                placeholder="MB"
+                                title="Episode size in MB (Data Saver)"
+                                className="h-9 sm:col-span-1 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900 placeholder:text-slate-400"
                               />
                               <label className="inline-flex h-9 sm:col-span-3 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
                                 Upload MediaFire
@@ -2106,6 +2181,34 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   value={settingsDraft.whatsappUrl || ''}
                   onChange={(e) => setSettingsDraft((s) => (s ? { ...s, whatsappUrl: e.target.value } : s))}
                   className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  WhatsApp Channel URL (Banner Strip Below Hero)
+                </label>
+                <input
+                  type="text"
+                  value={settingsDraft.whatsappChannelUrl || ''}
+                  onChange={(e) =>
+                    setSettingsDraft((s) => (s ? { ...s, whatsappChannelUrl: e.target.value } : s))
+                  }
+                  placeholder="https://whatsapp.com/channel/..."
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  WhatsApp Channel Banner Text
+                </label>
+                <input
+                  type="text"
+                  value={settingsDraft.whatsappChannelText || ''}
+                  onChange={(e) =>
+                    setSettingsDraft((s) => (s ? { ...s, whatsappChannelText: e.target.value } : s))
+                  }
+                  placeholder="Kurikira WhatsApp Channel yacu umenye filime nshya zikimara kugera ku rubuga"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                 />
               </div>
               <div>

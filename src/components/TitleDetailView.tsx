@@ -7,11 +7,14 @@ import {
   ChevronRight,
   Clock,
   Download,
+  Heart,
   Lock,
   MessageSquare,
   Play,
+  Reply,
   Send,
   Share2,
+  Star,
   Trash2,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
@@ -60,6 +63,9 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   const [commentText, setCommentText] = useState('');
   const [commentError, setCommentError] = useState<string | null>(null);
   const [submittingComment, setSubmittingComment] = useState(false);
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [engagementBusy, setEngagementBusy] = useState(false);
 
   const [selectedSeasonIdx, setSelectedSeasonIdx] = useState(0);
   const [activeEpisode, setActiveEpisode] = useState<Episode | null>(null);
@@ -154,6 +160,8 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
     activeBunnyUrl,
   ]);
   const activeDownloadUrl = explicitDownload || derivedDownload;
+  const activeSizeMb =
+    activeSources.find((s) => typeof s.sizeMb === 'number' && s.sizeMb > 0)?.sizeMb || null;
 
   const sharePageUrl =
     typeof window !== 'undefined'
@@ -178,18 +186,77 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   const inMyList = Boolean(user?.myList?.includes(freshTitle.id));
   const inWatchLater = Boolean(user?.watchLater?.includes(freshTitle.id));
 
-  const submitComment = async (e: React.FormEvent) => {
+  const handleToggleLike = async () => {
+    if (!user) {
+      onOpenAccount();
+      return;
+    }
+    if (engagementBusy) return;
+    setEngagementBusy(true);
+    try {
+      const res = await apiRequest<{ likesCount: number; userLiked: boolean }>(
+        `/api/titles/${freshTitle.id}/like`,
+        { method: 'POST' }
+      );
+      setFreshTitle((prev) => ({
+        ...prev,
+        likesCount: res.likesCount,
+        userLiked: res.userLiked,
+      }));
+    } catch {
+      // Ignore transient error
+    } finally {
+      setEngagementBusy(false);
+    }
+  };
+
+  const handleRateTitle = async (rating: number) => {
+    if (!user) {
+      onOpenAccount();
+      return;
+    }
+    if (engagementBusy) return;
+    setEngagementBusy(true);
+    try {
+      const res = await apiRequest<{
+        averageRating: number;
+        ratingCount: number;
+        userRating: number;
+      }>(`/api/titles/${freshTitle.id}/rate`, {
+        method: 'POST',
+        body: JSON.stringify({ rating }),
+      });
+      setFreshTitle((prev) => ({
+        ...prev,
+        averageRating: res.averageRating,
+        ratingCount: res.ratingCount,
+        userRating: res.userRating,
+      }));
+    } catch {
+      // Ignore transient error
+    } finally {
+      setEngagementBusy(false);
+    }
+  };
+
+  const submitComment = async (e: React.FormEvent, parentId?: string | null) => {
     e.preventDefault();
-    if (!commentText.trim()) return;
+    const bodyText = parentId ? replyText.trim() : commentText.trim();
+    if (!bodyText) return;
     setSubmittingComment(true);
     setCommentError(null);
     try {
       const res = await apiRequest<{ comment: CommentItem }>(`/api/titles/${freshTitle.id}/comments`, {
         method: 'POST',
-        body: JSON.stringify({ body: commentText.trim() }),
+        body: JSON.stringify({ body: bodyText, parentId: parentId || null }),
       });
       setComments((prev) => [res.comment, ...prev]);
-      setCommentText('');
+      if (parentId) {
+        setReplyText('');
+        setReplyingToId(null);
+      } else {
+        setCommentText('');
+      }
     } catch (err) {
       setCommentError(err instanceof Error ? err.message : 'Unable to post comment.');
     } finally {
@@ -202,11 +269,32 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
       await apiRequest(`/api/admin/comments/${encodeURIComponent(commentId)}`, {
         method: 'DELETE',
       });
-      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      setComments((prev) => prev.filter((c) => c.id !== commentId && c.parentId !== commentId));
     } catch (err) {
       setCommentError(err instanceof Error ? err.message : 'Unable to delete comment.');
     }
   };
+
+  const { topLevelComments, repliesByParentId } = useMemo(() => {
+    const top: CommentItem[] = [];
+    const map = new Map<string, CommentItem[]>();
+    for (const c of comments) {
+      if (c.parentId) {
+        const list = map.get(c.parentId) || [];
+        list.push(c);
+        map.set(c.parentId, list);
+      } else {
+        top.push(c);
+      }
+    }
+    for (const [k, list] of map.entries()) {
+      map.set(
+        k,
+        [...list].sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
+      );
+    }
+    return { topLevelComments: top, repliesByParentId: map };
+  }, [comments]);
 
   const currentEpisodes = currentSeason?.episodes || [];
   const activeEpisodeIndex = activeEpisode
@@ -217,6 +305,36 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
     activeEpisodeIndex >= 0 && activeEpisodeIndex < currentEpisodes.length - 1
       ? currentEpisodes[activeEpisodeIndex + 1]
       : null;
+
+  const nextPlayableTarget = useMemo(() => {
+    if (freshTitle.type !== 'series' || !activeEpisode) return null;
+    if (activeEpisodeIndex >= 0 && activeEpisodeIndex < currentEpisodes.length - 1) {
+      return {
+        seasonIdx: selectedSeasonIdx,
+        seasonNumber: currentSeason?.seasonNumber || selectedSeasonIdx + 1,
+        episode: currentEpisodes[activeEpisodeIndex + 1],
+      };
+    }
+    for (let sIdx = selectedSeasonIdx + 1; sIdx < seasons.length; sIdx++) {
+      const nextSeason = seasons[sIdx];
+      if (nextSeason?.episodes?.length > 0) {
+        return {
+          seasonIdx: sIdx,
+          seasonNumber: nextSeason.seasonNumber,
+          episode: nextSeason.episodes[0],
+        };
+      }
+    }
+    return null;
+  }, [
+    freshTitle.type,
+    activeEpisode,
+    activeEpisodeIndex,
+    currentEpisodes,
+    selectedSeasonIdx,
+    currentSeason?.seasonNumber,
+    seasons,
+  ]);
 
   return (
     <div className="min-h-screen bg-[#080808] pt-20 pb-24">
@@ -267,6 +385,20 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 posterUrl={activeEpisode?.thumbnailUrl || freshTitle.backdropUrl || freshTitle.posterUrl}
                 skipIntroSeconds={activeEpisode?.skipIntroSeconds ?? freshTitle.skipIntroSeconds}
                 skipRecapSeconds={activeEpisode?.skipRecapSeconds ?? freshTitle.skipRecapSeconds}
+                nextEpisodeLabel={
+                  nextPlayableTarget
+                    ? `S${nextPlayableTarget.seasonNumber} E${nextPlayableTarget.episode.episodeNumber} · ${nextPlayableTarget.episode.title}`
+                    : undefined
+                }
+                onAutoNextEpisode={
+                  nextPlayableTarget
+                    ? () => {
+                        setSelectedSeasonIdx(nextPlayableTarget.seasonIdx);
+                        setActiveEpisode(nextPlayableTarget.episode);
+                        setPlayerActive(true);
+                      }
+                    : undefined
+                }
                 onProgress={(curr, dur) =>
                   void onRecordProgress(freshTitle.id, curr, dur, activeEpisode?.id)
                 }
@@ -415,7 +547,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-zinc-200 hover:bg-white/10"
                 >
                   <Download className="h-4 w-4" />
-                  <span>Download</span>
+                  <span>Download{activeSizeMb ? ` (~${activeSizeMb} MB)` : ''}</span>
                 </a>
               ) : !isLocked ? (
                 <span className="text-xs text-zinc-500">Download link unavailable</span>
@@ -430,6 +562,55 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 <Share2 className="h-4 w-4" />
                 <span>Share WhatsApp</span>
               </a>
+
+              <button
+                type="button"
+                disabled={engagementBusy}
+                onClick={() => void handleToggleLike()}
+                className={`inline-flex h-11 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors cursor-pointer tabular-nums ${
+                  freshTitle.userLiked
+                    ? 'border-[#E50914] bg-[#E50914]/15 text-white'
+                    : 'border-white/15 bg-[#121216] text-zinc-200 hover:bg-white/10'
+                }`}
+              >
+                <Heart
+                  className={`h-4 w-4 ${freshTitle.userLiked ? 'fill-[#E50914] text-[#E50914]' : ''}`}
+                />
+                <span>Kunda ({freshTitle.likesCount ?? 0})</span>
+              </button>
+            </div>
+
+            {/* 1-5 Star Rating Bar */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <span className="text-xs font-medium text-zinc-400">Tanga Inyenyeri:</span>
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const active =
+                    (freshTitle.userRating ?? Math.round(freshTitle.averageRating || 0)) >= star;
+                  return (
+                    <button
+                      key={star}
+                      type="button"
+                      disabled={engagementBusy}
+                      onClick={() => void handleRateTitle(star)}
+                      aria-label={`Rate ${star} stars`}
+                      className="p-1 text-zinc-500 hover:scale-110 transition-transform cursor-pointer"
+                    >
+                      <Star
+                        className={`h-4 w-4 ${
+                          active ? 'fill-[#D6B46A] text-[#D6B46A]' : 'text-zinc-600 hover:text-zinc-300'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-xs text-zinc-400 tabular-nums">
+                {(freshTitle.ratingCount ?? 0) > 0
+                  ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
+                  : 'Nta nyenyeri ziratangwa'}
+                {freshTitle.userRating ? ` · Watoye ${freshTitle.userRating}/5` : ''}
+              </span>
             </div>
           </div>
         </section>
@@ -503,6 +684,17 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                               <span>{ep.durationMinutes}m</span>
                             </>
                           )}
+                          {(() => {
+                            const epSizeMb = (ep.videoSources || []).find(
+                              (s) => typeof s.sizeMb === 'number' && s.sizeMb > 0
+                            )?.sizeMb;
+                            return epSizeMb ? (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-emerald-300">{epSizeMb} MB</span>
+                              </>
+                            ) : null;
+                          })()}
                           {epLocked && (
                             <>
                               <span aria-hidden="true">·</span>
@@ -588,35 +780,123 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
           {commentError && <p className="text-xs text-red-400">{commentError}</p>}
 
           <div className="space-y-3">
-            {comments.length === 0 ? (
+            {topLevelComments.length === 0 ? (
               <p className="rounded-xl border border-white/[0.06] bg-[#121216] p-5 text-xs sm:text-sm text-zinc-400">
                 Nta gitekerezo kirandikwa kuri iyi film. Ba uwa mbere!
               </p>
             ) : (
-              comments.map((c) => (
-                <div
-                  key={c.id}
-                  className="rounded-xl border border-white/[0.06] bg-[#121216] p-4 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
-                    <span className="font-semibold text-white">{c.userName}</span>
-                    <div className="flex items-center gap-3">
-                      <span>{new Date(c.createdAt).toLocaleDateString()}</span>
-                      {user?.role === 'admin' && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteComment(c.id)}
-                          aria-label="Delete comment"
-                          className="text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+              topLevelComments.map((c) => {
+                const replies = repliesByParentId.get(c.id) || [];
+                const isReplyingHere = replyingToId === c.id;
+                return (
+                  <div
+                    key={c.id}
+                    className="rounded-xl border border-white/[0.06] bg-[#121216] p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
+                      <span className="font-semibold text-white">{c.userName}</span>
+                      <div className="flex items-center gap-3">
+                        <span>{new Date(c.createdAt).toLocaleDateString()}</span>
+                        {user?.role === 'admin' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteComment(c.id)}
+                            aria-label="Delete comment"
+                            className="text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-sm text-zinc-300">{c.body}</p>
+
+                    <div className="flex items-center gap-4 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!user) {
+                            onOpenAccount();
+                            return;
+                          }
+                          setReplyingToId(isReplyingHere ? null : c.id);
+                          setReplyText('');
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer"
+                      >
+                        <Reply className="h-3.5 w-3.5" />
+                        <span>Subiza</span>
+                      </button>
+                      {replies.length > 0 && (
+                        <span className="text-[11px] text-zinc-500 tabular-nums">
+                          {replies.length} {replies.length === 1 ? 'igisubizo' : 'ibisubizo'}
+                        </span>
                       )}
                     </div>
+
+                    {isReplyingHere && (
+                      <form
+                        onSubmit={(e) => void submitComment(e, c.id)}
+                        className="flex flex-col sm:flex-row gap-2 pt-1 pl-3 border-l-2 border-[#E50914]/50"
+                      >
+                        <input
+                          type="text"
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder={`Subiza ${c.userName}...`}
+                          className="h-9 flex-1 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white placeholder-zinc-500 focus:border-[#E50914] focus:outline-none"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="submit"
+                            disabled={submittingComment}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E50914] px-3.5 text-xs font-semibold text-white hover:bg-[#c80812] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Send className="h-3 w-3" />
+                            <span>Ohereza</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReplyingToId(null)}
+                            className="h-9 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {replies.length > 0 && (
+                      <div className="space-y-2 border-l-2 border-white/10 pl-3.5 pt-1">
+                        {replies.map((rep) => (
+                          <div
+                            key={rep.id}
+                            className="rounded-lg border border-white/[0.05] bg-[#0B0B0F] p-3 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                              <span className="font-semibold text-zinc-100">{rep.userName}</span>
+                              <div className="flex items-center gap-2">
+                                <span>{new Date(rep.createdAt).toLocaleDateString()}</span>
+                                {user?.role === 'admin' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDeleteComment(rep.id)}
+                                    aria-label="Delete reply"
+                                    className="text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-xs sm:text-sm text-zinc-300">{rep.body}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <p className="text-sm text-zinc-300">{c.body}</p>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>

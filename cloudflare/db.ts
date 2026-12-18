@@ -14,6 +14,7 @@ import type {
   MediaFileRecord,
   MovieRequestItem,
   Narrator,
+  NarratorVotesSummary,
   NotificationItem,
   PremiereItem,
   PublicUser,
@@ -34,6 +35,9 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   inlineSlotId: '',
   adsTxtContent: 'google.com, pub-7019914801167413, DIRECT, f08c47fec0942fa0',
   whatsappUrl: 'https://wa.me/250794186614',
+  whatsappChannelUrl: '',
+  whatsappChannelText:
+    'Kurikira WhatsApp Channel yacu umenye filime nshya zikimara kugera ku rubuga',
   instagramUrl: 'https://www.instagram.com/kega_update',
   vipNoticeText:
     'VIP membership unlocks exclusive Kinyarwanda Agasobanuye premieres, VIP series seasons, and 1080p / 480p Data Saver access.',
@@ -72,7 +76,10 @@ const SCHEMA_STATEMENTS = [
   'CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)',
   "CREATE TABLE IF NOT EXISTS media_files (id TEXT PRIMARY KEY, original_name TEXT NOT NULL, mime_type TEXT NOT NULL, size_bytes INTEGER NOT NULL, file_name TEXT NOT NULL, created_at TEXT NOT NULL, storage_provider TEXT NOT NULL DEFAULT 'local', remote_id TEXT, stream_url TEXT, download_url TEXT, upload_status TEXT NOT NULL DEFAULT 'ready')",
   'CREATE TABLE IF NOT EXISTS title_views (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, viewed_at INTEGER NOT NULL)',
-  'CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS title_likes (title_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (title_id, user_id))',
+  'CREATE TABLE IF NOT EXISTS title_ratings (title_id TEXT NOT NULL, user_id TEXT NOT NULL, rating INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (title_id, user_id))',
+  'CREATE TABLE IF NOT EXISTS narrator_votes (month_key TEXT NOT NULL, user_id TEXT NOT NULL, narrator_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (month_key, user_id))',
+  'CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT NOT NULL, body TEXT NOT NULL, parent_id TEXT, status TEXT NOT NULL, created_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, episode_id TEXT, kind TEXT NOT NULL, title TEXT NOT NULL, message TEXT NOT NULL, created_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS notification_reads (user_id TEXT NOT NULL, notification_id TEXT NOT NULL, read_at TEXT NOT NULL, PRIMARY KEY (user_id, notification_id))',
   'CREATE TABLE IF NOT EXISTS spotlight_selections (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, cadence TEXT NOT NULL, kicker TEXT NOT NULL, editorial_note TEXT NOT NULL, curator_name TEXT, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)',
@@ -100,6 +107,16 @@ const initializedDbs = new WeakSet<D1Database>();
 export async function ensureD1Schema(db: D1Database): Promise<void> {
   if (initializedDbs.has(db)) return;
   await db.batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)));
+  try {
+    const commentCols = await db
+      .prepare('PRAGMA table_info(comments)')
+      .all<{ name: string }>();
+    if (!commentCols.results.some((c) => c.name === 'parent_id')) {
+      await db.prepare('ALTER TABLE comments ADD COLUMN parent_id TEXT').run();
+    }
+  } catch {
+    // ignore if column already exists or PRAGMA unsupported
+  }
   initializedDbs.add(db);
 }
 
@@ -167,6 +184,14 @@ export async function saveSettings(db: D1Database, next: Partial<SiteSettings>):
       typeof next.vipMomoName === 'string'
         ? next.vipMomoName.trim()
         : current.vipMomoName || '',
+    whatsappChannelUrl:
+      typeof next.whatsappChannelUrl === 'string'
+        ? next.whatsappChannelUrl.trim()
+        : current.whatsappChannelUrl || '',
+    whatsappChannelText:
+      typeof next.whatsappChannelText === 'string'
+        ? next.whatsappChannelText.trim()
+        : current.whatsappChannelText || DEFAULT_SETTINGS.whatsappChannelText,
   };
   await db
     .prepare(
@@ -271,6 +296,163 @@ export async function incrementTitleView(db: D1Database, titleId: string): Promi
     ]);
   }
   return nextViews;
+}
+
+export async function attachTitlesEngagement(
+  db: D1Database,
+  titles: TitleItem[],
+  userId?: string
+): Promise<TitleItem[]> {
+  if (titles.length === 0) return titles;
+
+  const [likeRows, ratingRows] = await Promise.all([
+    db
+      .prepare('SELECT title_id, COUNT(*) as c FROM title_likes GROUP BY title_id')
+      .all<{ title_id: string; c: number }>(),
+    db
+      .prepare('SELECT title_id, AVG(rating) as avgRating, COUNT(*) as c FROM title_ratings GROUP BY title_id')
+      .all<{ title_id: string; avgRating: number; c: number }>(),
+  ]);
+
+  const likeMap = new Map(likeRows.results.map((r) => [r.title_id, Number(r.c)]));
+  const ratingMap = new Map(
+    ratingRows.results.map((r) => [
+      r.title_id,
+      { average: Math.round(Number(r.avgRating) * 10) / 10, count: Number(r.c) },
+    ])
+  );
+
+  const userLikeSet = new Set<string>();
+  const userRatingMap = new Map<string, number>();
+  if (userId) {
+    const [ulRows, urRows] = await Promise.all([
+      db
+        .prepare('SELECT title_id FROM title_likes WHERE user_id = ?')
+        .bind(userId)
+        .all<{ title_id: string }>(),
+      db
+        .prepare('SELECT title_id, rating FROM title_ratings WHERE user_id = ?')
+        .bind(userId)
+        .all<{ title_id: string; rating: number }>(),
+    ]);
+    ulRows.results.forEach((r) => userLikeSet.add(r.title_id));
+    urRows.results.forEach((r) => userRatingMap.set(r.title_id, Number(r.rating)));
+  }
+
+  return titles.map((t) => {
+    const rStats = ratingMap.get(t.id);
+    return {
+      ...t,
+      likesCount: likeMap.get(t.id) || 0,
+      averageRating: rStats ? rStats.average : 0,
+      ratingCount: rStats ? rStats.count : 0,
+      ...(userId
+        ? {
+            userLiked: userLikeSet.has(t.id),
+            userRating: userRatingMap.get(t.id) ?? null,
+          }
+        : {}),
+    };
+  });
+}
+
+export async function toggleTitleLike(
+  db: D1Database,
+  titleId: string,
+  userId: string
+): Promise<{ liked: boolean; likesCount: number }> {
+  const exists = await db
+    .prepare('SELECT 1 FROM title_likes WHERE title_id = ? AND user_id = ?')
+    .bind(titleId, userId)
+    .first();
+  if (exists) {
+    await db
+      .prepare('DELETE FROM title_likes WHERE title_id = ? AND user_id = ?')
+      .bind(titleId, userId)
+      .run();
+  } else {
+    await db
+      .prepare('INSERT INTO title_likes (title_id, user_id, created_at) VALUES (?, ?, ?)')
+      .bind(titleId, userId, new Date().toISOString())
+      .run();
+  }
+  const row = await db
+    .prepare('SELECT COUNT(*) as c FROM title_likes WHERE title_id = ?')
+    .bind(titleId)
+    .first<{ c: number }>();
+  return { liked: !exists, likesCount: Number(row?.c || 0) };
+}
+
+export async function rateTitle(
+  db: D1Database,
+  titleId: string,
+  userId: string,
+  rating: number
+): Promise<{ averageRating: number; ratingCount: number; userRating: number }> {
+  await db
+    .prepare(
+      `INSERT INTO title_ratings (title_id, user_id, rating, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(title_id, user_id) DO UPDATE SET rating = excluded.rating, created_at = excluded.created_at`
+    )
+    .bind(titleId, userId, rating, new Date().toISOString())
+    .run();
+  const row = await db
+    .prepare('SELECT AVG(rating) as avgRating, COUNT(*) as c FROM title_ratings WHERE title_id = ?')
+    .bind(titleId)
+    .first<{ avgRating: number; c: number }>();
+  return {
+    averageRating: row ? Math.round(Number(row.avgRating) * 10) / 10 : rating,
+    ratingCount: Number(row?.c || 1),
+    userRating: rating,
+  };
+}
+
+export async function getNarratorVotesSummary(
+  db: D1Database,
+  userId?: string
+): Promise<NarratorVotesSummary> {
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const countRows = await db
+    .prepare(
+      'SELECT narrator_id as narratorId, COUNT(*) as voteCount FROM narrator_votes WHERE month_key = ? GROUP BY narrator_id'
+    )
+    .bind(monthKey)
+    .all<{ narratorId: string; voteCount: number }>();
+
+  let userVotedNarratorId: string | null = null;
+  if (userId) {
+    const uRow = await db
+      .prepare('SELECT narrator_id FROM narrator_votes WHERE month_key = ? AND user_id = ?')
+      .bind(monthKey, userId)
+      .first<{ narrator_id: string }>();
+    userVotedNarratorId = uRow?.narrator_id || null;
+  }
+  return {
+    monthKey,
+    counts: countRows.results.map((r) => ({
+      narratorId: r.narratorId,
+      voteCount: Number(r.voteCount),
+    })),
+    userVotedNarratorId,
+  };
+}
+
+export async function castNarratorVote(
+  db: D1Database,
+  narratorId: string,
+  userId: string
+): Promise<NarratorVotesSummary> {
+  const monthKey = new Date().toISOString().slice(0, 7);
+  await db
+    .prepare(
+      `INSERT INTO narrator_votes (month_key, user_id, narrator_id, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(month_key, user_id) DO UPDATE SET narrator_id = excluded.narrator_id, created_at = excluded.created_at`
+    )
+    .bind(monthKey, userId, narratorId, new Date().toISOString())
+    .run();
+  return getNarratorVotesSummary(db, userId);
 }
 
 export function redactTitleForViewer(
@@ -643,11 +825,23 @@ export async function getCommentsForTitle(
 ): Promise<CommentItem[]> {
   const res = await db
     .prepare(
-      "SELECT id, title_id as titleId, user_id as userId, user_name as userName, body, status, created_at as createdAt FROM comments WHERE title_id = ? AND status = 'published' ORDER BY created_at DESC LIMIT 100"
+      "SELECT id, title_id as titleId, user_id as userId, user_name as userName, body, parent_id as parentId, status, created_at as createdAt FROM comments WHERE title_id = ? AND status = 'published' ORDER BY created_at DESC LIMIT 200"
     )
     .bind(titleId)
     .all<CommentItem>();
   return res.results;
+}
+
+export async function commentBelongsToTitle(
+  db: D1Database,
+  commentId: string,
+  titleId: string
+): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT 1 FROM comments WHERE id = ? AND title_id = ?')
+    .bind(commentId, titleId)
+    .first();
+  return Boolean(row);
 }
 
 export async function addComment(
@@ -655,7 +849,8 @@ export async function addComment(
   titleId: string,
   userId: string,
   userName: string,
-  body: string
+  body: string,
+  parentId?: string | null
 ): Promise<CommentItem> {
   const item: CommentItem = {
     id: `cmt_${randomHex(8)}`,
@@ -663,20 +858,33 @@ export async function addComment(
     userId,
     userName,
     body,
+    parentId: parentId || null,
     status: 'published',
     createdAt: new Date().toISOString(),
   };
   await db
     .prepare(
-      'INSERT INTO comments (id, title_id, user_id, user_name, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO comments (id, title_id, user_id, user_name, body, parent_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     )
-    .bind(item.id, item.titleId, item.userId, item.userName, item.body, item.status, item.createdAt)
+    .bind(
+      item.id,
+      item.titleId,
+      item.userId,
+      item.userName,
+      item.body,
+      item.parentId || null,
+      item.status,
+      item.createdAt
+    )
     .run();
   return item;
 }
 
 export async function deleteComment(db: D1Database, commentId: string): Promise<boolean> {
-  const res = await db.prepare('DELETE FROM comments WHERE id = ?').bind(commentId).run();
+  const res = await db
+    .prepare('DELETE FROM comments WHERE id = ? OR parent_id = ?')
+    .bind(commentId, commentId)
+    .run();
   return Number(res.meta?.changes || 0) > 0;
 }
 
