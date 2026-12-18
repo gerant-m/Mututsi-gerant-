@@ -210,9 +210,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('account')}
-              className={`${searchOpen ? 'hidden sm:flex' : 'flex'} h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-lg bg-[#E50914] px-2.5 sm:px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#c80812] transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
+              className="hidden md:flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white hover:bg-[#c80812] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <User className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+              <User className="h-4 w-4" aria-hidden="true" />
               <span>{user ? (user.name || 'Member').split(' ')[0] : 'MY KEGA'}</span>
             </button>
           </div>

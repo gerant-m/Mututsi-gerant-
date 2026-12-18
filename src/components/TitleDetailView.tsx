@@ -30,9 +30,12 @@ interface TitleDetailViewProps {
   allTitles: TitleItem[];
   narrators: Narrator[];
   user: PublicUser | null;
-  autoPlay?: boolean;
+  watchMode?: boolean;
+  initialEpisodeId?: string | null;
+  onWatchModeChange: (watch: boolean, episodeId?: string | null) => void;
   onClose: () => void;
   onSelectTitle: (title: TitleItem) => void;
+  onPlayTitle: (title: TitleItem) => void;
   onSelectInterpreter: (narratorId: string) => void;
   onToggleMyList: (titleId: string) => void;
   onToggleWatchLater: (titleId: string) => void;
@@ -47,9 +50,12 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   allTitles,
   narrators,
   user,
-  autoPlay = false,
+  watchMode = false,
+  initialEpisodeId = null,
+  onWatchModeChange,
   onClose,
   onSelectTitle,
+  onPlayTitle,
   onSelectInterpreter,
   onToggleMyList,
   onToggleWatchLater,
@@ -69,19 +75,31 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
 
   const [selectedSeasonIdx, setSelectedSeasonIdx] = useState(0);
   const [activeEpisode, setActiveEpisode] = useState<Episode | null>(null);
-  const [playerActive, setPlayerActive] = useState(autoPlay);
 
   const onRecordViewRef = useRef(onRecordView);
   onRecordViewRef.current = onRecordView;
-  const autoPlayRef = useRef(autoPlay);
-  autoPlayRef.current = autoPlay;
+  const initialEpRef = useRef(initialEpisodeId);
+  initialEpRef.current = initialEpisodeId;
+
+  const findSeasonAndEpisode = (
+    seasonsList: NonNullable<TitleItem['seasons']>,
+    targetEpId?: string | null
+  ): { seasonIdx: number; episode: Episode | null } => {
+    if (targetEpId) {
+      for (let sIdx = 0; sIdx < seasonsList.length; sIdx++) {
+        const match = (seasonsList[sIdx].episodes || []).find((ep) => ep.id === targetEpId);
+        if (match) return { seasonIdx: sIdx, episode: match };
+      }
+    }
+    return { seasonIdx: 0, episode: seasonsList[0]?.episodes?.[0] || null };
+  };
 
   useEffect(() => {
     setFreshTitle(title);
-    setSelectedSeasonIdx(0);
-    setPlayerActive(autoPlayRef.current);
-    const firstEp = title.seasons?.[0]?.episodes?.[0] || null;
-    setActiveEpisode(firstEp);
+    const initialSeasons = Array.isArray(title.seasons) ? title.seasons : [];
+    const { seasonIdx, episode } = findSeasonAndEpisode(initialSeasons, initialEpRef.current);
+    setSelectedSeasonIdx(seasonIdx);
+    setActiveEpisode(episode);
     void onRecordViewRef.current(title.id);
 
     let cancelled = false;
@@ -104,13 +122,10 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
         setComments(Array.isArray(res.comments) ? res.comments : []);
         if (normalizedTitle.type === 'series') {
           setActiveEpisode((current) => {
-            if (current) {
-              for (const s of normalizedSeasons) {
-                const match = s.episodes.find((ep) => ep.id === current.id);
-                if (match) return match;
-              }
-            }
-            return normalizedSeasons[0]?.episodes?.[0] || null;
+            const preferredId = initialEpRef.current || current?.id || null;
+            const resolved = findSeasonAndEpisode(normalizedSeasons, preferredId);
+            setSelectedSeasonIdx(resolved.seasonIdx);
+            return resolved.episode;
           });
         }
       })
@@ -124,10 +139,13 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   }, [title.id]);
 
   useEffect(() => {
-    if (autoPlay) {
-      setPlayerActive(true);
+    if (!initialEpisodeId || !freshTitle.seasons?.length) return;
+    const resolved = findSeasonAndEpisode(freshTitle.seasons, initialEpisodeId);
+    if (resolved.episode && resolved.episode.id !== activeEpisode?.id) {
+      setSelectedSeasonIdx(resolved.seasonIdx);
+      setActiveEpisode(resolved.episode);
     }
-  }, [autoPlay]);
+  }, [initialEpisodeId, freshTitle.seasons, activeEpisode?.id]);
 
   const narrator = narrators.find((n) => n.id === freshTitle.narratorId);
   const isUserVip =
@@ -165,7 +183,9 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
 
   const sharePageUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/?title=${encodeURIComponent(freshTitle.slug || freshTitle.id)}`
+      ? `${window.location.origin}/?title=${encodeURIComponent(freshTitle.slug || freshTitle.id)}${
+          watchMode ? '&watch=1' : ''
+        }${watchMode && activeEpisode ? `&ep=${encodeURIComponent(activeEpisode.id)}` : ''}`
       : '';
   const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(
     `Reba "${freshTitle.title}" (${freshTitle.year}) mu Kinyarwanda kuri KEGAFILMS: ${sharePageUrl}`
@@ -336,284 +356,445 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
     seasons,
   ]);
 
+  const openEpisodeWatchPage = (ep: Episode, seasonIdx = selectedSeasonIdx) => {
+    setSelectedSeasonIdx(seasonIdx);
+    setActiveEpisode(ep);
+    onWatchModeChange(true, ep.id);
+  };
+
   return (
     <div className="min-h-screen bg-[#080808] pt-20 pb-24">
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 space-y-10">
-        {/* Back Button */}
-        <div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#121216] px-4 text-xs sm:text-sm font-medium text-zinc-200 hover:bg-white/10 hover:text-white cursor-pointer"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Back to Catalog</span>
-          </button>
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 space-y-8">
+        {/* Top Navigation Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {watchMode ? (
+              <button
+                type="button"
+                onClick={() => onWatchModeChange(false, activeEpisode?.id || null)}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#121216] px-4 text-xs sm:text-sm font-medium text-zinc-200 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Subira ku Makuru</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#121216] px-4 text-xs sm:text-sm font-medium text-zinc-200 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Subira Inyuma</span>
+              </button>
+            )}
+          </div>
+
+          {watchMode && (
+            <div className="text-xs text-zinc-400 truncate max-w-full">
+              <span className="font-semibold text-white">{freshTitle.title}</span>
+              {freshTitle.type === 'series' && activeEpisode && (
+                <span className="ml-2 font-mono text-[#D6B46A]">
+                  S{currentSeason?.seasonNumber || 1} · E{activeEpisode.episodeNumber}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Player Section (when active) */}
-        {playerActive && (
-          <section className="space-y-4">
-            {isLocked ? (
-              <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl border border-[#D6B46A]/30 bg-[#121216] p-8 text-center">
-                <Lock className="h-10 w-10 text-[#D6B46A]" aria-hidden="true" />
-                <h2 className="mt-3 font-display text-2xl font-bold text-white">
-                  VIP Membership Required
-                </h2>
-                <p className="mt-2 max-w-md text-sm text-zinc-300">
-                  This Agasobanuye premiere is reserved for KEGAFILMS VIP members. Unlock instant HD streaming and Data Saver downloads.
+        {/* =======================================================
+            MODE A: DEDICATED WATCH PAGE (Theater Player Only!)
+           ======================================================= */}
+        {watchMode ? (
+          <>
+            <section className="space-y-4">
+              {isLocked ? (
+                <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl border border-[#D6B46A]/30 bg-[#121216] p-8 text-center">
+                  <Lock className="h-10 w-10 text-[#D6B46A]" aria-hidden="true" />
+                  <h2 className="mt-3 font-display text-2xl font-bold text-white">
+                    VIP Membership Required
+                  </h2>
+                  <p className="mt-2 max-w-md text-sm text-zinc-300">
+                    Iyi filime / episode igenewe abanyamuryango ba KEGAFILMS VIP. Fungura VIP urebe muri HD.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onOpenVipUpgrade}
+                    className="mt-5 h-11 rounded-lg bg-[#D6B46A] px-6 text-sm font-bold text-black hover:bg-[#c5a155] cursor-pointer"
+                  >
+                    Gura VIP Nonaha
+                  </button>
+                </div>
+              ) : (
+                <VideoPlayer
+                  key={`${freshTitle.id}:${activeEpisode?.id || 'movie'}`}
+                  title={
+                    activeEpisode
+                      ? `${freshTitle.title} — E${activeEpisode.episodeNumber}: ${activeEpisode.title}`
+                      : freshTitle.title
+                  }
+                  sources={activeSources}
+                  bunnyPlayerUrl={activeBunnyUrl}
+                  downloadUrl={activeDownloadUrl}
+                  posterUrl={activeEpisode?.thumbnailUrl || freshTitle.backdropUrl || freshTitle.posterUrl}
+                  skipIntroSeconds={activeEpisode?.skipIntroSeconds ?? freshTitle.skipIntroSeconds}
+                  skipRecapSeconds={activeEpisode?.skipRecapSeconds ?? freshTitle.skipRecapSeconds}
+                  nextEpisodeLabel={
+                    nextPlayableTarget
+                      ? `S${nextPlayableTarget.seasonNumber} E${nextPlayableTarget.episode.episodeNumber} · ${nextPlayableTarget.episode.title}`
+                      : undefined
+                  }
+                  onAutoNextEpisode={
+                    nextPlayableTarget
+                      ? () => openEpisodeWatchPage(nextPlayableTarget.episode, nextPlayableTarget.seasonIdx)
+                      : undefined
+                  }
+                  onProgress={(curr, dur) =>
+                    void onRecordProgress(freshTitle.id, curr, dur, activeEpisode?.id)
+                  }
+                />
+              )}
+
+              {freshTitle.type === 'series' && (prevEpisode || nextEpisode) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-2.5">
+                  <span className="text-xs text-zinc-400">
+                    {activeEpisode
+                      ? `Irakina: S${currentSeason?.seasonNumber || 1} · Episode ${activeEpisode.episodeNumber}`
+                      : 'Episode Controls'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {prevEpisode && (
+                      <button
+                        type="button"
+                        onClick={() => openEpisodeWatchPage(prevEpisode, selectedSeasonIdx)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-zinc-200 hover:bg-white/10 cursor-pointer"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        <span>Ep {prevEpisode.episodeNumber}</span>
+                      </button>
+                    )}
+                    {nextEpisode && (
+                      <button
+                        type="button"
+                        onClick={() => openEpisodeWatchPage(nextEpisode, selectedSeasonIdx)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#E50914] px-3.5 text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+                      >
+                        <span>Ikurikira: Ep {nextEpisode.episodeNumber}</span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Compact Watch Info Bar (NO giant vertical poster under the player!) */}
+            <section className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5 sm:p-6 space-y-4">
+              <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 tabular-nums">
+                    <span className="font-semibold text-[#D6B46A]">
+                      {freshTitle.type === 'series' ? 'TV Series' : 'Movie'}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{freshTitle.year}</span>
+                    {freshTitle.durationMinutes && freshTitle.type === 'movie' && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{formatDuration(freshTitle.durationMinutes)}</span>
+                      </>
+                    )}
+                    <span aria-hidden="true">·</span>
+                    <span>{(freshTitle.views ?? 0).toLocaleString()} views</span>
+                  </div>
+                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                    {freshTitle.title}
+                    {freshTitle.type === 'series' && activeEpisode ? (
+                      <span className="text-zinc-400 font-semibold text-lg sm:text-xl">
+                        {' '}— E{activeEpisode.episodeNumber}: {activeEpisode.title}
+                      </span>
+                    ) : null}
+                  </h1>
+                  {narrator && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectInterpreter(narrator.id)}
+                      className="text-xs sm:text-sm text-zinc-300 hover:text-white cursor-pointer"
+                    >
+                      Umusobanuzi:{' '}
+                      <span className="font-semibold text-[#D6B46A]">{narrator.name}</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Compact Actions */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={engagementBusy}
+                    onClick={() => void handleToggleLike()}
+                    className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                      freshTitle.userLiked
+                        ? 'border-[#E50914] bg-[#E50914]/15 text-white'
+                        : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:bg-white/10'
+                    }`}
+                  >
+                    <Heart
+                      className={`h-3.5 w-3.5 ${freshTitle.userLiked ? 'fill-[#E50914] text-[#E50914]' : ''}`}
+                    />
+                    <span>{freshTitle.likesCount ?? 0}</span>
+                  </button>
+
+                  {!isLocked && activeDownloadUrl && (
+                    <a
+                      href={activeDownloadUrl}
+                      download
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download{activeSizeMb ? ` (${activeSizeMb} MB)` : ''}</span>
+                    </a>
+                  )}
+
+                  <a
+                    href={whatsappShareHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    <span>Share</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => onToggleMyList(freshTitle.id)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                  >
+                    {inMyList ? <Check className="h-3.5 w-3.5 text-[#D6B46A]" /> : <Bookmark className="h-3.5 w-3.5" />}
+                    <span>{inMyList ? 'Saved' : 'Save'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {freshTitle.synopsis && (
+                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-4xl">
+                  {freshTitle.synopsis}
                 </p>
+              )}
+
+              {/* Star Rating Bar */}
+              <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-white/[0.06]">
+                <span className="text-xs font-medium text-zinc-400">Tanga Inyenyeri:</span>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const active =
+                      (freshTitle.userRating ?? Math.round(freshTitle.averageRating || 0)) >= star;
+                    return (
+                      <button
+                        key={star}
+                        type="button"
+                        disabled={engagementBusy}
+                        onClick={() => void handleRateTitle(star)}
+                        aria-label={`Rate ${star} stars`}
+                        className="p-1 text-zinc-500 hover:scale-110 transition-transform cursor-pointer"
+                      >
+                        <Star
+                          className={`h-4 w-4 ${
+                            active ? 'fill-[#D6B46A] text-[#D6B46A]' : 'text-zinc-600 hover:text-zinc-300'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="text-xs text-zinc-400 tabular-nums">
+                  {(freshTitle.ratingCount ?? 0) > 0
+                    ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
+                    : 'Nta nyenyeri ziratangwa'}
+                  {freshTitle.userRating ? ` · Watoye ${freshTitle.userRating}/5` : ''}
+                </span>
+              </div>
+            </section>
+          </>
+        ) : (
+          /* =======================================================
+             MODE B: DETAILS / INFO PAGE (No video above the poster!)
+             ======================================================= */
+          <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+            <div className="lg:col-span-3">
+              <div className="aspect-[2/3] w-full max-w-[260px] overflow-hidden rounded-2xl border border-white/10 bg-[#121216] shadow-2xl">
+                <PosterArtwork
+                  src={freshTitle.posterUrl}
+                  title={freshTitle.title}
+                  artStyle={freshTitle.posterArtStyle}
+                  subtitle={narrator?.name}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-5 lg:col-span-9">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-zinc-400 tabular-nums">
+                <span className="text-[#D6B46A] font-semibold">
+                  {freshTitle.type === 'series' ? 'TV Series' : 'Movie'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{freshTitle.year}</span>
+                {freshTitle.durationMinutes && freshTitle.type === 'movie' && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{formatDuration(freshTitle.durationMinutes)}</span>
+                  </>
+                )}
+                {freshTitle.maturityRating && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{freshTitle.maturityRating}</span>
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
+                <span>{(freshTitle.views ?? 0).toLocaleString()} views</span>
+                {freshTitle.accessTier === 'vip' && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-[#D6B46A]">VIP</span>
+                  </>
+                )}
+              </div>
+
+              <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white text-balance">
+                {freshTitle.title}
+              </h1>
+
+              <p className="text-sm text-zinc-400">
+                {(Array.isArray(freshTitle.genres) ? freshTitle.genres : []).join(' · ')}
+              </p>
+
+              {narrator && (
                 <button
                   type="button"
-                  onClick={onOpenVipUpgrade}
-                  className="mt-5 h-11 rounded-lg bg-[#D6B46A] px-6 text-sm font-bold text-black hover:bg-[#c5a155] cursor-pointer"
+                  onClick={() => onSelectInterpreter(narrator.id)}
+                  className="inline-flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-2.5 text-left hover:border-white/25 cursor-pointer"
                 >
-                  Unlock VIP Access
+                  <div>
+                    <p className="text-xs text-zinc-400">Umusobanuzi</p>
+                    <p className="font-display text-sm font-bold text-white">
+                      {narrator.name} <span className="font-normal text-zinc-400">{narrator.handle}</span>
+                    </p>
+                  </div>
+                </button>
+              )}
+
+              <p className="max-w-3xl text-sm sm:text-base text-zinc-300 leading-relaxed">
+                {freshTitle.synopsis || 'No synopsis added yet.'}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => onWatchModeChange(true, activeEpisode?.id || null)}
+                  className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#E50914] px-6 text-sm font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  <span>
+                    {freshTitle.type === 'series' && activeEpisode
+                      ? `Reba S${currentSeason?.seasonNumber || 1} E${activeEpisode.episodeNumber}`
+                      : 'Reba Nonaha'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleMyList(freshTitle.id)}
+                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+                >
+                  {inMyList ? <Check className="h-4 w-4 text-[#D6B46A]" /> : <Bookmark className="h-4 w-4" />}
+                  <span>{inMyList ? 'In My List' : 'My List'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleWatchLater(freshTitle.id)}
+                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+                >
+                  <Clock className={`h-4 w-4 ${inWatchLater ? 'text-[#D6B46A]' : ''}`} />
+                  <span>{inWatchLater ? 'Saved Watch Later' : 'Watch Later'}</span>
+                </button>
+
+                {!isLocked && activeDownloadUrl ? (
+                  <a
+                    href={activeDownloadUrl}
+                    download
+                    className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-zinc-200 hover:bg-white/10"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Download{activeSizeMb ? ` (~${activeSizeMb} MB)` : ''}</span>
+                  </a>
+                ) : !isLocked ? (
+                  <span className="text-xs text-zinc-500">Download link unavailable</span>
+                ) : null}
+
+                <a
+                  href={whatsappShareHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 text-sm font-medium text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  <Share2 className="h-4 w-4" />
+                  <span>Share WhatsApp</span>
+                </a>
+
+                <button
+                  type="button"
+                  disabled={engagementBusy}
+                  onClick={() => void handleToggleLike()}
+                  className={`inline-flex h-11 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors cursor-pointer tabular-nums ${
+                    freshTitle.userLiked
+                      ? 'border-[#E50914] bg-[#E50914]/15 text-white'
+                      : 'border-white/15 bg-[#121216] text-zinc-200 hover:bg-white/10'
+                  }`}
+                >
+                  <Heart
+                    className={`h-4 w-4 ${freshTitle.userLiked ? 'fill-[#E50914] text-[#E50914]' : ''}`}
+                  />
+                  <span>Kunda ({freshTitle.likesCount ?? 0})</span>
                 </button>
               </div>
-            ) : (
-              <VideoPlayer
-                key={`${freshTitle.id}:${activeEpisode?.id || 'movie'}`}
-                title={
-                  activeEpisode
-                    ? `${freshTitle.title} — E${activeEpisode.episodeNumber}: ${activeEpisode.title}`
-                    : freshTitle.title
-                }
-                sources={activeSources}
-                bunnyPlayerUrl={activeBunnyUrl}
-                downloadUrl={activeDownloadUrl}
-                posterUrl={activeEpisode?.thumbnailUrl || freshTitle.backdropUrl || freshTitle.posterUrl}
-                skipIntroSeconds={activeEpisode?.skipIntroSeconds ?? freshTitle.skipIntroSeconds}
-                skipRecapSeconds={activeEpisode?.skipRecapSeconds ?? freshTitle.skipRecapSeconds}
-                nextEpisodeLabel={
-                  nextPlayableTarget
-                    ? `S${nextPlayableTarget.seasonNumber} E${nextPlayableTarget.episode.episodeNumber} · ${nextPlayableTarget.episode.title}`
-                    : undefined
-                }
-                onAutoNextEpisode={
-                  nextPlayableTarget
-                    ? () => {
-                        setSelectedSeasonIdx(nextPlayableTarget.seasonIdx);
-                        setActiveEpisode(nextPlayableTarget.episode);
-                        setPlayerActive(true);
-                      }
-                    : undefined
-                }
-                onProgress={(curr, dur) =>
-                  void onRecordProgress(freshTitle.id, curr, dur, activeEpisode?.id)
-                }
-              />
-            )}
 
-            {freshTitle.type === 'series' && (prevEpisode || nextEpisode) && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-2.5">
-                <span className="text-xs text-zinc-400">
-                  {activeEpisode
-                    ? `Playing S${currentSeason?.seasonNumber || 1} · Episode ${activeEpisode.episodeNumber}`
-                    : 'Episode Controls'}
-                </span>
-                <div className="flex items-center gap-2">
-                  {prevEpisode && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveEpisode(prevEpisode)}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-zinc-200 hover:bg-white/10 cursor-pointer"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                      <span>Ep {prevEpisode.episodeNumber}</span>
-                    </button>
-                  )}
-                  {nextEpisode && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveEpisode(nextEpisode)}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#E50914] px-3.5 text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
-                    >
-                      <span>Next: Ep {nextEpisode.episodeNumber}</span>
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+              {/* 1-5 Star Rating Bar */}
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <span className="text-xs font-medium text-zinc-400">Tanga Inyenyeri:</span>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const active =
+                      (freshTitle.userRating ?? Math.round(freshTitle.averageRating || 0)) >= star;
+                    return (
+                      <button
+                        key={star}
+                        type="button"
+                        disabled={engagementBusy}
+                        onClick={() => void handleRateTitle(star)}
+                        aria-label={`Rate ${star} stars`}
+                        className="p-1 text-zinc-500 hover:scale-110 transition-transform cursor-pointer"
+                      >
+                        <Star
+                          className={`h-4 w-4 ${
+                            active ? 'fill-[#D6B46A] text-[#D6B46A]' : 'text-zinc-600 hover:text-zinc-300'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
+                <span className="text-xs text-zinc-400 tabular-nums">
+                  {(freshTitle.ratingCount ?? 0) > 0
+                    ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
+                    : 'Nta nyenyeri ziratangwa'}
+                  {freshTitle.userRating ? ` · Watoye ${freshTitle.userRating}/5` : ''}
+                </span>
               </div>
-            )}
+            </div>
           </section>
         )}
-
-        {/* Cinematic Details Header */}
-        <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-          <div className="lg:col-span-3">
-            <div className="aspect-[2/3] w-full max-w-[260px] overflow-hidden rounded-2xl border border-white/10 bg-[#121216] shadow-2xl">
-              <PosterArtwork
-                src={freshTitle.posterUrl}
-                title={freshTitle.title}
-                artStyle={freshTitle.posterArtStyle}
-                subtitle={narrator?.name}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-5 lg:col-span-9">
-            <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-zinc-400 tabular-nums">
-              <span className="text-[#D6B46A] font-semibold">
-                {freshTitle.type === 'series' ? 'TV Series' : 'Movie'}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{freshTitle.year}</span>
-              {freshTitle.durationMinutes && freshTitle.type === 'movie' && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatDuration(freshTitle.durationMinutes)}</span>
-                </>
-              )}
-              {freshTitle.maturityRating && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{freshTitle.maturityRating}</span>
-                </>
-              )}
-              <span aria-hidden="true">·</span>
-              <span>{(freshTitle.views ?? 0).toLocaleString()} views</span>
-              {freshTitle.accessTier === 'vip' && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-[#D6B46A]">VIP</span>
-                </>
-              )}
-            </div>
-
-            <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white text-balance">
-              {freshTitle.title}
-            </h1>
-
-            <p className="text-sm text-zinc-400">
-              {(Array.isArray(freshTitle.genres) ? freshTitle.genres : []).join(' · ')}
-            </p>
-
-            {narrator && (
-              <button
-                type="button"
-                onClick={() => onSelectInterpreter(narrator.id)}
-                className="inline-flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-2.5 text-left hover:border-white/25 cursor-pointer"
-              >
-                <div>
-                  <p className="text-xs text-zinc-400">Interpreted by</p>
-                  <p className="font-display text-sm font-bold text-white">
-                    {narrator.name} <span className="font-normal text-zinc-400">{narrator.handle}</span>
-                  </p>
-                </div>
-              </button>
-            )}
-
-            <p className="max-w-3xl text-sm sm:text-base text-zinc-300 leading-relaxed">
-              {freshTitle.synopsis || 'No synopsis added yet.'}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setPlayerActive(true)}
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#E50914] px-6 text-sm font-semibold text-white hover:bg-[#c80812] cursor-pointer"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                <span>
-                  {freshTitle.type === 'series' && activeEpisode
-                    ? `Watch S${currentSeason?.seasonNumber || 1} E${activeEpisode.episodeNumber}`
-                    : 'Watch Now'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onToggleMyList(freshTitle.id)}
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
-              >
-                {inMyList ? <Check className="h-4 w-4 text-[#D6B46A]" /> : <Bookmark className="h-4 w-4" />}
-                <span>{inMyList ? 'In My List' : 'My List'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onToggleWatchLater(freshTitle.id)}
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
-              >
-                <Clock className={`h-4 w-4 ${inWatchLater ? 'text-[#D6B46A]' : ''}`} />
-                <span>{inWatchLater ? 'Saved Watch Later' : 'Watch Later'}</span>
-              </button>
-
-              {!isLocked && activeDownloadUrl ? (
-                <a
-                  href={activeDownloadUrl}
-                  download
-                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-zinc-200 hover:bg-white/10"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>Download{activeSizeMb ? ` (~${activeSizeMb} MB)` : ''}</span>
-                </a>
-              ) : !isLocked ? (
-                <span className="text-xs text-zinc-500">Download link unavailable</span>
-              ) : null}
-
-              <a
-                href={whatsappShareHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 text-sm font-medium text-emerald-300 hover:bg-emerald-500/20"
-              >
-                <Share2 className="h-4 w-4" />
-                <span>Share WhatsApp</span>
-              </a>
-
-              <button
-                type="button"
-                disabled={engagementBusy}
-                onClick={() => void handleToggleLike()}
-                className={`inline-flex h-11 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors cursor-pointer tabular-nums ${
-                  freshTitle.userLiked
-                    ? 'border-[#E50914] bg-[#E50914]/15 text-white'
-                    : 'border-white/15 bg-[#121216] text-zinc-200 hover:bg-white/10'
-                }`}
-              >
-                <Heart
-                  className={`h-4 w-4 ${freshTitle.userLiked ? 'fill-[#E50914] text-[#E50914]' : ''}`}
-                />
-                <span>Kunda ({freshTitle.likesCount ?? 0})</span>
-              </button>
-            </div>
-
-            {/* 1-5 Star Rating Bar */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <span className="text-xs font-medium text-zinc-400">Tanga Inyenyeri:</span>
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((star) => {
-                  const active =
-                    (freshTitle.userRating ?? Math.round(freshTitle.averageRating || 0)) >= star;
-                  return (
-                    <button
-                      key={star}
-                      type="button"
-                      disabled={engagementBusy}
-                      onClick={() => void handleRateTitle(star)}
-                      aria-label={`Rate ${star} stars`}
-                      className="p-1 text-zinc-500 hover:scale-110 transition-transform cursor-pointer"
-                    >
-                      <Star
-                        className={`h-4 w-4 ${
-                          active ? 'fill-[#D6B46A] text-[#D6B46A]' : 'text-zinc-600 hover:text-zinc-300'
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-              <span className="text-xs text-zinc-400 tabular-nums">
-                {(freshTitle.ratingCount ?? 0) > 0
-                  ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
-                  : 'Nta nyenyeri ziratangwa'}
-                {freshTitle.userRating ? ` · Watoye ${freshTitle.userRating}/5` : ''}
-              </span>
-            </div>
-          </div>
-        </section>
 
         {/* Series Seasons & Episode Navigation */}
         {freshTitle.type === 'series' && (
@@ -662,11 +843,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     <button
                       key={ep.id}
                       type="button"
-                      onClick={() => {
-                        setActiveEpisode(ep);
-                        setPlayerActive(true);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
+                      onClick={() => openEpisodeWatchPage(ep, selectedSeasonIdx)}
                       className={`flex items-center justify-between gap-4 rounded-xl border p-4 text-left transition-colors cursor-pointer ${
                         selected
                           ? 'border-[#E50914] bg-[#E50914]/10'
@@ -913,7 +1090,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   narrator={narrators.find((n) => n.id === rel.narratorId)}
                   inMyList={Boolean(user?.myList?.includes(rel.id))}
                   onSelect={onSelectTitle}
-                  onPlay={onSelectTitle}
+                  onPlay={onPlayTitle}
                   onToggleMyList={onToggleMyList}
                 />
               ))}

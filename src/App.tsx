@@ -56,32 +56,61 @@ export function App() {
 
   const [selectedTitle, setSelectedTitle] = useState<TitleItem | null>(null);
   const [autoPlayDetail, setAutoPlayDetail] = useState(false);
+  const [initialEpisodeId, setInitialEpisodeId] = useState<string | null>(null);
   const [inspectInterpreterId, setInspectInterpreterId] = useState<string | null>(null);
   const [vipFocused, setVipFocused] = useState(false);
   const deepLinkAppliedRef = useRef(false);
 
-  const syncTitleQueryUrl = (title?: TitleItem | null) => {
+  const syncTitleQueryUrl = (
+    title?: TitleItem | null,
+    watchMode = false,
+    episodeId?: string | null
+  ) => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     if (title) {
       url.searchParams.set('title', title.slug || title.id);
+      if (watchMode) {
+        url.searchParams.set('watch', '1');
+      } else {
+        url.searchParams.delete('watch');
+      }
+      if (watchMode && episodeId) {
+        url.searchParams.set('ep', episodeId);
+      } else {
+        url.searchParams.delete('ep');
+      }
+      url.searchParams.delete('page');
     } else {
       url.searchParams.delete('title');
+      url.searchParams.delete('watch');
+      url.searchParams.delete('ep');
     }
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const page = new URLSearchParams(window.location.search).get('page')?.trim();
+    const params = new URLSearchParams(window.location.search);
+    const page = params.get('page')?.trim();
     if (page === 'about' || page === 'privacy' || page === 'terms') {
       setActiveView(page);
+      return;
+    }
+    const pathname = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+    if (
+      pathname === '/admin' ||
+      pathname === '/dashboard' ||
+      params.get('admin') === '1'
+    ) {
+      setActiveView('account');
     }
   }, []);
 
   useEffect(() => {
     if (deepLinkAppliedRef.current || titles.length === 0 || typeof window === 'undefined') return;
-    const key = new URLSearchParams(window.location.search).get('title')?.trim();
+    const params = new URLSearchParams(window.location.search);
+    const key = params.get('title')?.trim();
     if (!key) {
       deepLinkAppliedRef.current = true;
       return;
@@ -89,7 +118,8 @@ export function App() {
     const found = titles.find((t) => t.id === key || t.slug === key);
     if (found) {
       setSelectedTitle(found);
-      setAutoPlayDetail(false);
+      setAutoPlayDetail(params.get('watch') === '1');
+      setInitialEpisodeId(params.get('ep')?.trim() || null);
     }
     deepLinkAppliedRef.current = true;
   }, [titles]);
@@ -118,24 +148,34 @@ export function App() {
   const handleNavigate = (view: AppView) => {
     setActiveView(view);
     setSelectedTitle(null);
+    setAutoPlayDetail(false);
+    setInitialEpisodeId(null);
     setInspectInterpreterId(null);
     setVipFocused(false);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.delete('title');
+      url.searchParams.delete('watch');
+      url.searchParams.delete('ep');
       if (view === 'about' || view === 'privacy' || view === 'terms') {
         url.searchParams.set('page', view);
       } else {
         url.searchParams.delete('page');
       }
-      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      const nextPath =
+        url.pathname.toLowerCase() === '/admin' || url.pathname.toLowerCase() === '/dashboard'
+          ? '/'
+          : url.pathname;
+      window.history.replaceState({}, '', `${nextPath}${url.search}${url.hash}`);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleOpenVip = () => {
     setActiveView('account');
     setSelectedTitle(null);
+    setAutoPlayDetail(false);
+    setInitialEpisodeId(null);
     setInspectInterpreterId(null);
     setVipFocused(true);
     syncTitleQueryUrl(null);
@@ -144,16 +184,17 @@ export function App() {
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
       }
     }, 60);
   };
 
-  const handleOpenTitle = (title: TitleItem, playImmediately = false) => {
+  const handleOpenTitle = (title: TitleItem, playImmediately = false, episodeId?: string | null) => {
     setSelectedTitle(title);
     setAutoPlayDetail(playImmediately);
-    syncTitleQueryUrl(title);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setInitialEpisodeId(episodeId || null);
+    syncTitleQueryUrl(title, playImmediately, episodeId || null);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleToggleMyList = async (titleId: string) => {
@@ -290,16 +331,30 @@ export function App() {
               allTitles={titles}
               narrators={narrators}
               user={user}
-              autoPlay={autoPlayDetail}
+              watchMode={autoPlayDetail}
+              initialEpisodeId={initialEpisodeId}
+              onWatchModeChange={(watch, episodeId) => {
+                setAutoPlayDetail(watch);
+                setInitialEpisodeId(episodeId || null);
+                syncTitleQueryUrl(selectedTitle, watch, episodeId || null);
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }}
               onClose={() => {
                 setSelectedTitle(null);
+                setAutoPlayDetail(false);
+                setInitialEpisodeId(null);
                 syncTitleQueryUrl(null);
+                window.scrollTo({ top: 0, behavior: 'auto' });
               }}
               onSelectTitle={(t) => handleOpenTitle(t, false)}
+              onPlayTitle={(t) => handleOpenTitle(t, true)}
               onSelectInterpreter={(id) => {
                 setSelectedTitle(null);
+                setAutoPlayDetail(false);
+                setInitialEpisodeId(null);
                 syncTitleQueryUrl(null);
                 setInspectInterpreterId(id);
+                window.scrollTo({ top: 0, behavior: 'auto' });
               }}
               onToggleMyList={(id) => void handleToggleMyList(id)}
               onToggleWatchLater={(id) => void handleToggleWatchLater(id)}
