@@ -74,6 +74,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [autoNextCountdown, setAutoNextCountdown] = useState<number | null>(null);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [isScrubbing, setIsScrubbing] = useState(false);
+  const [seekFeedback, setSeekFeedback] = useState<{ side: 'left' | 'right'; key: number } | null>(
+    null
+  );
+  const lastTapRef = useRef<{ time: number; x: number } | null>(null);
+  const seekFeedbackTimerRef = useRef<number | null>(null);
 
   const activeSource = availableSources[selectedIndex] || availableSources[0];
   const parsed = useMemo(() => parseVideoUrl(activeSource?.url), [activeSource?.url]);
@@ -198,7 +203,46 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   };
 
-  const handleVideoSurfaceClick = () => {
+  const triggerSeekFeedback = (side: 'left' | 'right') => {
+    if (seekFeedbackTimerRef.current) {
+      window.clearTimeout(seekFeedbackTimerRef.current);
+    }
+    setSeekFeedback({ side, key: Date.now() });
+    seekFeedbackTimerRef.current = window.setTimeout(() => {
+      setSeekFeedback(null);
+      seekFeedbackTimerRef.current = null;
+    }, 650);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (seekFeedbackTimerRef.current) {
+        window.clearTimeout(seekFeedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleVideoSurfaceClick = (e: React.MouseEvent<HTMLVideoElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+    const now = Date.now();
+    const prev = lastTapRef.current;
+
+    if (prev && now - prev.time < 300) {
+      lastTapRef.current = null;
+      if (relX < 0.35) {
+        seekBy(-10);
+        triggerSeekFeedback('left');
+        return;
+      }
+      if (relX > 0.65) {
+        seekBy(10);
+        triggerSeekFeedback('right');
+        return;
+      }
+    }
+
+    lastTapRef.current = { time: now, x: relX };
     if (isPlaying && !controlsVisible) {
       revealControls();
       return;
@@ -371,6 +415,26 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         onClick={handleVideoSurfaceClick}
         className="h-full w-full object-contain cursor-pointer"
       />
+
+      {/* Double-Tap Seek Feedback Indicator */}
+      {seekFeedback && !playbackError && (
+        <div
+          key={seekFeedback.key}
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-1/2 z-20 flex h-16 w-16 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-md shadow-xl transition-opacity ${
+            seekFeedback.side === 'left' ? 'left-[14%]' : 'right-[14%]'
+          }`}
+        >
+          {seekFeedback.side === 'left' ? (
+            <RotateCcw className="h-5 w-5" />
+          ) : (
+            <RotateCw className="h-5 w-5" />
+          )}
+          <span className="mt-0.5 font-mono text-[10px] font-bold">
+            {seekFeedback.side === 'left' ? '-10s' : '+10s'}
+          </span>
+        </div>
+      )}
 
       {/* Centered Play Cue when Paused */}
       {!playbackError && !isPlaying && autoNextCountdown === null && (

@@ -4,6 +4,7 @@ import { AccountView } from './components/AccountView';
 import { AdminStudioView } from './components/AdminStudioView';
 import { AppInstallPrompt } from './components/AppInstallPrompt';
 import { CategoryBrowseBar } from './components/CategoryBrowseBar';
+import { ComingSoonRail } from './components/ComingSoonRail';
 import { Footer } from './components/Footer';
 import { HeroBanner } from './components/HeroBanner';
 import { HomeCinemaShowcase } from './components/HomeCinemaShowcase';
@@ -33,6 +34,7 @@ export function App() {
     narratorVotes,
     notifications,
     user,
+    watchHistory,
     adminSetupRequired,
     passcodeLoginEnabled,
     loading,
@@ -327,21 +329,19 @@ export function App() {
 
   const progressMap = useMemo(() => {
     const map = new Map<string, number>();
-    if (!user) return map;
-    for (const h of user.watchHistory || []) {
+    for (const h of watchHistory || []) {
       if (h.durationSeconds && h.durationSeconds > 0) {
         map.set(h.titleId, Math.round((h.progressSeconds / h.durationSeconds) * 100));
       }
     }
     return map;
-  }, [user]);
+  }, [watchHistory]);
 
   const continueWatchingTitles = useMemo(() => {
-    const history = user?.watchHistory || [];
-    if (!user || history.length === 0) return [];
+    if (!watchHistory || watchHistory.length === 0) return [];
     const seen = new Set<string>();
     const list: TitleItem[] = [];
-    for (const item of history) {
+    for (const item of watchHistory) {
       if (seen.has(item.titleId)) continue;
       const found = titles.find((t) => t.id === item.titleId);
       if (found) {
@@ -350,7 +350,7 @@ export function App() {
       }
     }
     return list;
-  }, [user, titles]);
+  }, [watchHistory, titles]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -495,6 +495,7 @@ export function App() {
               allTitles={titles}
               narrators={narrators}
               user={user}
+              watchHistory={watchHistory}
               watchMode={autoPlayDetail}
               initialEpisodeId={initialEpisodeId}
               onWatchModeChange={(watch, episodeId) => {
@@ -685,6 +686,14 @@ export function App() {
                 </section>
               ) : (
                 <>
+                  <ComingSoonRail
+                    premieres={premieres}
+                    narrators={narrators}
+                    user={user}
+                    onRefreshCommunity={refreshCommunity}
+                    onOpenAccount={() => handleNavigate('account')}
+                  />
+
                   <HomeCinemaShowcase
                     titles={titles}
                     narrators={narrators}

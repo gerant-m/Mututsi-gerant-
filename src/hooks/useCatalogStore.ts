@@ -13,6 +13,7 @@ import type {
   SiteSettings,
   SpotlightSelection,
   TitleItem,
+  WatchHistoryItem,
 } from '../types/cinema';
 
 interface CatalogResponse {
@@ -111,6 +112,28 @@ function normalizeUser(raw: PublicUser | null | undefined): PublicUser | null {
 }
 
 const CATALOG_CACHE_KEY = 'kegafilms_catalog_cache_v1';
+const GUEST_HISTORY_KEY = 'kegafilms_guest_watch_history_v1';
+
+function readGuestWatchHistory(): WatchHistoryItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(GUEST_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as WatchHistoryItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeGuestWatchHistory(items: WatchHistoryItem[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(GUEST_HISTORY_KEY, JSON.stringify(items));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function readCatalogCache(): CatalogResponse | null {
   if (typeof window === 'undefined') return null;
@@ -168,6 +191,9 @@ export function useCatalogStore() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [guestWatchHistory, setGuestWatchHistory] = useState<WatchHistoryItem[]>(() =>
+    readGuestWatchHistory()
+  );
   const [adminSetupRequired, setAdminSetupRequired] = useState(false);
   const [passcodeLoginEnabled, setPasscodeLoginEnabled] = useState(false);
 
@@ -330,21 +356,30 @@ export function useCatalogStore() {
 
   const recordWatchProgress = useCallback(
     async (titleId: string, progressSeconds: number, durationSeconds?: number, episodeId?: string) => {
+      const entry: WatchHistoryItem = {
+        titleId,
+        episodeId,
+        progressSeconds: Math.floor(progressSeconds),
+        durationSeconds: durationSeconds ? Math.floor(durationSeconds) : undefined,
+        updatedAt: new Date().toISOString(),
+      };
+
+      // Always keep a local copy for instant resume & guest Continue Watching
+      setGuestWatchHistory((prev) => {
+        const filtered = prev.filter(
+          (h) => !(h.titleId === titleId && (h.episodeId || '') === (episodeId || ''))
+        );
+        const next = [entry, ...filtered].slice(0, 40);
+        writeGuestWatchHistory(next);
+        return next;
+      });
+
       if (!user) return;
       const watchHistory = Array.isArray(user.watchHistory) ? user.watchHistory : [];
       const filtered = watchHistory.filter(
         (h) => !(h.titleId === titleId && (h.episodeId || '') === (episodeId || ''))
       );
-      const nextHistory = [
-        {
-          titleId,
-          episodeId,
-          progressSeconds: Math.floor(progressSeconds),
-          durationSeconds: durationSeconds ? Math.floor(durationSeconds) : undefined,
-          updatedAt: new Date().toISOString(),
-        },
-        ...filtered,
-      ].slice(0, 40);
+      const nextHistory = [entry, ...filtered].slice(0, 40);
       try {
         const res = await apiRequest<{ user: PublicUser }>('/api/profile', {
           method: 'PATCH',
@@ -357,6 +392,8 @@ export function useCatalogStore() {
     },
     [user]
   );
+
+  const watchHistory = user?.watchHistory?.length ? user.watchHistory : guestWatchHistory;
 
   const recordView = useCallback(async (titleId: string) => {
     try {
@@ -394,6 +431,7 @@ export function useCatalogStore() {
     notifications,
     user,
     setUser,
+    watchHistory,
     adminSetupRequired,
     passcodeLoginEnabled,
     loading,

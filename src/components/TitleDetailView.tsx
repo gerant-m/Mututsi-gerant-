@@ -30,6 +30,7 @@ interface TitleDetailViewProps {
   allTitles: TitleItem[];
   narrators: Narrator[];
   user: PublicUser | null;
+  watchHistory?: Array<{ titleId: string; episodeId?: string; progressSeconds: number; durationSeconds?: number; updatedAt: string }>;
   watchMode?: boolean;
   initialEpisodeId?: string | null;
   onWatchModeChange: (watch: boolean, episodeId?: string | null) => void;
@@ -50,6 +51,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   allTitles,
   narrators,
   user,
+  watchHistory = [],
   watchMode = false,
   initialEpisodeId = null,
   onWatchModeChange,
@@ -183,13 +185,21 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
 
   const sharePageUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/?title=${encodeURIComponent(freshTitle.slug || freshTitle.id)}${
-          watchMode ? '&watch=1' : ''
-        }${watchMode && activeEpisode ? `&ep=${encodeURIComponent(activeEpisode.id)}` : ''}`
+      ? `${window.location.origin}/${watchMode ? 'watch' : 'movie'}/${encodeURIComponent(
+          freshTitle.slug || freshTitle.id
+        )}${watchMode && activeEpisode ? `?ep=${encodeURIComponent(activeEpisode.id)}` : ''}`
       : '';
+  const epShareSuffix =
+    watchMode && activeEpisode ? ` — Episode ${activeEpisode.episodeNumber}` : '';
+  const narShareSuffix = narrator ? ` (Agasobanuye na ${narrator.name})` : '';
   const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(
-    `Reba "${freshTitle.title}" (${freshTitle.year}) mu Kinyarwanda kuri KEGAFILMS: ${sharePageUrl}`
+    `Reba "${freshTitle.title}"${epShareSuffix} (${freshTitle.year})${narShareSuffix} kuri KEGAFILMS: ${sharePageUrl}`
   )}`;
+
+  const resumeEntry = (watchHistory.length > 0 ? watchHistory : user?.watchHistory || []).find(
+    (h) => h.titleId === freshTitle.id && (h.episodeId || '') === (activeEpisode?.id || '')
+  );
+  const resumeSeconds = resumeEntry?.progressSeconds || 0;
 
   const relatedTitles = useMemo(() => {
     const baseGenres = Array.isArray(freshTitle.genres) ? freshTitle.genres : [];
@@ -438,6 +448,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   posterUrl={activeEpisode?.thumbnailUrl || freshTitle.backdropUrl || freshTitle.posterUrl}
                   skipIntroSeconds={activeEpisode?.skipIntroSeconds ?? freshTitle.skipIntroSeconds}
                   skipRecapSeconds={activeEpisode?.skipRecapSeconds ?? freshTitle.skipRecapSeconds}
+                  initialTimeSeconds={resumeSeconds}
                   nextEpisodeLabel={
                     nextPlayableTarget
                       ? `S${nextPlayableTarget.seasonNumber} E${nextPlayableTarget.episode.episodeNumber} · ${nextPlayableTarget.episode.title}`
