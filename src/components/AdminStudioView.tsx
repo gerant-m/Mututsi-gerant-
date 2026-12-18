@@ -63,6 +63,7 @@ interface MediaFireUploadResult {
 
 type UploadAttachTarget =
   | 'poster'
+  | 'backdrop'
   | 'video'
   | 'avatar'
   | 'standalone'
@@ -137,6 +138,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   const [genresText, setGenresText] = useState('Action');
   const [savingTitle, setSavingTitle] = useState(false);
   const [posterPreviewFailed, setPosterPreviewFailed] = useState(false);
+  const [backdropPreviewFailed, setBackdropPreviewFailed] = useState(false);
 
   // Narrator Form State
   const [editingNarrator, setEditingNarrator] = useState<Narrator | null>(null);
@@ -228,6 +230,10 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   }, [editingTitle.posterUrl]);
 
   useEffect(() => {
+    setBackdropPreviewFailed(false);
+  }, [editingTitle.backdropUrl]);
+
+  useEffect(() => {
     setNarAvatarPreviewFailed(false);
   }, [narAvatarUrl]);
 
@@ -302,7 +308,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     await Promise.all([loadOverview(), onCatalogMutated()]);
   };
 
-  const handleUploadMedia = async (file: File, attachTo?: 'poster' | 'video' | 'avatar') => {
+  const handleUploadMedia = async (file: File, attachTo?: 'poster' | 'backdrop' | 'video' | 'avatar') => {
     setUploadingFile(true);
     setUploadProgress(0);
     setErrorMsg(null);
@@ -379,6 +385,8 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
       if (attachTo === 'poster') {
         setEditingTitle((prev) => ({ ...prev, posterUrl: resultUrl }));
+      } else if (attachTo === 'backdrop') {
+        setEditingTitle((prev) => ({ ...prev, backdropUrl: resultUrl }));
       } else if (attachTo === 'video') {
         setEditingTitle((prev) => ({
           ...prev,
@@ -493,6 +501,11 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         setEditingTitle((prev) => ({
           ...prev,
           posterUrl: result.streamUrl || result.url || prev.posterUrl,
+        }));
+      } else if (attachTo === 'backdrop') {
+        setEditingTitle((prev) => ({
+          ...prev,
+          backdropUrl: result.streamUrl || result.url || prev.backdropUrl,
         }));
       } else if (attachTo === 'video') {
         setEditingTitle((prev) => ({
@@ -925,78 +938,200 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Poster Image URL or Upload</label>
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      type="text"
-                      value={editingTitle.posterUrl || ''}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        const cleaned =
-                          /google\.[^/]+\/(?:imgres|url)/i.test(raw)
-                            ? resolvePosterImageSrc(raw) || raw
-                            : raw;
-                        setEditingTitle((p) => ({ ...p, posterUrl: cleaned }));
-                      }}
-                      placeholder="https://... or /api/media/..."
-                      className="h-10 min-w-[140px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
-                    />
-                    <label className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-100">
-                      Local
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) void handleUploadMedia(f, 'poster');
-                        }}
-                      />
-                    </label>
-                    <label className="inline-flex h-10 items-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
-                      MediaFire
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) void handleUploadToMediaFire(f, 'poster');
-                        }}
-                      />
-                    </label>
-                  </div>
-                  {editingTitle.posterUrl?.trim() && (
-                    <div className="mt-2 flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-2">
-                      {!posterPreviewFailed && resolvePosterImageSrc(editingTitle.posterUrl) ? (
+              {/* Movie Profile (Poster) & Banner (Backdrop) Visual Uploader */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Card 1: Profile ya Filime (Poster / Vertical Cover) */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2.5">
+                  <div className="flex items-start gap-3">
+                    <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-300 bg-white flex items-center justify-center">
+                      {editingTitle.posterUrl?.trim() &&
+                      !posterPreviewFailed &&
+                      resolvePosterImageSrc(editingTitle.posterUrl) ? (
                         <img
                           src={resolvePosterImageSrc(editingTitle.posterUrl)}
-                          alt="Poster preview"
+                          alt="Movie profile preview"
                           referrerPolicy="no-referrer"
                           onError={() => setPosterPreviewFailed(true)}
-                          className="h-12 w-9 shrink-0 rounded object-cover border border-slate-200 bg-white"
+                          className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-12 w-9 shrink-0 items-center justify-center rounded border border-rose-200 bg-rose-50 text-[10px] font-bold text-rose-600">
-                          ERR
-                        </div>
+                        <span className="px-1 text-center text-[10px] font-semibold text-slate-400">
+                          {editingTitle.posterUrl?.trim() ? 'ERR' : '2:3'}
+                        </span>
                       )}
-                      <p
-                        className={`text-[11px] leading-snug ${
-                          posterPreviewFailed || !resolvePosterImageSrc(editingTitle.posterUrl)
-                            ? 'text-rose-700 font-medium'
-                            : 'text-emerald-700 font-medium'
-                        }`}
-                      >
-                        {posterPreviewFailed || !resolvePosterImageSrc(editingTitle.posterUrl)
-                          ? "Iyi link y'ifoto ntiyabashije gufunguka. Kanda 'Local' ushyireho ifoto iri muri telefone cyangwa ukoreshe link ya i.ibb.co / Google Drive."
-                          : 'Ifoto imeze neza — izagaragara kuri film.'}
-                      </p>
                     </div>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          Profile ya Filime (Poster / Ifoto y&apos;imbere)
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Garagaza ifoto ihagaze (2:3) muri Home, Filime, na Top 10.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <label className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-800 cursor-pointer hover:bg-slate-100">
+                          Upload Local
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void handleUploadMedia(f, 'poster');
+                            }}
+                          />
+                        </label>
+                        <label className="inline-flex h-8 items-center rounded-lg border border-sky-300 bg-sky-50 px-2.5 text-[11px] font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
+                          MediaFire
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void handleUploadToMediaFire(f, 'poster');
+                            }}
+                          />
+                        </label>
+                        {editingTitle.posterUrl?.trim() && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingTitle((p) => ({ ...p, posterUrl: '' }))}
+                            className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-white px-2 text-[11px] font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={editingTitle.posterUrl || ''}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const cleaned =
+                        /google\.[^/]+\/(?:imgres|url)/i.test(raw)
+                          ? resolvePosterImageSrc(raw) || raw
+                          : raw;
+                      setEditingTitle((p) => ({ ...p, posterUrl: cleaned }));
+                    }}
+                    placeholder="Cyangwa shyiramo link y'ifoto: https://..."
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                  />
+                  {editingTitle.posterUrl?.trim() && (
+                    <p
+                      className={`text-[11px] font-medium ${
+                        posterPreviewFailed || !resolvePosterImageSrc(editingTitle.posterUrl)
+                          ? 'text-rose-700'
+                          : 'text-emerald-700'
+                      }`}
+                    >
+                      {posterPreviewFailed || !resolvePosterImageSrc(editingTitle.posterUrl)
+                        ? "Link y'ifoto ntiyabashije gufunguka. Koresha 'Upload Local' cyangwa i.ibb.co / Google Drive."
+                        : 'Profile ya filime imeze neza.'}
+                    </p>
                   )}
                 </div>
+
+                {/* Card 2: Banner / Cover ya Filime (Backdrop / Wide Hero Photo) */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2.5">
+                  <div className="flex items-start gap-3">
+                    <div className="h-24 w-32 shrink-0 overflow-hidden rounded-lg border border-slate-300 bg-white flex items-center justify-center">
+                      {editingTitle.backdropUrl?.trim() &&
+                      !backdropPreviewFailed &&
+                      resolvePosterImageSrc(editingTitle.backdropUrl) ? (
+                        <img
+                          src={resolvePosterImageSrc(editingTitle.backdropUrl)}
+                          alt="Movie banner preview"
+                          referrerPolicy="no-referrer"
+                          onError={() => setBackdropPreviewFailed(true)}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="px-1 text-center text-[10px] font-semibold text-slate-400">
+                          {editingTitle.backdropUrl?.trim() ? 'ERR' : '16:9 Banner'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          Banner / Cover (Ifoto y&apos;inyuma)
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Ifoto irambuye (16:9) igaragara hejuru kuri Hero no kuri details.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <label className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-800 cursor-pointer hover:bg-slate-100">
+                          Upload Local
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void handleUploadMedia(f, 'backdrop');
+                            }}
+                          />
+                        </label>
+                        <label className="inline-flex h-8 items-center rounded-lg border border-sky-300 bg-sky-50 px-2.5 text-[11px] font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
+                          MediaFire
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void handleUploadToMediaFire(f, 'backdrop');
+                            }}
+                          />
+                        </label>
+                        {editingTitle.backdropUrl?.trim() && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingTitle((p) => ({ ...p, backdropUrl: '' }))}
+                            className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-white px-2 text-[11px] font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={editingTitle.backdropUrl || ''}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const cleaned =
+                        /google\.[^/]+\/(?:imgres|url)/i.test(raw)
+                          ? resolvePosterImageSrc(raw) || raw
+                          : raw;
+                      setEditingTitle((p) => ({ ...p, backdropUrl: cleaned }));
+                    }}
+                    placeholder="Cyangwa shyiramo link ya Banner: https://... (optional)"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                  />
+                  {editingTitle.backdropUrl?.trim() && (
+                    <p
+                      className={`text-[11px] font-medium ${
+                        backdropPreviewFailed || !resolvePosterImageSrc(editingTitle.backdropUrl)
+                          ? 'text-rose-700'
+                          : 'text-emerald-700'
+                      }`}
+                    >
+                      {backdropPreviewFailed || !resolvePosterImageSrc(editingTitle.backdropUrl)
+                        ? "Link ya banner ntiyabashije gufunguka."
+                        : 'Banner imeze neza.'}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3">
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">

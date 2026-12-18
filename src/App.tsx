@@ -59,69 +59,184 @@ export function App() {
   const [initialEpisodeId, setInitialEpisodeId] = useState<string | null>(null);
   const [inspectInterpreterId, setInspectInterpreterId] = useState<string | null>(null);
   const [vipFocused, setVipFocused] = useState(false);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [routeTick, setRouteTick] = useState(0);
+  const routeTimerRef = useRef<number | null>(null);
   const deepLinkAppliedRef = useRef(false);
+  const titlesRef = useRef<TitleItem[]>(titles);
+  useEffect(() => {
+    titlesRef.current = titles;
+  }, [titles]);
+
+  const buildTitlePath = (
+    title?: TitleItem | null,
+    watchMode = false,
+    episodeId?: string | null
+  ): string => {
+    if (!title) return '/';
+    const slug = encodeURIComponent(title.slug || title.id);
+    if (watchMode) {
+      const qs = episodeId ? `?ep=${encodeURIComponent(episodeId)}` : '';
+      return `/watch/${slug}${qs}`;
+    }
+    return `/movie/${slug}`;
+  };
+
+  const viewToPath = (view: AppView): string => {
+    if (view === 'home') return '/';
+    if (view === 'movies') return '/movies';
+    if (view === 'series') return '/series';
+    if (view === 'interpreters') return '/interpreters';
+    if (view === 'community') return '/community';
+    if (view === 'account') return '/account';
+    if (view === 'admin') return '/admin';
+    if (view === 'about') return '/about';
+    if (view === 'privacy') return '/privacy';
+    if (view === 'terms') return '/terms';
+    return '/';
+  };
+
+  const pushRouteUrl = (nextUrl: string, replace = false) => {
+    if (typeof window === 'undefined') return;
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (current === nextUrl) return;
+    if (replace) {
+      window.history.replaceState({}, '', nextUrl);
+    } else {
+      window.history.pushState({}, '', nextUrl);
+    }
+  };
 
   const syncTitleQueryUrl = (
     title?: TitleItem | null,
     watchMode = false,
-    episodeId?: string | null
+    episodeId?: string | null,
+    replace = false
   ) => {
-    if (typeof window === 'undefined') return;
-    const url = new URL(window.location.href);
-    if (title) {
-      url.searchParams.set('title', title.slug || title.id);
-      if (watchMode) {
-        url.searchParams.set('watch', '1');
-      } else {
-        url.searchParams.delete('watch');
-      }
-      if (watchMode && episodeId) {
-        url.searchParams.set('ep', episodeId);
-      } else {
-        url.searchParams.delete('ep');
-      }
-      url.searchParams.delete('page');
-    } else {
-      url.searchParams.delete('title');
-      url.searchParams.delete('watch');
-      url.searchParams.delete('ep');
+    pushRouteUrl(buildTitlePath(title, watchMode, episodeId), replace);
+  };
+
+  const runWithRouteLoader = (applyState: () => void, durationMs = 260) => {
+    if (routeTimerRef.current) {
+      window.clearTimeout(routeTimerRef.current);
+      routeTimerRef.current = null;
     }
-    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    setRouteTick((t) => t + 1);
+    setRouteLoading(true);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    routeTimerRef.current = window.setTimeout(() => {
+      applyState();
+      setRouteLoading(false);
+      routeTimerRef.current = null;
+    }, durationMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (routeTimerRef.current) {
+        window.clearTimeout(routeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const applyLocationToState = (catalogTitles: TitleItem[]) => {
+    if (typeof window === 'undefined') return;
+    const pathname = window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+    const params = new URLSearchParams(window.location.search);
+
+    const page = params.get('page')?.trim();
+    if (page === 'about' || page === 'privacy' || page === 'terms') {
+      setActiveView(page);
+      setSelectedTitle(null);
+      setInspectInterpreterId(null);
+      return;
+    }
+    if (pathname === '/about' || pathname === '/privacy' || pathname === '/terms') {
+      setActiveView(pathname.slice(1) as AppView);
+      setSelectedTitle(null);
+      setInspectInterpreterId(null);
+      return;
+    }
+    if (pathname === '/admin' || pathname === '/dashboard' || params.get('admin') === '1') {
+      setActiveView('account');
+      setSelectedTitle(null);
+      setInspectInterpreterId(null);
+      return;
+    }
+    if (pathname === '/vip') {
+      setActiveView('account');
+      setVipFocused(true);
+      setSelectedTitle(null);
+      setInspectInterpreterId(null);
+      return;
+    }
+    if (
+      pathname === '/movies' ||
+      pathname === '/series' ||
+      pathname === '/interpreters' ||
+      pathname === '/community' ||
+      pathname === '/account'
+    ) {
+      setActiveView(pathname.slice(1) as AppView);
+      setSelectedTitle(null);
+      setInspectInterpreterId(null);
+      setVipFocused(false);
+      return;
+    }
+    if (pathname.startsWith('/interpreters/')) {
+      const id = decodeURIComponent(pathname.slice('/interpreters/'.length));
+      setActiveView('interpreters');
+      setSelectedTitle(null);
+      setInspectInterpreterId(id || null);
+      return;
+    }
+    if (pathname.startsWith('/watch/') || pathname.startsWith('/movie/')) {
+      const isWatch = pathname.startsWith('/watch/');
+      const key = decodeURIComponent(pathname.slice(isWatch ? '/watch/'.length : '/movie/'.length));
+      const found = catalogTitles.find((t) => t.slug?.toLowerCase() === key || t.id.toLowerCase() === key);
+      if (found) {
+        setSelectedTitle(found);
+        setAutoPlayDetail(isWatch);
+        setInitialEpisodeId(params.get('ep')?.trim() || null);
+        setInspectInterpreterId(null);
+      }
+      return;
+    }
+    const legacyKey = params.get('title')?.trim();
+    if (legacyKey && catalogTitles.length > 0) {
+      const found = catalogTitles.find((t) => t.id === legacyKey || t.slug === legacyKey);
+      if (found) {
+        setSelectedTitle(found);
+        setAutoPlayDetail(params.get('watch') === '1');
+        setInitialEpisodeId(params.get('ep')?.trim() || null);
+        setInspectInterpreterId(null);
+        return;
+      }
+    }
+    setActiveView('home');
+    setSelectedTitle(null);
+    setAutoPlayDetail(false);
+    setInitialEpisodeId(null);
+    setInspectInterpreterId(null);
+    setVipFocused(false);
   };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const page = params.get('page')?.trim();
-    if (page === 'about' || page === 'privacy' || page === 'terms') {
-      setActiveView(page);
-      return;
-    }
-    const pathname = window.location.pathname.replace(/\/+$/, '').toLowerCase();
-    if (
-      pathname === '/admin' ||
-      pathname === '/dashboard' ||
-      params.get('admin') === '1'
-    ) {
-      setActiveView('account');
-    }
+    applyLocationToState(titlesRef.current);
+    const onPopState = () => {
+      runWithRouteLoader(() => applyLocationToState(titlesRef.current), 180);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (deepLinkAppliedRef.current || titles.length === 0 || typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const key = params.get('title')?.trim();
-    if (!key) {
-      deepLinkAppliedRef.current = true;
-      return;
-    }
-    const found = titles.find((t) => t.id === key || t.slug === key);
-    if (found) {
-      setSelectedTitle(found);
-      setAutoPlayDetail(params.get('watch') === '1');
-      setInitialEpisodeId(params.get('ep')?.trim() || null);
-    }
+    applyLocationToState(titles);
     deepLinkAppliedRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [titles]);
 
   const inspectedInterpreter = inspectInterpreterId
@@ -146,55 +261,53 @@ export function App() {
   }, [selectedTitle, inspectedInterpreter, activeView, settings?.seoDefaultTitle]);
 
   const handleNavigate = (view: AppView) => {
-    setActiveView(view);
-    setSelectedTitle(null);
-    setAutoPlayDetail(false);
-    setInitialEpisodeId(null);
-    setInspectInterpreterId(null);
-    setVipFocused(false);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('title');
-      url.searchParams.delete('watch');
-      url.searchParams.delete('ep');
-      if (view === 'about' || view === 'privacy' || view === 'terms') {
-        url.searchParams.set('page', view);
-      } else {
-        url.searchParams.delete('page');
-      }
-      const nextPath =
-        url.pathname.toLowerCase() === '/admin' || url.pathname.toLowerCase() === '/dashboard'
-          ? '/'
-          : url.pathname;
-      window.history.replaceState({}, '', `${nextPath}${url.search}${url.hash}`);
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    pushRouteUrl(viewToPath(view));
+    runWithRouteLoader(() => {
+      setActiveView(view);
+      setSelectedTitle(null);
+      setAutoPlayDetail(false);
+      setInitialEpisodeId(null);
+      setInspectInterpreterId(null);
+      setVipFocused(false);
+    });
   };
 
   const handleOpenVip = () => {
-    setActiveView('account');
-    setSelectedTitle(null);
-    setAutoPlayDetail(false);
-    setInitialEpisodeId(null);
-    setInspectInterpreterId(null);
-    setVipFocused(true);
-    syncTitleQueryUrl(null);
-    window.setTimeout(() => {
-      const el = document.getElementById('vip-upgrade');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'auto' });
-      }
-    }, 60);
+    pushRouteUrl('/vip');
+    runWithRouteLoader(() => {
+      setActiveView('account');
+      setSelectedTitle(null);
+      setAutoPlayDetail(false);
+      setInitialEpisodeId(null);
+      setInspectInterpreterId(null);
+      setVipFocused(true);
+      window.setTimeout(() => {
+        const el = document.getElementById('vip-upgrade');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 60);
+    });
+  };
+
+  const handleOpenInterpreter = (narratorId: string) => {
+    pushRouteUrl(`/interpreters/${encodeURIComponent(narratorId)}`);
+    runWithRouteLoader(() => {
+      setSelectedTitle(null);
+      setAutoPlayDetail(false);
+      setInitialEpisodeId(null);
+      setActiveView('interpreters');
+      setInspectInterpreterId(narratorId);
+    });
   };
 
   const handleOpenTitle = (title: TitleItem, playImmediately = false, episodeId?: string | null) => {
-    setSelectedTitle(title);
-    setAutoPlayDetail(playImmediately);
-    setInitialEpisodeId(episodeId || null);
     syncTitleQueryUrl(title, playImmediately, episodeId || null);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    runWithRouteLoader(() => {
+      setSelectedTitle(title);
+      setAutoPlayDetail(playImmediately);
+      setInitialEpisodeId(episodeId || null);
+    });
   };
 
   const handleToggleMyList = async (titleId: string) => {
@@ -286,6 +399,13 @@ export function App() {
 
   return (
       <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col">
+        {routeLoading && (
+          <div
+            key={routeTick}
+            className="kega-route-progress fixed top-0 inset-x-0 z-[70] h-[3px] pointer-events-none"
+            aria-hidden="true"
+          />
+        )}
         <Navbar
           activeView={activeView}
           onNavigate={handleNavigate}
@@ -306,7 +426,27 @@ export function App() {
         />
 
         <main className="flex-1">
-          {loading && titles.length === 0 ? (
+          {routeLoading ? (
+            <div className="min-h-[75vh] bg-[#070709] pt-20" aria-busy="true" aria-label="Loading page">
+              <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-8 space-y-6">
+                <div className="flex items-center gap-3">
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#E50914] border-t-transparent" />
+                  <span className="text-xs font-medium tracking-wider text-zinc-400 uppercase">
+                    Birimo gufunguka...
+                  </span>
+                </div>
+                <div className="h-52 sm:h-64 w-full rounded-2xl kega-shimmer" />
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="space-y-2">
+                      <div className="aspect-[2/3] w-full rounded-xl kega-shimmer" />
+                      <div className="h-3 w-3/4 rounded kega-shimmer" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : loading && titles.length === 0 ? (
             <div className="min-h-[75vh] bg-[#070709]" aria-busy="true" aria-label="Loading catalog">
               <div className="relative flex min-h-[460px] sm:min-h-[560px] items-end bg-gradient-to-b from-[#130C0E] via-[#0B0B0F] to-[#070709] pt-24 pb-12 px-4 sm:px-8 lg:px-12">
                 <div className="mx-auto w-full max-w-[1440px] space-y-4">
@@ -353,28 +493,18 @@ export function App() {
               watchMode={autoPlayDetail}
               initialEpisodeId={initialEpisodeId}
               onWatchModeChange={(watch, episodeId) => {
-                setAutoPlayDetail(watch);
-                setInitialEpisodeId(episodeId || null);
                 syncTitleQueryUrl(selectedTitle, watch, episodeId || null);
-                window.scrollTo({ top: 0, behavior: 'auto' });
+                runWithRouteLoader(() => {
+                  setAutoPlayDetail(watch);
+                  setInitialEpisodeId(episodeId || null);
+                }, 220);
               }}
               onClose={() => {
-                setSelectedTitle(null);
-                setAutoPlayDetail(false);
-                setInitialEpisodeId(null);
-                syncTitleQueryUrl(null);
-                window.scrollTo({ top: 0, behavior: 'auto' });
+                handleNavigate('home');
               }}
               onSelectTitle={(t) => handleOpenTitle(t, false)}
               onPlayTitle={(t) => handleOpenTitle(t, true)}
-              onSelectInterpreter={(id) => {
-                setSelectedTitle(null);
-                setAutoPlayDetail(false);
-                setInitialEpisodeId(null);
-                syncTitleQueryUrl(null);
-                setInspectInterpreterId(id);
-                window.scrollTo({ top: 0, behavior: 'auto' });
-              }}
+              onSelectInterpreter={(id) => handleOpenInterpreter(id)}
               onToggleMyList={(id) => void handleToggleMyList(id)}
               onToggleWatchLater={(id) => void handleToggleWatchLater(id)}
               onRecordView={recordView}
@@ -387,7 +517,7 @@ export function App() {
               narrator={inspectedInterpreter}
               titles={titles}
               myList={myListIds}
-              onBack={() => setInspectInterpreterId(null)}
+              onBack={() => handleNavigate('interpreters')}
               onSelectTitle={(t) => handleOpenTitle(t, false)}
               onPlayTitle={(t) => handleOpenTitle(t, true)}
               onToggleMyList={(id) => void handleToggleMyList(id)}
@@ -438,7 +568,7 @@ export function App() {
               <InterpretersSection
                 narrators={narrators}
                 titles={titles}
-                onSelectInterpreter={(id) => setInspectInterpreterId(id)}
+                onSelectInterpreter={(id) => handleOpenInterpreter(id)}
               />
             </div>
           ) : activeView === 'movies' || activeView === 'series' ? (
@@ -500,7 +630,7 @@ export function App() {
                 onPlayTitle={(t) => handleOpenTitle(t, true)}
                 onInspectTitle={(t) => handleOpenTitle(t, false)}
                 onToggleMyList={(id) => void handleToggleMyList(id)}
-                onSelectInterpreter={(id) => setInspectInterpreterId(id)}
+                onSelectInterpreter={(id) => handleOpenInterpreter(id)}
               />
 
               <WhatsAppChannelBar settings={settings} />
@@ -554,7 +684,7 @@ export function App() {
                     onSelectTitle={(t) => handleOpenTitle(t, false)}
                     onPlayTitle={(t) => handleOpenTitle(t, true)}
                     onToggleMyList={(id) => void handleToggleMyList(id)}
-                    onSelectInterpreter={(id) => setInspectInterpreterId(id)}
+                    onSelectInterpreter={(id) => handleOpenInterpreter(id)}
                   />
 
                   <AdBanner settings={settings} />
