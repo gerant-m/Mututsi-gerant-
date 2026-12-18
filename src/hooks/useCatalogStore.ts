@@ -110,14 +110,58 @@ function normalizeUser(raw: PublicUser | null | undefined): PublicUser | null {
   };
 }
 
+const CATALOG_CACHE_KEY = 'kegafilms_catalog_cache_v1';
+
+function readCatalogCache(): CatalogResponse | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CATALOG_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CatalogResponse;
+    if (!parsed || !Array.isArray(parsed.titles) || !Array.isArray(parsed.narrators)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCatalogCache(data: CatalogResponse): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function useCatalogStore() {
-  const [titles, setTitles] = useState<TitleItem[]>([]);
-  const [narrators, setNarrators] = useState<Narrator[]>([]);
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SETTINGS);
-  const [collections, setCollections] = useState<CollectionItem[]>([]);
-  const [spotlightSelections, setSpotlightSelections] = useState<SpotlightSelection[]>([]);
-  const [redCarpetPosts, setRedCarpetPosts] = useState<RedCarpetPost[]>([]);
-  const [premieres, setPremieres] = useState<PremiereItem[]>([]);
+  const [initialCache] = useState<CatalogResponse | null>(() => readCatalogCache());
+
+  const [titles, setTitles] = useState<TitleItem[]>(() =>
+    initialCache ? initialCache.titles.map(normalizeTitle) : []
+  );
+  const [narrators, setNarrators] = useState<Narrator[]>(() =>
+    initialCache ? initialCache.narrators.map(normalizeNarrator) : []
+  );
+  const [settings, setSettings] = useState<SiteSettings>(() =>
+    initialCache ? normalizeSettings(initialCache.settings) : DEFAULT_SETTINGS
+  );
+  const [collections, setCollections] = useState<CollectionItem[]>(() =>
+    initialCache && Array.isArray(initialCache.collections) ? initialCache.collections : []
+  );
+  const [spotlightSelections, setSpotlightSelections] = useState<SpotlightSelection[]>(() =>
+    initialCache && Array.isArray(initialCache.spotlightSelections)
+      ? initialCache.spotlightSelections
+      : []
+  );
+  const [redCarpetPosts, setRedCarpetPosts] = useState<RedCarpetPost[]>(() =>
+    initialCache && Array.isArray(initialCache.redCarpetPosts) ? initialCache.redCarpetPosts : []
+  );
+  const [premieres, setPremieres] = useState<PremiereItem[]>(() =>
+    initialCache && Array.isArray(initialCache.premieres) ? initialCache.premieres : []
+  );
   const [awards, setAwards] = useState<AwardCycle[]>([]);
   const [movieRequests, setMovieRequests] = useState<MovieRequestItem[]>([]);
   const [narratorVotes, setNarratorVotes] = useState<NarratorVotesSummary | null>(null);
@@ -127,7 +171,7 @@ export function useCatalogStore() {
   const [adminSetupRequired, setAdminSetupRequired] = useState(false);
   const [passcodeLoginEnabled, setPasscodeLoginEnabled] = useState(false);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(initialCache && initialCache.titles.length > 0));
   const [error, setError] = useState<string | null>(null);
 
   const applyCatalogPayload = useCallback((data: CatalogResponse) => {
@@ -141,6 +185,7 @@ export function useCatalogStore() {
     setSpotlightSelections(Array.isArray(data.spotlightSelections) ? data.spotlightSelections : []);
     setRedCarpetPosts(Array.isArray(data.redCarpetPosts) ? data.redCarpetPosts : []);
     setPremieres(Array.isArray(data.premieres) ? data.premieres : []);
+    writeCatalogCache(data);
   }, []);
 
   const applyCommunityPayload = useCallback((data: CommunityResponse) => {
@@ -179,29 +224,48 @@ export function useCatalogStore() {
   }, []);
 
   const refreshAll = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [sessionData, catalogData, communityData] = await Promise.all([
-        apiRequest<SessionResponse>('/api/auth/session'),
-        apiRequest<CatalogResponse>('/api/catalog'),
-        apiRequest<CommunityResponse>('/api/community'),
-      ]);
-      if (!sessionData || typeof sessionData !== 'object' || !('adminSetupRequired' in sessionData)) {
-        throw new Error('Invalid session payload received from KEGAFILMS API.');
-      }
-      const normalizedUser = normalizeUser(sessionData.user);
-      setUser(normalizedUser);
-      setAdminSetupRequired(Boolean(sessionData.adminSetupRequired));
-      setPasscodeLoginEnabled(Boolean(sessionData.passcodeLoginEnabled));
-      applyCatalogPayload(catalogData);
-      applyCommunityPayload(communityData);
-      await refreshNotifications(normalizedUser);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load KEGAFILMS catalog.');
-    } finally {
-      setLoading(false);
+    const hasCached = Boolean(readCatalogCache()?.titles?.length);
+    if (!hasCached) {
+      setLoading(true);
     }
+    setError(null);
+
+    const catalogPromise = apiRequest<CatalogResponse>('/api/catalog')
+      .then((catalogData) => {
+        applyCatalogPayload(catalogData);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!hasCached) {
+          setError(err instanceof Error ? err.message : 'Unable to load KEGAFILMS catalog.');
+        }
+        setLoading(false);
+      });
+
+    const sessionPromise = apiRequest<SessionResponse>('/api/auth/session')
+      .then((sessionData) => {
+        if (!sessionData || typeof sessionData !== 'object' || !('adminSetupRequired' in sessionData)) {
+          return;
+        }
+        const normalizedUser = normalizeUser(sessionData.user);
+        setUser(normalizedUser);
+        setAdminSetupRequired(Boolean(sessionData.adminSetupRequired));
+        setPasscodeLoginEnabled(Boolean(sessionData.passcodeLoginEnabled));
+        void refreshNotifications(normalizedUser);
+      })
+      .catch(() => {
+        // non-blocking session check
+      });
+
+    const communityPromise = apiRequest<CommunityResponse>('/api/community')
+      .then((communityData) => {
+        applyCommunityPayload(communityData);
+      })
+      .catch(() => {
+        // non-blocking community hydration
+      });
+
+    await Promise.all([catalogPromise, sessionPromise, communityPromise]);
   }, [applyCatalogPayload, applyCommunityPayload, refreshNotifications]);
 
   useEffect(() => {

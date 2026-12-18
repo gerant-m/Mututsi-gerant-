@@ -285,7 +285,7 @@ export function App() {
   const myListIds = Array.isArray(user?.myList) ? user.myList : [];
 
   return (
-      <div className="min-h-screen bg-[#080808] text-zinc-100 flex flex-col">
+      <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col">
         <Navbar
           activeView={activeView}
           onNavigate={handleNavigate}
@@ -306,14 +306,33 @@ export function App() {
         />
 
         <main className="flex-1">
-          {loading ? (
-            <div className="flex min-h-[70vh] items-center justify-center pt-20">
-              <div className="space-y-3 text-center">
-                <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#E50914] border-t-transparent" />
-                <p className="text-xs tracking-wider text-zinc-400 uppercase">Loading KEGAFILMS</p>
+          {loading && titles.length === 0 ? (
+            <div className="min-h-[75vh] bg-[#070709]" aria-busy="true" aria-label="Loading catalog">
+              <div className="relative flex min-h-[460px] sm:min-h-[560px] items-end bg-gradient-to-b from-[#130C0E] via-[#0B0B0F] to-[#070709] pt-24 pb-12 px-4 sm:px-8 lg:px-12">
+                <div className="mx-auto w-full max-w-[1440px] space-y-4">
+                  <div className="h-3 w-36 rounded-full kega-shimmer" />
+                  <div className="h-11 w-2/3 max-w-md rounded-xl kega-shimmer" />
+                  <div className="h-4 w-4/5 max-w-lg rounded-md kega-shimmer" />
+                  <div className="flex gap-3 pt-2">
+                    <div className="h-11 w-36 rounded-full kega-shimmer" />
+                    <div className="h-11 w-28 rounded-full kega-shimmer" />
+                  </div>
+                </div>
+              </div>
+              <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-8">
+                <div className="mb-5 h-6 w-44 rounded-lg kega-shimmer" />
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="space-y-2.5">
+                      <div className="aspect-[2/3] w-full rounded-xl kega-shimmer" />
+                      <div className="h-3.5 w-3/4 rounded kega-shimmer" />
+                      <div className="h-3 w-1/2 rounded kega-shimmer" />
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          ) : error ? (
+          ) : error && titles.length === 0 ? (
             <div className="mx-auto max-w-xl px-4 pt-32 pb-20 text-center space-y-4">
               <h1 className="font-display text-2xl font-bold text-white">Unable to Load Catalog</h1>
               <p className="text-sm text-zinc-400">{error}</p>
@@ -539,13 +558,6 @@ export function App() {
                   />
 
                   <AdBanner settings={settings} />
-
-                  <InterpretersSection
-                    narrators={narrators}
-                    titles={titles}
-                    onSelectInterpreter={(id) => setInspectInterpreterId(id)}
-                    compact
-                  />
                 </>
               )}
             </>

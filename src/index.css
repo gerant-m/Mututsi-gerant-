@@ -7,16 +7,25 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --kega-obsidian: #070709;
+  --kega-surface: #0e0e12;
+  --kega-crimson: #e50914;
+  --kega-gold: #dfb76c;
+}
+
 @layer base {
   html {
-    background-color: #080808;
+    background-color: var(--kega-obsidian);
     color: #f4f4f5;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   body {
-    background-color: #080808;
+    background-color: var(--kega-obsidian);
     color: #f4f4f5;
     overflow-x: hidden;
   }
@@ -42,8 +51,82 @@
   text-wrap: balance;
 }
 
+/* Signature outlined numeral for Top 10 mu Rwanda */
+.kega-rank-num {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.24);
+  transition: -webkit-text-stroke-color 0.2s ease, color 0.2s ease;
+}
+.group:hover .kega-rank-num {
+  -webkit-text-stroke-color: rgba(223, 183, 108, 0.85);
+}
+
+/* Smooth cinema shimmer skeleton */
+@keyframes kegaShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+.kega-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: #131318;
+}
+.kega-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.05) 50%,
+    transparent 100%
+  );
+  animation: kegaShimmer 1.35s ease-in-out infinite;
+}
+
+/* Precision cinema video scrubber bar */
+.kega-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  cursor: pointer;
+  outline: none;
+  transition: height 0.15s ease;
+}
+.kega-range:hover {
+  height: 6px;
+}
+.kega-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #e50914;
+  box-shadow: 0 0 10px rgba(229, 9, 20, 0.65);
+  transition: transform 0.15s ease;
+}
+.kega-range:hover::-webkit-slider-thumb,
+.kega-range:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.kega-range::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #e50914;
+  box-shadow: 0 0 10px rgba(229, 9, 20, 0.65);
+}
+
 :focus-visible {
-  outline: 2px solid #E50914;
+  outline: 2px solid #e50914;
   outline-offset: 2px;
 }
 
