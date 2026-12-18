@@ -11,6 +11,7 @@ import { CommunityView } from './components/CommunityView';
 import { InterpreterDetailView } from './components/InterpreterDetailView';
 import { InterpretersSection } from './components/InterpretersSection';
 import { Navbar, type AppView } from './components/Navbar';
+import { NewReleaseBanner } from './components/NewReleaseBanner';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PolicyInfoView, type PolicySection } from './components/PolicyInfoView';
 import { TitleCard } from './components/TitleCard';
@@ -409,6 +410,10 @@ export function App() {
         <Navbar
           activeView={activeView}
           onNavigate={handleNavigate}
+          onSelectCategory={(cat) => {
+            setSelectedCategory(cat);
+            handleNavigate('movies');
+          }}
           onOpenVip={handleOpenVip}
           searchQuery={searchQuery}
           onSearchChange={(q) => {
@@ -631,6 +636,11 @@ export function App() {
                 onInspectTitle={(t) => handleOpenTitle(t, false)}
                 onToggleMyList={(id) => void handleToggleMyList(id)}
                 onSelectInterpreter={(id) => handleOpenInterpreter(id)}
+              />
+
+              <NewReleaseBanner
+                titles={titles}
+                onWatch={(t, epId) => handleOpenTitle(t, true, epId || null)}
               />
 
               <WhatsAppChannelBar settings={settings} />

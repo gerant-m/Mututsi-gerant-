@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Info, Play, Plus } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Info, Play, Plus, X } from 'lucide-react';
 import type { Narrator, TitleItem } from '../types/cinema';
 import { formatDuration } from '../utils/formatters';
-import { resolvePosterImageSrc } from '../utils/videoUrl';
+import { parseVideoUrl, resolvePosterImageSrc } from '../utils/videoUrl';
 
 interface HeroBannerProps {
   featuredTitles: TitleItem[];
@@ -26,6 +26,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   onSelectInterpreter,
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [trailerOpen, setTrailerOpen] = useState(false);
 
   const heroList = featuredTitles.length > 0 ? featuredTitles : allTitles.slice(0, 5);
   const safeIndex = heroList.length > 0 ? activeIndex % heroList.length : 0;
@@ -52,6 +53,9 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
   const narrator = narrators.find((n) => n.id === activeTitle.narratorId);
   const isSaved = myList.includes(activeTitle.id);
   const backdropUrl = resolvePosterImageSrc(activeTitle.backdropUrl || activeTitle.posterUrl);
+  const parsedTrailer = activeTitle.trailerUrl ? parseVideoUrl(activeTitle.trailerUrl) : null;
+  const hasPlayableTrailer =
+    parsedTrailer !== null && parsedTrailer.kind !== 'unavailable';
   const runtimeLabel =
     activeTitle.type === 'series'
       ? `${activeTitle.seasons?.length || 1} Season${(activeTitle.seasons?.length || 1) > 1 ? 's' : ''}`
@@ -154,7 +158,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           </p>
 
           {/* Calm Action Hierarchy */}
-          <div className="flex items-center gap-2.5 pt-1.5">
+          <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
             <button
               type="button"
               onClick={() => onPlayTitle(activeTitle)}
@@ -164,14 +168,24 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               <span>Reba Nonaha</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => onInspectTitle(activeTitle)}
-              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-5 text-xs sm:text-sm font-medium text-white backdrop-blur-md hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Info className="h-4 w-4" aria-hidden="true" />
-              <span>Amakuru</span>
-            </button>
+            {hasPlayableTrailer ? (
+              <button
+                type="button"
+                onClick={() => setTrailerOpen(true)}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-5 text-xs sm:text-sm font-medium text-white backdrop-blur-md hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Trailer</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onInspectTitle(activeTitle)}
+                className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-5 text-xs sm:text-sm font-medium text-white backdrop-blur-md hover:bg-white/15 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Info className="h-4 w-4" aria-hidden="true" />
+                <span>Amakuru</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -207,6 +221,55 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
           </div>
         )}
       </div>
+
+      {/* Inline Trailer Modal */}
+      {trailerOpen && parsedTrailer && parsedTrailer.kind !== 'unavailable' && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${activeTitle.title} trailer`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          onClick={() => setTrailerOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-4xl overflow-hidden rounded-2xl border border-white/15 bg-[#070709] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
+              <p className="font-display text-sm font-bold text-white truncate">
+                {activeTitle.title} — Trailer
+              </p>
+              <button
+                type="button"
+                onClick={() => setTrailerOpen(false)}
+                aria-label="Close trailer"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-300 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="aspect-video w-full bg-black">
+              {parsedTrailer.kind === 'iframe' ? (
+                <iframe
+                  src={parsedTrailer.embedUrl}
+                  title={`${activeTitle.title} trailer`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  className="h-full w-full border-0"
+                />
+              ) : (
+                <video
+                  src={parsedTrailer.streamUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="h-full w-full object-contain"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Bell, Crown, Film, Home, Mic, Search, Tv, User, Users, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bell, Crown, Film, Home, Menu, Mic, Search, Tv, User, Users, X } from 'lucide-react';
 import kegaIconUrl from '../assets/images/kega_films_icon_1797616508324.jpg';
 import type { NotificationItem, PublicUser } from '../types/cinema';
 
@@ -18,6 +18,7 @@ export type AppView =
 interface NavbarProps {
   activeView: AppView;
   onNavigate: (view: AppView) => void;
+  onSelectCategory?: (category: string) => void;
   onOpenVip: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
@@ -27,9 +28,12 @@ interface NavbarProps {
   onSelectNotificationTitle: (titleId: string) => void;
 }
 
+const MENU_GENRES = ['Action', 'Romance', 'Horror', 'Indian', 'Cartoon', 'Sci-Fi', 'Drama', 'Comedy'];
+
 export const Navbar: React.FC<NavbarProps> = ({
   activeView,
   onNavigate,
+  onSelectCategory,
   onOpenVip,
   searchQuery,
   onSearchChange,
@@ -41,12 +45,32 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
 
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
   const unreadCount = safeNotifications.filter((n) => !n.isRead).length;
@@ -108,10 +132,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             })}
           </nav>
 
-          {/* Zone 3: Search + Real Notifications + Primary Account / Studio CTA */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          {/* Zone 3: Search + Notifications + Quick Menu + VIP + Account */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {searchOpen ? (
-              <div className="flex items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-3 py-1.5">
+              <div className="flex items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-2.5 py-1.5">
                 <Search className="h-4 w-4 text-zinc-400 shrink-0" aria-hidden="true" />
                 <input
                   type="search"
@@ -119,7 +143,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder="Search title or interpreter..."
                   autoFocus
-                  className="w-36 sm:w-56 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
+                  className="w-32 sm:w-52 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -136,9 +160,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={() => setSearchOpen(true)}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setSearchOpen(true);
+                }}
                 aria-label="Open search"
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border border-white/10 bg-[#E50914]/90 sm:bg-white/[0.04] text-white sm:text-zinc-200 hover:bg-[#E50914] sm:hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
               >
                 <Search className="h-4 w-4" />
               </button>
@@ -148,9 +175,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setNotifOpen((prev) => !prev)}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setNotifOpen((prev) => !prev);
+                  }}
                   aria-label="Notifications"
-                  className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                  className="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
                 >
                   <Bell className="h-4 w-4" />
                   {unreadCount > 0 && (
@@ -161,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 rounded-xl border border-white/10 bg-[#121216] p-3 shadow-2xl">
+                  <div className="absolute right-0 mt-2 w-80 rounded-xl border border-white/10 bg-[#0E0E13] p-3 shadow-2xl">
                     <div className="mb-2 flex items-center justify-between border-b border-white/[0.08] pb-2">
                       <span className="text-xs font-semibold text-white">Updates</span>
                       <button
@@ -208,8 +238,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={onOpenVip}
               className={`${searchOpen ? 'hidden sm:inline-flex' : 'inline-flex'} h-9 sm:h-10 items-center gap-1.5 rounded-lg px-2.5 sm:px-3.5 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 user?.vipStatus === 'active'
-                  ? 'border border-[#D6B46A]/50 bg-[#D6B46A]/15 text-[#D6B46A] hover:bg-[#D6B46A]/25'
-                  : 'bg-[#D6B46A] text-black hover:bg-[#c5a155]'
+                  ? 'border border-[#DFB76C]/50 bg-[#DFB76C]/15 text-[#DFB76C] hover:bg-[#DFB76C]/25'
+                  : 'bg-[#DFB76C] text-black hover:bg-[#cda252]'
               }`}
             >
               <Crown className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
@@ -224,13 +254,116 @@ export const Navbar: React.FC<NavbarProps> = ({
               <User className="h-4 w-4" aria-hidden="true" />
               <span>{user ? (user.name || 'Member').split(' ')[0] : 'MY KEGA'}</span>
             </button>
+
+            {/* Quick Genres & Pages Dropdown Menu */}
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen(false);
+                  setMenuOpen((prev) => !prev);
+                }}
+                aria-label={menuOpen ? 'Close menu' : 'Open categories menu'}
+                aria-expanded={menuOpen}
+                className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                  menuOpen
+                    ? 'border-[#E50914] bg-[#E50914] text-white'
+                    : 'border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              </button>
+
+              {menuOpen && (
+                <div className="absolute right-0 mt-2.5 w-56 overflow-hidden rounded-2xl border border-white/10 bg-[#0C0C10]/95 py-2 shadow-2xl backdrop-blur-xl z-50">
+                  <div className="space-y-0.5 px-1.5">
+                    {MENU_GENRES.map((genre) => (
+                      <button
+                        key={genre}
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          if (onSelectCategory) {
+                            onSelectCategory(genre);
+                          } else {
+                            onNavigate('movies');
+                          }
+                        }}
+                        className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                      >
+                        {genre}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="my-2 border-t border-white/[0.08]" />
+
+                  <div className="space-y-0.5 px-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onNavigate('series');
+                      }}
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                    >
+                      Seasons / Series
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onNavigate('account');
+                      }}
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-[#DFB76C] hover:bg-white/[0.08] transition-colors cursor-pointer"
+                    >
+                      {user?.role === 'admin'
+                        ? 'Admin Studio'
+                        : user
+                          ? 'My Account'
+                          : 'Login / Admin'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onNavigate('about');
+                      }}
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                    >
+                      About Us
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onNavigate('terms');
+                      }}
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                    >
+                      Terms &amp; Conditions
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onNavigate('privacy');
+                      }}
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                    >
+                      Privacy Policy
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-40 flex h-15 items-center justify-around border-t border-white/[0.08] bg-[#080808]/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 inset-x-0 z-40 flex h-15 items-center justify-around border-t border-white/[0.08] bg-[#070709]/95 backdrop-blur-md md:hidden"
         aria-label="Mobile navigation"
       >
         {[
