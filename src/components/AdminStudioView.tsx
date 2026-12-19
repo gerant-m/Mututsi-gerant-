@@ -157,6 +157,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   const [uploadingFile, setUploadingFile] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadTargetLabel, setUploadTargetLabel] = useState('');
+  const [activeUploadKey, setActiveUploadKey] = useState<string | null>(null);
 
   // MediaFire Management State
   const [remoteMediaFireFiles, setRemoteMediaFireFiles] = useState<MediaFireRemoteFileItem[]>([]);
@@ -308,8 +309,27 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     await Promise.all([loadOverview(), onCatalogMutated()]);
   };
 
-  const handleUploadMedia = async (file: File, attachTo?: 'poster' | 'backdrop' | 'video' | 'avatar') => {
+  const handleUploadMedia = async (file: File, attachTo?: UploadAttachTarget) => {
+    const isEpisodeTarget = typeof attachTo === 'object' && attachTo !== null && attachTo.kind === 'episode';
+    const uploadKey: string = isEpisodeTarget
+      ? `ep-${attachTo.seasonIdx}-${attachTo.epIdx}`
+      : typeof attachTo === 'string'
+        ? attachTo
+        : 'standalone';
+    const labelPrefix = isEpisodeTarget
+      ? `S${attachTo.seasonIdx + 1}·E${attachTo.epIdx + 1}`
+      : attachTo === 'video'
+        ? 'Movie'
+        : attachTo === 'poster'
+          ? 'Poster'
+          : attachTo === 'backdrop'
+            ? 'Banner'
+            : 'Media';
+    const sizeMb = Math.max(1, Math.round(file.size / (1024 * 1024)));
+
     setUploadingFile(true);
+    setActiveUploadKey(uploadKey);
+    setUploadTargetLabel(`Uploading ${labelPrefix}: ${file.name} (${sizeMb} MB)...`);
     setUploadProgress(0);
     setErrorMsg(null);
     setStatusMsg(null);
@@ -367,7 +387,17 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
             body: slice,
             credentials: 'include',
           });
-          if (!chunkRes.ok) throw new Error(`Chunk ${i + 1} failed.`);
+          if (!chunkRes.ok) {
+            const errText = await chunkRes.text().catch(() => '');
+            let errMsg = `Chunk ${i + 1}/${totalChunks} failed (${chunkRes.status}).`;
+            try {
+              const parsed = JSON.parse(errText) as { error?: string };
+              if (parsed?.error) errMsg = parsed.error;
+            } catch {
+              // keep default message
+            }
+            throw new Error(errMsg);
+          }
           setUploadProgress(Math.round(((i + 1) / totalChunks) * 95));
         }
         const done = await apiRequest<{ url: string }>('/api/admin/upload/complete', {
@@ -390,18 +420,34 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
       } else if (attachTo === 'video') {
         setEditingTitle((prev) => ({
           ...prev,
-          videoSources: [{ quality: '1080p HD', url: resultUrl }],
+          videoSources: [{ quality: '1080p HD', url: resultUrl, sizeMb }],
         }));
+      } else if (typeof attachTo === 'object' && attachTo.kind === 'episode') {
+        setEditingTitle((prev) => {
+          const seasons = [...(prev.seasons || [])];
+          const season = seasons[attachTo.seasonIdx];
+          if (!season) return prev;
+          const episodes = [...season.episodes];
+          const ep = episodes[attachTo.epIdx];
+          if (!ep) return prev;
+          episodes[attachTo.epIdx] = {
+            ...ep,
+            videoSources: [{ quality: '1080p HD', url: resultUrl, sizeMb }],
+          };
+          seasons[attachTo.seasonIdx] = { ...season, episodes };
+          return { ...prev, seasons };
+        });
       } else if (attachTo === 'avatar') {
         setNarAvatarUrl(resultUrl);
       }
 
-      setStatusMsg(`Uploaded ${file.name} -> ${resultUrl}`);
+      setStatusMsg(`Uploaded ${labelPrefix}: ${file.name} -> ${resultUrl}`);
       await loadOverview();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Media upload failed.');
     } finally {
       setUploadingFile(false);
+      setActiveUploadKey(null);
       setUploadTargetLabel('');
     }
   };
@@ -854,9 +900,36 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   <label className="mb-1 block text-xs font-medium text-slate-700">Type</label>
                   <select
                     value={editingTitle.type || 'movie'}
-                    onChange={(e) =>
-                      setEditingTitle((p) => ({ ...p, type: e.target.value as 'movie' | 'series' }))
-                    }
+                    onChange={(e) => {
+                      const nextType = e.target.value as 'movie' | 'series';
+                      setEditingTitle((p) => {
+                        if (nextType === 'series' && (!p.seasons || p.seasons.length === 0)) {
+                          return {
+                            ...p,
+                            type: nextType,
+                            seasons: [
+                              {
+                                id: `ssn_${Date.now()}_1`,
+                                seasonNumber: 1,
+                                title: 'Season 1',
+                                episodes: [
+                                  {
+                                    id: `ep_${Date.now()}_1`,
+                                    episodeNumber: 1,
+                                    title: 'Episode 1',
+                                    durationMinutes: 45,
+                                    videoSources: [{ quality: '1080p HD', url: '' }],
+                                    downloadUrl: '',
+                                    bunnyPlayerUrl: '',
+                                  },
+                                ],
+                              },
+                            ],
+                          };
+                        }
+                        return { ...p, type: nextType };
+                      });
+                    }}
                     className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
                   >
                     <option value="movie">Movie</option>
@@ -1176,30 +1249,37 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       title="File size in MB (Data Saver)"
                       className="h-10 w-20 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none"
                     />
-                    <label className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-100">
-                      Local MP4
+                    <label className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#E50914]/30 bg-red-50 px-3.5 text-xs font-semibold text-[#E50914] cursor-pointer hover:bg-red-100 whitespace-nowrap">
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>{data.cloudStatus.connected ? 'Upload Local (R2)' : 'Local MP4'}</span>
                       <input
                         type="file"
                         accept="video/*"
                         className="hidden"
+                        disabled={uploadingFile}
                         onChange={(e) => {
                           const f = e.target.files?.[0];
+                          e.target.value = '';
                           if (f) void handleUploadMedia(f, 'video');
                         }}
                       />
                     </label>
-                    <label className="inline-flex h-10 items-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
-                      MediaFire
-                      <input
-                        type="file"
-                        accept="video/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) void handleUploadToMediaFire(f, 'video');
-                        }}
-                      />
-                    </label>
+                    {data.mediafireStatus?.configured && (
+                      <label className="inline-flex h-10 items-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100 whitespace-nowrap">
+                        MediaFire
+                        <input
+                          type="file"
+                          accept="video/*"
+                          className="hidden"
+                          disabled={uploadingFile}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (f) void handleUploadToMediaFire(f, 'video');
+                          }}
+                        />
+                      </label>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1217,15 +1297,15 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 />
               </div>
 
-              {uploadingFile && (
-                <div className="space-y-1.5 rounded-lg border border-sky-200 bg-sky-50 p-3">
-                  <div className="flex items-center justify-between text-xs font-medium text-sky-900">
-                    <span>{uploadTargetLabel || 'Uploading media...'}</span>
-                    <span className="font-mono font-semibold">{uploadProgress}%</span>
+              {uploadingFile && !activeUploadKey?.startsWith('ep-') && (
+                <div className="space-y-1.5 rounded-lg border border-red-200 bg-red-50 p-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-slate-900">
+                    <span className="truncate pr-2">{uploadTargetLabel || 'Uploading media...'}</span>
+                    <span className="font-mono font-semibold text-[#E50914] tabular-nums">{uploadProgress}%</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-sky-200">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-red-200">
                     <div
-                      className="h-full bg-sky-600 transition-all duration-200"
+                      className="h-full bg-[#E50914] transition-all duration-200"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
@@ -1307,19 +1387,22 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
                       {season.episodes.map((ep, eIdx) => {
                         const hasEpisodeVideo = Boolean(ep.videoSources?.[0]?.url?.trim() || ep.bunnyPlayerUrl?.trim());
+                        const epUploadKey = `ep-${sIdx}-${eIdx}`;
+                        const isUploadingThisEp = uploadingFile && activeUploadKey === epUploadKey;
                         return (
-                          <div key={ep.id} className="space-y-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                          <div key={ep.id} className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3">
                             <div className="flex items-center justify-between gap-2 text-[11px]">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-slate-800">
+                                <span className="font-mono font-bold text-slate-900 tabular-nums">
                                   S{season.seasonNumber} · E{ep.episodeNumber}
                                 </span>
+                                <span className="text-slate-300" aria-hidden="true">·</span>
                                 <span
                                   className={`font-semibold ${
                                     hasEpisodeVideo ? 'text-emerald-700' : 'text-amber-600'
                                   }`}
                                 >
-                                  {hasEpisodeVideo ? 'Stream Ready' : 'Missing Video URL'}
+                                  {hasEpisodeVideo ? 'Video Ready' : 'Needs Video / Link'}
                                 </span>
                               </div>
                               <button
@@ -1349,6 +1432,8 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                                 <span>Delete</span>
                               </button>
                             </div>
+
+                            {/* Row 1: Episode Title & Size (MB) */}
                             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                               <input
                                 type="text"
@@ -1370,42 +1455,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                                   }));
                                 }}
                                 placeholder={`Episode ${ep.episodeNumber} title`}
-                                className="h-9 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
-                              />
-                              <input
-                                type="text"
-                                value={ep.videoSources?.[0]?.url || ''}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setEditingTitle((prev) => ({
-                                    ...prev,
-                                    seasons: (prev.seasons || []).map((s, idx) =>
-                                      idx === sIdx
-                                        ? {
-                                            ...s,
-                                            episodes: s.episodes.map((item, epi) =>
-                                              epi === eIdx
-                                                ? {
-                                                    ...item,
-                                                    videoSources: [
-                                                      {
-                                                        ...(item.videoSources?.[0] || {
-                                                          quality: '1080p HD',
-                                                          url: '',
-                                                        }),
-                                                        url: val,
-                                                      },
-                                                    ],
-                                                  }
-                                                : item
-                                            ),
-                                          }
-                                        : s
-                                    ),
-                                  }));
-                                }}
-                                placeholder="Episode stream URL (YouTube / Google Drive)"
-                                className="h-9 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
+                                className="h-9 sm:col-span-9 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none"
                               />
                               <input
                                 type="number"
@@ -1444,21 +1494,62 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                                     ),
                                   }));
                                 }}
-                                placeholder="MB"
+                                placeholder="Size (MB)"
                                 title="Episode size in MB (Data Saver)"
-                                className="h-9 sm:col-span-1 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900 placeholder:text-slate-400"
+                                className="h-9 sm:col-span-3 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 tabular-nums focus:border-[#E50914] focus:outline-none"
                               />
-                              <label className="inline-flex h-9 sm:col-span-3 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100">
-                                Upload MediaFire
+                            </div>
+
+                            {/* Row 2: Video Link URL + Direct Local Video (R2) Upload */}
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                type="text"
+                                value={ep.videoSources?.[0]?.url || ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditingTitle((prev) => ({
+                                    ...prev,
+                                    seasons: (prev.seasons || []).map((s, idx) =>
+                                      idx === sIdx
+                                        ? {
+                                            ...s,
+                                            episodes: s.episodes.map((item, epi) =>
+                                              epi === eIdx
+                                                ? {
+                                                    ...item,
+                                                    videoSources: [
+                                                      {
+                                                        ...(item.videoSources?.[0] || {
+                                                          quality: '1080p HD',
+                                                          url: '',
+                                                        }),
+                                                        url: val,
+                                                      },
+                                                    ],
+                                                  }
+                                                : item
+                                            ),
+                                          }
+                                        : s
+                                    ),
+                                  }));
+                                }}
+                                placeholder="Video Link (MP4, HLS, YouTube, Drive, R2...)"
+                                className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none"
+                              />
+                              <label className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#E50914] px-3.5 text-xs font-semibold text-white cursor-pointer hover:bg-[#c80812] whitespace-nowrap">
+                                <Upload className="h-3.5 w-3.5" />
+                                <span>{data.cloudStatus.connected ? 'Upload Local (R2)' : 'Upload Local Video'}</span>
                                 <input
                                   type="file"
                                   accept="video/*"
                                   className="hidden"
+                                  disabled={uploadingFile}
                                   onChange={(e) => {
                                     const f = e.target.files?.[0];
                                     e.target.value = '';
                                     if (f) {
-                                      void handleUploadToMediaFire(f, {
+                                      void handleUploadMedia(f, {
                                         kind: 'episode',
                                         seasonIdx: sIdx,
                                         epIdx: eIdx,
@@ -1467,34 +1558,104 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                                   }}
                                 />
                               </label>
+                              {data.mediafireStatus?.configured && (
+                                <label className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 cursor-pointer hover:bg-sky-100 whitespace-nowrap">
+                                  MediaFire
+                                  <input
+                                    type="file"
+                                    accept="video/*"
+                                    className="hidden"
+                                    disabled={uploadingFile}
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      e.target.value = '';
+                                      if (f) {
+                                        void handleUploadToMediaFire(f, {
+                                          kind: 'episode',
+                                          seasonIdx: sIdx,
+                                          epIdx: eIdx,
+                                        });
+                                      }
+                                    }}
+                                  />
+                                </label>
+                              )}
                             </div>
-                            <input
-                              type="text"
-                              value={ep.downloadUrl || ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setEditingTitle((prev) => ({
-                                  ...prev,
-                                  seasons: (prev.seasons || []).map((s, idx) =>
-                                    idx === sIdx
-                                      ? {
-                                          ...s,
-                                          episodes: s.episodes.map((item, epi) =>
-                                            epi === eIdx ? { ...item, downloadUrl: val } : item
-                                          ),
-                                        }
-                                      : s
-                                  ),
-                                }));
-                              }}
-                              placeholder="Episode download URL (paste MediaFire link here)"
-                              className="h-8 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-[11px] text-slate-800 placeholder:text-slate-400"
-                            />
+
+                            {isUploadingThisEp && (
+                              <div className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-2.5">
+                                <div className="flex items-center justify-between text-[11px] font-medium text-slate-900">
+                                  <span className="truncate pr-2">{uploadTargetLabel}</span>
+                                  <span className="font-mono font-semibold text-[#E50914] tabular-nums">
+                                    {uploadProgress}%
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-red-200">
+                                  <div
+                                    className="h-full bg-[#E50914] transition-all duration-200"
+                                    style={{ width: `${uploadProgress}%` }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Row 3: Optional Bunny Player URL & Download Link */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                value={ep.bunnyPlayerUrl || ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditingTitle((prev) => ({
+                                    ...prev,
+                                    seasons: (prev.seasons || []).map((s, idx) =>
+                                      idx === sIdx
+                                        ? {
+                                            ...s,
+                                            episodes: s.episodes.map((item, epi) =>
+                                              epi === eIdx ? { ...item, bunnyPlayerUrl: val } : item
+                                            ),
+                                          }
+                                        : s
+                                    ),
+                                  }));
+                                }}
+                                placeholder="Bunny Player URL (optional embed)"
+                                className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none"
+                              />
+                              <input
+                                type="text"
+                                value={ep.downloadUrl || ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditingTitle((prev) => ({
+                                    ...prev,
+                                    seasons: (prev.seasons || []).map((s, idx) =>
+                                      idx === sIdx
+                                        ? {
+                                            ...s,
+                                            episodes: s.episodes.map((item, epi) =>
+                                              epi === eIdx ? { ...item, downloadUrl: val } : item
+                                            ),
+                                          }
+                                        : s
+                                    ),
+                                  }));
+                                }}
+                                placeholder="Download URL (optional link)"
+                                className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none"
+                              />
+                            </div>
                           </div>
                         );
                       })}
                     </div>
                   ))}
+                  {(!editingTitle.seasons || editingTitle.seasons.length === 0) && (
+                    <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-4 text-center text-xs text-slate-600">
+                      Nta season irimo. Kanda <strong>+ Add Season</strong> hejuru kugira ngo ushyiremo Episodes.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -2203,88 +2364,131 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         )}
 
         {/* TAB 4: USERS & VIP REQUESTS */}
-        {tab === 'users' && (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-            <div className="space-y-3">
-              <h2 className="font-display text-xl font-bold text-slate-900">
-                VIP Requests ({data.vipRequests.length})
-              </h2>
-              {data.vipRequests.length === 0 ? (
-                <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-xs">
-                  No pending VIP requests.
-                </p>
-              ) : (
-                data.vipRequests.map((vr) => (
-                  <div
-                    key={vr.id}
-                    className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
-                  >
-                    <div>
-                      <p className="text-sm font-bold text-slate-900">
-                        {vr.userName} ({vr.plan})
-                      </p>
-                      <p className="text-xs text-slate-600">
-                        Ref: {vr.paymentReference} · Status: {vr.status}
-                      </p>
-                    </div>
-                    {vr.status === 'pending' && (
-                      <div className="flex gap-2">
+        {tab === 'users' && (() => {
+          const activeVipCount = data.users.filter((u) => u.vipStatus === 'active').length;
+          const pendingRequestsCount = data.vipRequests.filter((r) => r.status === 'pending').length;
+          return (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <p className="text-xs font-medium text-slate-500">Total Members</p>
+                  <p className="mt-1 font-display text-2xl font-extrabold text-slate-900 tabular-nums">
+                    {data.users.length}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 shadow-xs">
+                  <p className="text-xs font-medium text-amber-800">Active VIP Members</p>
+                  <p className="mt-1 font-display text-2xl font-extrabold text-amber-950 tabular-nums">
+                    {activeVipCount}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-red-200 bg-red-50/60 p-5 shadow-xs">
+                  <p className="text-xs font-medium text-red-700">Pending VIP Requests</p>
+                  <p className="mt-1 font-display text-2xl font-extrabold text-[#E50914] tabular-nums">
+                    {pendingRequestsCount}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+                <div className="space-y-3">
+                  <h2 className="font-display text-xl font-bold text-slate-900">
+                    VIP Requests ({data.vipRequests.length})
+                  </h2>
+                  {data.vipRequests.length === 0 ? (
+                    <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-xs">
+                      No pending VIP requests.
+                    </p>
+                  ) : (
+                    data.vipRequests.map((vr) => (
+                      <div
+                        key={vr.id}
+                        className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900">
+                            {vr.userName} · <span className="capitalize">{vr.plan}</span>
+                          </p>
+                          <p className="text-xs text-slate-600 font-mono tabular-nums break-all">
+                            Ref: {vr.paymentReference} · Status: {vr.status}
+                          </p>
+                        </div>
+                        {vr.status === 'pending' && (
+                          <div className="flex gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void apiRequest(`/api/admin/vip-requests/${vr.id}/resolve`, {
+                                  method: 'POST',
+                                  body: JSON.stringify({ action: 'approve' }),
+                                }).then(() => loadOverview())
+                              }
+                              className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              <span>Approve</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void apiRequest(`/api/admin/vip-requests/${vr.id}/resolve`, {
+                                  method: 'POST',
+                                  body: JSON.stringify({ action: 'reject' }),
+                                }).then(() => loadOverview())
+                              }
+                              className="inline-flex h-8 items-center rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <h2 className="font-display text-xl font-bold text-slate-900">
+                    Registered Accounts ({data.users.length})
+                  </h2>
+                  {data.users.map((u) => (
+                    <div
+                      key={u.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">{u.name}</p>
+                        <p className="text-xs text-slate-600 break-all">
+                          {u.email} · {u.role} · VIP: {u.vipStatus} · {u.status}
+                        </p>
+                      </div>
+                      <div className="flex gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() =>
-                            void apiRequest(`/api/admin/vip-requests/${vr.id}/resolve`, {
-                              method: 'POST',
-                              body: JSON.stringify({ action: 'approve' }),
+                            void apiRequest(`/api/admin/users/${u.id}`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({
+                                vipStatus: u.vipStatus === 'active' ? 'none' : 'active',
+                              }),
                             }).then(() => loadOverview())
                           }
-                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                          className={`h-8 rounded-lg px-3 text-xs font-semibold cursor-pointer transition-colors ${
+                            u.vipStatus === 'active'
+                              ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                              : 'border border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                          }`}
                         >
-                          <Check className="h-3.5 w-3.5" />
-                          <span>Approve</span>
+                          {u.vipStatus === 'active' ? 'Remove VIP' : 'Grant VIP'}
                         </button>
                       </div>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="space-y-3">
-              <h2 className="font-display text-xl font-bold text-slate-900">
-                Registered Accounts ({data.users.length})
-              </h2>
-              {data.users.map((u) => (
-                <div
-                  key={u.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
-                >
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">{u.name}</p>
-                    <p className="text-xs text-slate-600">
-                      {u.email} · {u.role} · VIP: {u.vipStatus} · {u.status}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void apiRequest(`/api/admin/users/${u.id}`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({
-                            vipStatus: u.vipStatus === 'active' ? 'none' : 'active',
-                          }),
-                        }).then(() => loadOverview())
-                      }
-                      className="h-8 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 hover:bg-slate-100 cursor-pointer"
-                    >
-                      Toggle VIP
-                    </button>
-                  </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* TAB 5: SETTINGS & CATALOG MIGRATION */}
         {tab === 'settings' && settingsDraft && (
