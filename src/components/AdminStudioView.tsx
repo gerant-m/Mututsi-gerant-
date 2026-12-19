@@ -1826,192 +1826,46 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         {/* TAB 3: MEDIA & CLOUD STORAGE */}
         {tab === 'uploads' && (
           <div className="space-y-6">
-            {/* MediaFire Cloud Storage Panel */}
+            {/* Primary: Cloudflare R2 Direct Upload */}
             <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <HardDrive className="h-5 w-5 text-sky-600" />
+                  <Cloud className="h-5 w-5 text-[#E50914]" />
                   <div>
                     <h2 className="font-display text-lg font-bold text-slate-900">
-                      MediaFire Cloud Storage (API v1.5)
+                      Cloudflare R2 Direct Upload
                     </h2>
                     <p className="text-xs text-slate-600">
-                      Server-side authenticated uploads, direct stream resolver, and download links.
+                      Upload movies, episodes, posters, and banners directly to Cloudflare R2 — ready to stream immediately.
                     </p>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2">
-                  {(() => {
-                    const mf = mediafireDetailStatus || data.mediafireStatus;
-                    if (!mf || !mf.configured) {
-                      return (
-                        <span className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                          Not Configured
-                        </span>
-                      );
-                    }
-                    if (mf.connected) {
-                      return (
-                        <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                          Connected: {mf.email}
-                        </span>
-                      );
-                    }
-                    return (
-                      <span className="rounded-md border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
-                        Auth Failed
-                      </span>
-                    );
-                  })()}
-                  <button
-                    type="button"
-                    onClick={() => void loadMediaFireStatus()}
-                    disabled={loadingMediaFire}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${loadingMediaFire ? 'animate-spin' : ''}`} />
-                    <span>Refresh</span>
-                  </button>
-                </div>
-              </div>
-
-              {(() => {
-                const mf = mediafireDetailStatus || data.mediafireStatus;
-                if (!mf || !mf.configured) {
-                  return (
-                    <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-                      Configure server environment variables{' '}
-                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_EMAIL</code>,{' '}
-                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_PASSWORD</code>,{' '}
-                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_APP_ID</code>, and{' '}
-                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_API_KEY</code> (optional{' '}
-                      <code className="font-mono font-semibold text-amber-950">MEDIAFIRE_FOLDER_KEY</code>) to connect
-                      MediaFire storage securely on the server, or paste MediaFire share links directly in Catalog Download URL.
-                    </div>
-                  );
-                }
-                if (mf.error) {
-                  return (
-                    <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
-                      MediaFire API error: {mf.error}
-                    </div>
-                  );
-                }
-                if (mf.connected) {
-                  return (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
-                      <div>
-                        <p className="text-slate-500">Account</p>
-                        <p className="font-semibold text-slate-900">{mf.displayName || mf.email}</p>
-                      </div>
-                      <div>
-                        <p className="text-slate-500">Storage Used</p>
-                        <p className="font-semibold text-slate-900 tabular-nums">
-                          {formatBytes(mf.usedStorageBytes || 0)}
-                          {mf.storageLimitBytes ? ` / ${formatBytes(mf.storageLimitBytes)}` : ''}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-slate-500">Plan Tier</p>
-                        <p className="font-semibold text-slate-900">
-                          {mf.isPremium ? 'Premium (Direct Links Enabled)' : 'Standard Account'}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                }
-                return null;
-              })()}
-
-              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-sky-300 bg-sky-50/60 p-6 text-center hover:border-sky-500 cursor-pointer">
-                <Upload className="h-6 w-6 text-sky-600" />
-                <span className="mt-2 text-sm font-semibold text-slate-900">
-                  Upload Movie, Episode, or Poster to MediaFire
-                </span>
-                <span className="mt-1 text-xs text-slate-600">
-                  MP4, WebM, MOV, JPG, PNG, WebP (up to 250 MB). Automatically extracts QuickKey &
-                  links.
-                </span>
-                <input
-                  type="file"
-                  accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void handleUploadToMediaFire(f, 'standalone');
-                  }}
-                />
-              </label>
-
-              {uploadingFile && (
-                <div className="space-y-1.5 rounded-lg border border-sky-200 bg-sky-50 p-3">
-                  <div className="flex items-center justify-between text-xs font-medium text-sky-900">
-                    <span>{uploadTargetLabel || 'Uploading...'}</span>
-                    <span className="font-mono font-semibold">{uploadProgress}%</span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-sky-200">
-                    <div
-                      className="h-full bg-sky-600 transition-all duration-200"
-                      style={{ width: `${uploadProgress}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {lastMediaFireUpload && (
-                <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs space-y-1.5">
-                  <p className="font-semibold text-emerald-900">
-                    Uploaded to MediaFire: {lastMediaFireUpload.record.originalName} (
-                    {formatBytes(lastMediaFireUpload.record.sizeBytes)})
-                  </p>
-                  <p className="font-mono text-slate-700">
-                    QuickKey: {lastMediaFireUpload.quickKey} · Status:{' '}
-                    {lastMediaFireUpload.directStreamingSupported
-                      ? 'Direct Stream + Download Ready'
-                      : 'Download Link Only (Direct Stream Unavailable on Account/Link)'}
-                  </p>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => applyMediaRecordToEditingTitle(lastMediaFireUpload.record)}
-                      className="h-8 rounded-lg bg-[#E50914] px-3 text-xs font-semibold text-white cursor-pointer hover:bg-[#c80812]"
-                    >
-                      Attach to Catalog Editor
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Fallback Local / S3 / R2 Storage */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Cloud className="h-5 w-5 text-[#E50914]" />
-                  <h2 className="font-display text-lg font-bold text-slate-900">
-                    Local Fallback & Optional S3 / Backblaze B2 / Cloudflare R2
-                  </h2>
-                </div>
-                <span className="text-xs font-semibold text-slate-600">
+                <span
+                  className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${
+                    data.cloudStatus.connected
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                      : 'border-slate-300 bg-slate-50 text-slate-700'
+                  }`}
+                >
                   {data.cloudStatus.connected
                     ? `Connected: ${data.cloudStatus.bucket}`
                     : 'Local Server Storage (data/uploads)'}
                 </span>
               </div>
+
               {data.cloudStatus.error && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                   {data.cloudStatus.error}
                 </p>
               )}
 
-              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center hover:border-[#E50914] cursor-pointer">
+              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-red-300 bg-red-50/40 p-8 text-center hover:border-[#E50914] transition-colors cursor-pointer">
                 <Upload className="h-7 w-7 text-[#E50914]" />
                 <span className="mt-2 text-sm font-semibold text-slate-900">
-                  Click to upload MP4 video or Poster image directly to KEGAFILMS server
+                  Click to upload MP4 movie, Episode, or Poster directly to R2
                 </span>
                 <span className="mt-1 text-xs text-slate-600">
-                  Large MP4 files upload in chunks automatically.
+                  Large MP4 files split into 8 MB chunks automatically and play immediately after upload.
                 </span>
                 <input
                   type="file"
@@ -2023,7 +1877,147 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   }}
                 />
               </label>
+
+              {uploadingFile && (
+                <div className="space-y-1.5 rounded-lg border border-red-200 bg-red-50 p-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-slate-900">
+                    <span className="truncate pr-2">{uploadTargetLabel || 'Uploading to R2...'}</span>
+                    <span className="font-mono font-semibold text-[#E50914]">{uploadProgress}%</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-red-200">
+                    <div
+                      className="h-full bg-[#E50914] transition-all duration-200"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Optional MediaFire Panel (shown only when configured) */}
+            {(mediafireDetailStatus || data.mediafireStatus)?.configured && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <HardDrive className="h-5 w-5 text-sky-600" />
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-slate-900">
+                        MediaFire Cloud Storage (API v1.5)
+                      </h2>
+                      <p className="text-xs text-slate-600">
+                        Server-side authenticated uploads, direct stream resolver, and download links.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {(() => {
+                      const mf = mediafireDetailStatus || data.mediafireStatus;
+                      if (mf?.connected) {
+                        return (
+                          <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                            Connected: {mf.email}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="rounded-md border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
+                          Auth Failed
+                        </span>
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      onClick={() => void loadMediaFireStatus()}
+                      disabled={loadingMediaFire}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loadingMediaFire ? 'animate-spin' : ''}`} />
+                      <span>Refresh</span>
+                    </button>
+                  </div>
+                </div>
+
+                {(() => {
+                  const mf = mediafireDetailStatus || data.mediafireStatus;
+                  if (mf?.error) {
+                    return (
+                      <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
+                        MediaFire API error: {mf.error}
+                      </div>
+                    );
+                  }
+                  if (mf?.connected) {
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                        <div>
+                          <p className="text-slate-500">Account</p>
+                          <p className="font-semibold text-slate-900">{mf.displayName || mf.email}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500">Storage Used</p>
+                          <p className="font-semibold text-slate-900 tabular-nums">
+                            {formatBytes(mf.usedStorageBytes || 0)}
+                            {mf.storageLimitBytes ? ` / ${formatBytes(mf.storageLimitBytes)}` : ''}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500">Plan Tier</p>
+                          <p className="font-semibold text-slate-900">
+                            {mf.isPremium ? 'Premium (Direct Links Enabled)' : 'Standard Account'}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
+
+                <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-sky-300 bg-sky-50/60 p-6 text-center hover:border-sky-500 cursor-pointer">
+                  <Upload className="h-6 w-6 text-sky-600" />
+                  <span className="mt-2 text-sm font-semibold text-slate-900">
+                    Upload Movie, Episode, or Poster to MediaFire
+                  </span>
+                  <span className="mt-1 text-xs text-slate-600">
+                    MP4, WebM, MOV, JPG, PNG, WebP (up to 250 MB). Automatically extracts QuickKey &
+                    links.
+                  </span>
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleUploadToMediaFire(f, 'standalone');
+                    }}
+                  />
+                </label>
+
+                {lastMediaFireUpload && (
+                  <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs space-y-1.5">
+                    <p className="font-semibold text-emerald-900">
+                      Uploaded to MediaFire: {lastMediaFireUpload.record.originalName} (
+                      {formatBytes(lastMediaFireUpload.record.sizeBytes)})
+                    </p>
+                    <p className="font-mono text-slate-700">
+                      QuickKey: {lastMediaFireUpload.quickKey} · Status:{' '}
+                      {lastMediaFireUpload.directStreamingSupported
+                        ? 'Direct Stream + Download Ready'
+                        : 'Download Link Only (Direct Stream Unavailable on Account/Link)'}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => applyMediaRecordToEditingTitle(lastMediaFireUpload.record)}
+                        className="h-8 rounded-lg bg-[#E50914] px-3 text-xs font-semibold text-white cursor-pointer hover:bg-[#c80812]"
+                      >
+                        Attach to Catalog Editor
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* MediaFire Remote Folder Contents */}
             {remoteMediaFireFiles.length > 0 && (
