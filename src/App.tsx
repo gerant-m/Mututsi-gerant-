@@ -6,6 +6,7 @@ import { AppInstallPrompt } from './components/AppInstallPrompt';
 import { CategoryBrowseBar } from './components/CategoryBrowseBar';
 import { ComingSoonRail } from './components/ComingSoonRail';
 import { Footer } from './components/Footer';
+import { GlobalUploadDock } from './components/GlobalUploadDock';
 import { HeroBanner } from './components/HeroBanner';
 import { HomeCinemaShowcase } from './components/HomeCinemaShowcase';
 import { BuyMeCoffeeView } from './components/BuyMeCoffeeView';
@@ -763,6 +764,10 @@ export function App() {
             onNavigate={handleNavigate}
           />
         )}
+        <GlobalUploadDock
+          onOpenAdmin={() => handleNavigate('admin')}
+          isAdminView={activeView === 'admin'}
+        />
         <AppInstallPrompt />
         <OfflineIndicator />
       </div>

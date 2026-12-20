@@ -1,0 +1,222 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  Bell,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Loader2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useUploadManager } from '../context/UploadManagerContext';
+
+interface GlobalUploadDockProps {
+  onOpenAdmin: () => void;
+  isAdminView: boolean;
+}
+
+export const GlobalUploadDock: React.FC<GlobalUploadDockProps> = ({
+  onOpenAdmin,
+  isAdminView,
+}) => {
+  const {
+    jobs,
+    activeJob,
+    notificationPermission,
+    requestNotificationPermission,
+    dismissJob,
+    clearFinishedJobs,
+  } = useUploadManager();
+  const [expanded, setExpanded] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  if (jobs.length === 0) return null;
+  // When Admin Studio is open and there's no expanded drawer, keep the dock compact in the corner only if uploading
+  const headlineJob = activeJob || jobs[0];
+  const hasFinished = jobs.some((j) => j.status !== 'uploading');
+
+  const handleCopy = (id: string, url: string) => {
+    navigator.clipboard?.writeText(url).catch(() => undefined);
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId((p) => (p === id ? null : p)), 1800);
+  };
+
+  return (
+    <aside
+      aria-label="Background uploads"
+      className={`fixed z-40 left-3 right-3 sm:left-auto sm:right-5 sm:w-[360px] ${
+        isAdminView
+          ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5'
+          : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5'
+      }`}
+    >
+      <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#0E0E12]/95 text-zinc-100 shadow-2xl backdrop-blur-xl">
+        {/* Compact Header Row */}
+        <div
+          onClick={() => setExpanded((v) => !v)}
+          className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 cursor-pointer hover:bg-white/[0.03] transition-colors"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            {activeJob ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#E50914]" aria-hidden="true" />
+            ) : headlineJob.status === 'completed' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+            )}
+
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold text-white">
+                {activeJob
+                  ? `${activeJob.labelPrefix}: ${activeJob.fileName}`
+                  : headlineJob.status === 'completed'
+                    ? `Uploaded: ${headlineJob.fileName}`
+                    : `Failed: ${headlineJob.fileName}`}
+              </p>
+              <p className="truncate font-mono text-[10px] text-zinc-400 tabular-nums">
+                {headlineJob.statsText}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {activeJob && (
+              <span className="font-mono text-xs font-bold text-[#E50914] tabular-nums">
+                {activeJob.percent}%
+              </span>
+            )}
+            {expanded ? (
+              <ChevronDown className="h-4 w-4 text-zinc-400" aria-hidden="true" />
+            ) : (
+              <ChevronUp className="h-4 w-4 text-zinc-400" aria-hidden="true" />
+            )}
+          </div>
+        </div>
+
+        {/* Thin Progress Bar */}
+        {activeJob && (
+          <div className="h-1 w-full bg-white/10">
+            <div
+              className="h-full bg-[#E50914] transition-all duration-150"
+              style={{ width: `${activeJob.percent}%` }}
+            />
+          </div>
+        )}
+
+        {/* Expanded Job List */}
+        {expanded && (
+          <div className="border-t border-white/[0.08] p-3 space-y-2.5 max-h-64 overflow-y-auto">
+            {notificationPermission === 'default' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void requestNotificationPermission();
+                }}
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+              >
+                <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Turn on phone notifications</span>
+              </button>
+            )}
+
+            <div className="space-y-2">
+              {jobs.map((job) => (
+                <div
+                  key={job.id}
+                  className="rounded-xl border border-white/[0.08] bg-black/35 p-2.5 space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[11px] font-semibold text-white">
+                        {job.labelPrefix}: {job.fileName}
+                      </p>
+                      <p className="font-mono text-[10px] text-zinc-400 tabular-nums">
+                        {job.statsText}
+                      </p>
+                      {job.error && (
+                        <p className="text-[10px] text-rose-400 leading-snug mt-0.5">{job.error}</p>
+                      )}
+                    </div>
+                    {job.status !== 'uploading' && (
+                      <button
+                        type="button"
+                        onClick={() => dismissJob(job.id)}
+                        aria-label="Dismiss upload"
+                        className="text-zinc-500 hover:text-white cursor-pointer shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  {job.status === 'uploading' && (
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full bg-[#E50914] transition-all duration-150"
+                        style={{ width: `${job.percent}%` }}
+                      />
+                    </div>
+                  )}
+
+                  {job.status === 'completed' && job.url && (
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(job.id, job.url!)}
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2 text-[10px] font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                      >
+                        {copiedId === job.id ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                            <span className="text-emerald-400">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" aria-hidden="true" />
+                            <span>Copy Video URL</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
+              {!isAdminView ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpanded(false);
+                    onOpenAdmin();
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E50914] hover:underline cursor-pointer"
+                >
+                  <Upload className="h-3 w-3" aria-hidden="true" />
+                  <span>Open Admin Studio</span>
+                </button>
+              ) : (
+                <span className="text-[10px] text-zinc-500">Keep tab minimized while uploading</span>
+              )}
+
+              {hasFinished && (
+                <button
+                  type="button"
+                  onClick={clearFinishedJobs}
+                  className="text-[11px] font-semibold text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  Clear done
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+};

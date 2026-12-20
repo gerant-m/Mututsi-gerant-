@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Bell,
   Check,
   Cloud,
+  Copy,
   Database,
   Download,
   ExternalLink,
@@ -16,6 +18,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
+import { useUploadManager } from '../context/UploadManagerContext';
 import { apiRequest, getAuthToken, resolveApiUrl } from '../lib/api';
 import type {
   MediaFileRecord,
@@ -156,12 +159,27 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings | null>(null);
   const [importJsonText, setImportJsonText] = useState('');
 
-  // Upload State
-  const [uploadingFile, setUploadingFile] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadTargetLabel, setUploadTargetLabel] = useState('');
-  const [uploadStatsText, setUploadStatsText] = useState('');
-  const [activeUploadKey, setActiveUploadKey] = useState<string | null>(null);
+  // Global Background Upload Manager State (persists across tabs/pages)
+  const {
+    jobs: uploadJobs,
+    activeJob,
+    isUploading: r2Uploading,
+    notificationPermission,
+    requestNotificationPermission,
+    startUpload,
+    clearFinishedJobs,
+  } = useUploadManager();
+  const [mfUploading, setMfUploading] = useState(false);
+  const [mfProgress, setMfProgress] = useState(0);
+  const [mfLabel, setMfLabel] = useState('');
+  const uploadingFile = r2Uploading || mfUploading;
+  const uploadProgress = activeJob ? activeJob.percent : mfProgress;
+  const uploadTargetLabel = activeJob
+    ? `Uploading ${activeJob.labelPrefix}: ${activeJob.fileName}`
+    : mfLabel;
+  const uploadStatsText = activeJob?.statsText ?? '';
+  const activeUploadKey = activeJob?.uploadKey ?? null;
+  const [copiedUploadId, setCopiedUploadId] = useState<string | null>(null);
 
   // MediaFire Management State
   const [remoteMediaFireFiles, setRemoteMediaFireFiles] = useState<MediaFireRemoteFileItem[]>([]);
@@ -242,16 +260,6 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     setNarAvatarPreviewFailed(false);
   }, [narAvatarUrl]);
 
-  useEffect(() => {
-    if (!uploadingFile) return;
-    const warnBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
-  }, [uploadingFile]);
-
   const startEditTitle = (t: TitleItem) => {
     setEditingTitle({
       ...t,
@@ -322,32 +330,6 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     await Promise.all([loadOverview(), onCatalogMutated()]);
   };
 
-  const uploadBinaryWithProgress = (
-    url: string,
-    body: Blob,
-    headers: Record<string, string>,
-    onProgress: (loadedBytes: number) => void
-  ): Promise<{ status: number; text: string }> =>
-    new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', url, true);
-      xhr.withCredentials = true;
-      xhr.timeout = 180_000;
-      for (const [k, v] of Object.entries(headers)) {
-        xhr.setRequestHeader(k, v);
-      }
-      xhr.upload.onprogress = (ev) => {
-        if (ev.lengthComputable) onProgress(ev.loaded);
-      };
-      xhr.onload = () => {
-        onProgress(body.size);
-        resolve({ status: xhr.status, text: xhr.responseText || '' });
-      };
-      xhr.onerror = () => reject(new Error('Network connection interrupted during upload.'));
-      xhr.ontimeout = () => reject(new Error('Upload timed out. Check your internet speed and retry.'));
-      xhr.send(body);
-    });
-
   const handleUploadMedia = async (file: File, attachTo?: UploadAttachTarget) => {
     const isEpisodeTarget = typeof attachTo === 'object' && attachTo !== null && attachTo.kind === 'episode';
     const uploadKey: string = isEpisodeTarget
@@ -364,205 +346,49 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
           : attachTo === 'backdrop'
             ? 'Banner'
             : 'Media';
-    const sizeMb = Math.max(1, Math.round(file.size / (1024 * 1024)));
-    const totalMbText = (file.size / (1024 * 1024)).toFixed(1);
-    const startedAt = Date.now();
 
-    let lastUiTick = 0;
-    const updateByteProgress = (uploadedBytes: number, capPct = 97) => {
-      const now = Date.now();
-      if (uploadedBytes < file.size && now - lastUiTick < 150) return;
-      lastUiTick = now;
-      const clamped = Math.min(file.size, Math.max(0, uploadedBytes));
-      const pct = file.size > 0 ? Math.min(capPct, Math.round((clamped / file.size) * capPct)) : 0;
-      const elapsedSec = Math.max(0.2, (now - startedAt) / 1000);
-      const speedMbps = clamped / (1024 * 1024) / elapsedSec;
-      const doneMb = (clamped / (1024 * 1024)).toFixed(1);
-      setUploadProgress(pct);
-      setUploadStatsText(`${doneMb} / ${totalMbText} MB · ${speedMbps.toFixed(1)} MB/s`);
-    };
-
-    // Keep mobile screen awake while uploading large videos
-    let wakeLockSentinel: { release: () => Promise<void> } | null = null;
-    try {
-      const nav = navigator as Navigator & {
-        wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
-      };
-      if (nav.wakeLock?.request) {
-        wakeLockSentinel = await nav.wakeLock.request('screen');
-      }
-    } catch {
-      // wake lock optional
-    }
-
-    setUploadingFile(true);
-    setActiveUploadKey(uploadKey);
-    setUploadTargetLabel(`Uploading ${labelPrefix}: ${file.name}`);
-    setUploadStatsText(`0.0 / ${totalMbText} MB`);
-    setUploadProgress(0);
     setErrorMsg(null);
     setStatusMsg(null);
 
-    try {
-      // 5 MiB exact minimum required by Cloudflare R2 multipart upload
-      const chunkSize = 5 * 1024 * 1024;
-      let resultUrl = '';
-      const token = getAuthToken();
-
-      if (file.size <= chunkSize) {
-        const headers: Record<string, string> = {
-          'Content-Type': file.type || 'application/octet-stream',
-          'X-File-Name': encodeURIComponent(file.name),
-          'X-Requested-With': 'KEGAFILMS',
-        };
-        if (token) headers.Authorization = `Bearer ${token}`;
-
-        const res = await uploadBinaryWithProgress(
-          resolveApiUrl('/api/admin/upload'),
-          file,
-          headers,
-          (loaded) => updateByteProgress(loaded, 98)
-        );
-        let json: { url?: string; error?: string } = {};
-        try {
-          json = JSON.parse(res.text || '{}') as { url?: string; error?: string };
-        } catch {
-          json = {};
-        }
-        if (res.status < 200 || res.status >= 300 || !json.url) {
-          throw new Error(json.error || `Upload failed (${res.status}).`);
-        }
-        resultUrl = json.url;
-        setUploadProgress(100);
-        setUploadStatsText(`${totalMbText} / ${totalMbText} MB · Done`);
-      } else {
-        const init = await apiRequest<{ uploadId: string }>('/api/admin/upload/init', {
-          method: 'POST',
-          body: JSON.stringify({ mimeType: file.type || 'video/mp4', fileName: file.name }),
-        });
-
-        const totalChunks = Math.ceil(file.size / chunkSize);
-        const chunkLoaded = new Array<number>(totalChunks).fill(0);
-        const recalcProgress = () => {
-          let sum = 0;
-          for (let k = 0; k < totalChunks; k++) sum += chunkLoaded[k];
-          updateByteProgress(sum, 96);
-        };
-
-        const uploadOneChunk = async (chunkIndex: number) => {
-          const slice = file.slice(chunkIndex * chunkSize, (chunkIndex + 1) * chunkSize);
-          const chunkHeaders: Record<string, string> = {
-            'Content-Type': 'application/octet-stream',
-            'X-Upload-Id': init.uploadId,
-            'X-Chunk-Index': String(chunkIndex),
-            'X-Requested-With': 'KEGAFILMS',
-          };
-          if (token) chunkHeaders.Authorization = `Bearer ${token}`;
-
-          let lastErr: Error | null = null;
-          for (let attempt = 1; attempt <= 3; attempt++) {
-            try {
-              chunkLoaded[chunkIndex] = 0;
-              const res = await uploadBinaryWithProgress(
-                resolveApiUrl('/api/admin/upload/chunk'),
-                slice,
-                chunkHeaders,
-                (loaded) => {
-                  chunkLoaded[chunkIndex] = Math.min(slice.size, loaded);
-                  recalcProgress();
-                }
-              );
-              if (res.status < 200 || res.status >= 300) {
-                let errMsg = `Chunk ${chunkIndex + 1}/${totalChunks} failed (${res.status}).`;
-                try {
-                  const parsed = JSON.parse(res.text || '{}') as { error?: string };
-                  if (parsed?.error) errMsg = parsed.error;
-                } catch {
-                  // keep default message
-                }
-                throw new Error(errMsg);
-              }
-              chunkLoaded[chunkIndex] = slice.size;
-              recalcProgress();
-              return;
-            } catch (err) {
-              lastErr = err instanceof Error ? err : new Error('Chunk upload failed.');
-              if (attempt < 3) {
-                await new Promise((r) => setTimeout(r, 800 * attempt));
-              }
-            }
-          }
-          throw lastErr || new Error(`Chunk ${chunkIndex + 1} failed after 3 attempts.`);
-        };
-
-        // Upload up to 3 chunks in parallel for faster speed on mobile/broadband
-        const concurrency = Math.min(3, totalChunks);
-        let nextIdx = 0;
-        const worker = async () => {
-          while (nextIdx < totalChunks) {
-            const idx = nextIdx++;
-            await uploadOneChunk(idx);
-          }
-        };
-        await Promise.all(Array.from({ length: concurrency }, () => worker()));
-
-        setUploadProgress(98);
-        setUploadStatsText('Finalizing video on R2...');
-        const done = await apiRequest<{ url: string }>('/api/admin/upload/complete', {
-          method: 'POST',
-          body: JSON.stringify({
-            uploadId: init.uploadId,
-            totalChunks,
-            fileName: file.name,
-            mimeType: file.type || 'video/mp4',
-          }),
-        });
-        resultUrl = done.url;
-        setUploadProgress(100);
-        setUploadStatsText(`${totalMbText} / ${totalMbText} MB · Done`);
-      }
-
-      if (attachTo === 'poster') {
-        setEditingTitle((prev) => ({ ...prev, posterUrl: resultUrl }));
-      } else if (attachTo === 'backdrop') {
-        setEditingTitle((prev) => ({ ...prev, backdropUrl: resultUrl }));
-      } else if (attachTo === 'video') {
-        setEditingTitle((prev) => ({
-          ...prev,
-          videoSources: [{ quality: '1080p HD', url: resultUrl, sizeMb }],
-        }));
-      } else if (typeof attachTo === 'object' && attachTo.kind === 'episode') {
-        setEditingTitle((prev) => {
-          const seasons = [...(prev.seasons || [])];
-          const season = seasons[attachTo.seasonIdx];
-          if (!season) return prev;
-          const episodes = [...season.episodes];
-          const ep = episodes[attachTo.epIdx];
-          if (!ep) return prev;
-          episodes[attachTo.epIdx] = {
-            ...ep,
+    await startUpload(file, {
+      uploadKey,
+      labelPrefix,
+      onSuccess: ({ url: resultUrl, sizeMb, fileName }) => {
+        if (attachTo === 'poster') {
+          setEditingTitle((prev) => ({ ...prev, posterUrl: resultUrl }));
+        } else if (attachTo === 'backdrop') {
+          setEditingTitle((prev) => ({ ...prev, backdropUrl: resultUrl }));
+        } else if (attachTo === 'video') {
+          setEditingTitle((prev) => ({
+            ...prev,
             videoSources: [{ quality: '1080p HD', url: resultUrl, sizeMb }],
-          };
-          seasons[attachTo.seasonIdx] = { ...season, episodes };
-          return { ...prev, seasons };
-        });
-      } else if (attachTo === 'avatar') {
-        setNarAvatarUrl(resultUrl);
-      }
+          }));
+        } else if (typeof attachTo === 'object' && attachTo.kind === 'episode') {
+          setEditingTitle((prev) => {
+            const seasons = [...(prev.seasons || [])];
+            const season = seasons[attachTo.seasonIdx];
+            if (!season) return prev;
+            const episodes = [...season.episodes];
+            const ep = episodes[attachTo.epIdx];
+            if (!ep) return prev;
+            episodes[attachTo.epIdx] = {
+              ...ep,
+              videoSources: [{ quality: '1080p HD', url: resultUrl, sizeMb }],
+            };
+            seasons[attachTo.seasonIdx] = { ...season, episodes };
+            return { ...prev, seasons };
+          });
+        } else if (attachTo === 'avatar') {
+          setNarAvatarUrl(resultUrl);
+        }
 
-      setStatusMsg(`Uploaded ${labelPrefix}: ${file.name} -> ${resultUrl}`);
-      await loadOverview();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Media upload failed.');
-    } finally {
-      if (wakeLockSentinel) {
-        void wakeLockSentinel.release().catch(() => {});
-      }
-      setUploadingFile(false);
-      setActiveUploadKey(null);
-      setUploadTargetLabel('');
-      setUploadStatsText('');
-    }
+        setStatusMsg(`Uploaded ${labelPrefix}: ${fileName} -> ${resultUrl}`);
+        void loadOverview();
+      },
+      onError: (message) => {
+        setErrorMsg(message);
+      },
+    });
   };
 
   const inferSupportedMimeType = (file: File): string | null => {
@@ -604,9 +430,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
       return;
     }
 
-    setUploadingFile(true);
-    setUploadProgress(0);
-    setUploadTargetLabel(`Uploading ${file.name} to MediaFire...`);
+    setMfUploading(true);
+    setMfProgress(0);
+    setMfLabel(`Uploading ${file.name} to MediaFire...`);
     setErrorMsg(null);
     setStatusMsg(null);
 
@@ -626,9 +452,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         xhr.upload.onprogress = (ev) => {
           if (ev.lengthComputable && ev.total > 0) {
             const pct = Math.min(92, Math.round((ev.loaded / ev.total) * 92));
-            setUploadProgress(pct);
+            setMfProgress(pct);
             if (pct >= 92) {
-              setUploadTargetLabel(`Finalizing ${file.name} on MediaFire...`);
+              setMfLabel(`Finalizing ${file.name} on MediaFire...`);
             }
           }
         };
@@ -652,7 +478,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         xhr.send(file);
       });
 
-      setUploadProgress(100);
+      setMfProgress(100);
       setLastMediaFireUpload(result);
 
       const resolvedPlayUrl = result.streamUrl || result.url || result.normalDownloadUrl;
@@ -706,8 +532,8 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'MediaFire upload failed.');
     } finally {
-      setUploadingFile(false);
-      setUploadTargetLabel('');
+      setMfUploading(false);
+      setMfLabel('');
     }
   };
 
@@ -2360,6 +2186,108 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   {uploadStatsText && (
                     <p className="font-mono text-[11px] text-slate-600 tabular-nums">{uploadStatsText}</p>
                   )}
+                </div>
+              )}
+
+              {/* Phone Notification Alert Toggle & Persistent Upload Queue */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-xs text-slate-700 min-w-0">
+                  <Bell className="h-4 w-4 text-amber-600 shrink-0" aria-hidden="true" />
+                  <span className="font-medium">
+                    {notificationPermission === 'granted'
+                      ? 'Phone alerts ON — you will get notified when uploads finish.'
+                      : notificationPermission === 'denied'
+                        ? 'Phone notifications are blocked in browser settings.'
+                        : 'Enable phone notifications to see upload progress when you switch apps.'}
+                  </span>
+                </div>
+                {notificationPermission === 'default' && (
+                  <button
+                    type="button"
+                    onClick={() => void requestNotificationPermission()}
+                    className="h-8 shrink-0 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                  >
+                    Enable Alerts
+                  </button>
+                )}
+              </div>
+
+              {uploadJobs.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-900 uppercase">
+                      Background &amp; Recent Uploads ({uploadJobs.length})
+                    </p>
+                    {uploadJobs.some((j) => j.status !== 'uploading') && (
+                      <button
+                        type="button"
+                        onClick={clearFinishedJobs}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+                      >
+                        Clear Done
+                      </button>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    {uploadJobs.map((job) => (
+                      <div
+                        key={job.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-slate-900 truncate">
+                            {job.labelPrefix}: {job.fileName}
+                          </p>
+                          <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+                            {job.status === 'uploading'
+                              ? `${job.percent}% · ${job.statsText}`
+                              : job.status === 'completed'
+                                ? `Completed · ${job.statsText}`
+                                : job.error || job.statsText}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              job.status === 'completed'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : job.status === 'uploading'
+                                  ? 'bg-red-100 text-red-700'
+                                  : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {job.status}
+                          </span>
+                          {job.status === 'completed' && job.url && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(job.url!).catch(() => {});
+                                setCopiedUploadId(job.id);
+                                window.setTimeout(
+                                  () => setCopiedUploadId((p) => (p === job.id ? null : p)),
+                                  1800
+                                );
+                              }}
+                              className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            >
+                              {copiedUploadId === job.id ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" aria-hidden="true" />
+                                  <span>Copy Link</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
