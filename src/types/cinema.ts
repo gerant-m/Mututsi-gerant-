@@ -44,6 +44,9 @@ export interface TitleItem {
   genres: string[];
   audioType?: string;
   narratorId?: string;
+  director?: string;
+  cast?: CastMember[];
+  crew?: CrewMember[];
   synopsis: string;
   seoTitle?: string;
   seoDescription?: string;
@@ -70,6 +73,18 @@ export interface TitleItem {
   skipIntroSeconds?: number;
   skipRecapSeconds?: number;
   addedAt: string;
+}
+
+export interface CastMember {
+  name: string;
+  character?: string;
+  photoUrl?: string;
+}
+
+export interface CrewMember {
+  name: string;
+  role?: string;
+  photoUrl?: string;
 }
 
 export interface Narrator {

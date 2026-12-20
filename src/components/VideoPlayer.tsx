@@ -6,6 +6,7 @@ import {
   Maximize,
   Minimize,
   Pause,
+  PictureInPicture2,
   Play,
   RotateCcw,
   RotateCw,
@@ -30,6 +31,7 @@ interface VideoPlayerProps {
   skipIntroSeconds?: number;
   skipRecapSeconds?: number;
   initialTimeSeconds?: number;
+  restartSignal?: number;
   nextEpisodeLabel?: string;
   onAutoNextEpisode?: () => void;
   onProgress?: (currentSeconds: number, durationSeconds: number) => void;
@@ -44,6 +46,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   skipIntroSeconds = 0,
   skipRecapSeconds = 0,
   initialTimeSeconds = 0,
+  restartSignal = 0,
   nextEpisodeLabel,
   onAutoNextEpisode,
   onProgress,
@@ -190,6 +193,53 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
+  useEffect(() => {
+    if (!restartSignal || !videoRef.current) return;
+    videoRef.current.currentTime = 0;
+    setCurrentTime(0);
+    setAutoNextCountdown(null);
+    revealControls();
+    void videoRef.current.play().catch(() => {});
+  }, [restartSignal, revealControls]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (!videoRef.current || parsed.kind === 'iframe' || parsed.kind === 'unavailable') return;
+      if (e.key === ' ' || e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        seekBy(-10);
+        triggerSeekFeedback('left');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        seekBy(10);
+        triggerSeekFeedback('right');
+      } else if (e.key.toLowerCase() === 'm') {
+        const next = !isMuted;
+        setIsMuted(next);
+        videoRef.current.muted = next;
+        revealControls();
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        void toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   const togglePlay = () => {
     const video = videoRef.current;
     if (!video) return;
@@ -279,6 +329,28 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   };
 
+  const canUsePip =
+    typeof document !== 'undefined' &&
+    Boolean((document as Document & { pictureInPictureEnabled?: boolean }).pictureInPictureEnabled);
+
+  const togglePictureInPicture = async () => {
+    const video = videoRef.current;
+    if (!video || !canUsePip) return;
+    try {
+      const doc = document as Document & {
+        pictureInPictureElement?: Element | null;
+        exitPictureInPicture?: () => Promise<void>;
+      };
+      if (doc.pictureInPictureElement) {
+        await doc.exitPictureInPicture?.();
+      } else if ('requestPictureInPicture' in video) {
+        await video.requestPictureInPicture();
+      }
+    } catch {
+      // ignore unsupported PiP error
+    }
+  };
+
   if (parsed.kind === 'unavailable') {
     return (
       <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#0B0B0F] p-6 text-center">
@@ -338,6 +410,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       }}
       className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl select-none"
     >
+      {/* Top In-Frame Title Overlay (auto-hides with controls) */}
+      {!playbackError && (
+        <div
+          className={`pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 via-black/35 to-transparent px-4 pt-3 pb-8 transition-opacity duration-200 ${
+            controlsVisible ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <p className="truncate font-display text-xs sm:text-sm font-semibold text-white/95 drop-shadow">
+            {title}
+          </p>
+        </div>
+      )}
       <video
         ref={videoRef}
         poster={resolvePosterImageSrc(posterUrl) || undefined}
@@ -695,6 +779,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     </option>
                   ))}
                 </select>
+              )}
+
+              {canUsePip && (
+                <button
+                  type="button"
+                  onClick={() => void togglePictureInPicture()}
+                  aria-label="Picture in Picture"
+                  title="Picture in Picture"
+                  className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md hover:bg-white/20 cursor-pointer"
+                >
+                  <PictureInPicture2 className="h-3.5 w-3.5" />
+                </button>
               )}
 
               <button

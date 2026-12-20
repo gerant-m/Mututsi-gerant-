@@ -6,12 +6,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Copy,
   Download,
   Heart,
   Lock,
   MessageSquare,
   Play,
   Reply,
+  RotateCcw,
   Send,
   Share2,
   Star,
@@ -19,10 +21,11 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { CommentItem, Episode, Narrator, PublicUser, TitleItem } from '../types/cinema';
-import { formatDuration } from '../utils/formatters';
-import { deriveMediaFireDownloadUrl, sanitizeMediaUrl } from '../utils/videoUrl';
+import { formatDuration, formatTimeClock } from '../utils/formatters';
+import { deriveMediaFireDownloadUrl, parseVideoUrl, sanitizeMediaUrl } from '../utils/videoUrl';
 import { PosterArtwork } from './PosterArtwork';
 import { TitleCard } from './TitleCard';
+import { TitleCreditsSection } from './TitleCreditsSection';
 import { VideoPlayer } from './VideoPlayer';
 
 interface TitleDetailViewProps {
@@ -77,6 +80,8 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
 
   const [selectedSeasonIdx, setSelectedSeasonIdx] = useState(0);
   const [activeEpisode, setActiveEpisode] = useState<Episode | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [restartSignal, setRestartSignal] = useState(0);
 
   const onRecordViewRef = useRef(onRecordView);
   onRecordViewRef.current = onRecordView;
@@ -179,7 +184,16 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
     ...activeSources.map((s) => s.url),
     activeBunnyUrl,
   ]);
-  const activeDownloadUrl = explicitDownload || derivedDownload;
+  const directStreamDownload = (() => {
+    for (const src of activeSources) {
+      const parsedSrc = parseVideoUrl(src?.url);
+      if (parsedSrc.kind === 'video') {
+        return sanitizeMediaUrl(parsedSrc.streamUrl);
+      }
+    }
+    return '';
+  })();
+  const activeDownloadUrl = explicitDownload || derivedDownload || directStreamDownload;
   const activeSizeMb =
     activeSources.find((s) => typeof s.sizeMb === 'number' && s.sizeMb > 0)?.sizeMb || null;
 
@@ -449,6 +463,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   skipIntroSeconds={activeEpisode?.skipIntroSeconds ?? freshTitle.skipIntroSeconds}
                   skipRecapSeconds={activeEpisode?.skipRecapSeconds ?? freshTitle.skipRecapSeconds}
                   initialTimeSeconds={resumeSeconds}
+                  restartSignal={restartSignal}
                   nextEpisodeLabel={
                     nextPlayableTarget
                       ? `S${nextPlayableTarget.seasonNumber} E${nextPlayableTarget.episode.episodeNumber} · ${nextPlayableTarget.episode.title}`
@@ -498,46 +513,69 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               )}
             </section>
 
-            {/* Compact Watch Info Bar (NO giant vertical poster under the player!) */}
-            <section className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5 sm:p-6 space-y-4">
-              <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 tabular-nums">
-                    <span className="font-semibold text-[#D6B46A]">
-                      {freshTitle.type === 'series' ? 'TV Series' : 'Movie'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{freshTitle.year}</span>
-                    {freshTitle.durationMinutes && freshTitle.type === 'movie' && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{formatDuration(freshTitle.durationMinutes)}</span>
-                      </>
-                    )}
-                    <span aria-hidden="true">·</span>
-                    <span>{(freshTitle.views ?? 0).toLocaleString()} views</span>
+            {/* Complete Watch Info & Controls Bar */}
+            <section className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5 sm:p-6 space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+                <div className="flex items-start gap-4 min-w-0">
+                  <div className="hidden sm:block w-16 shrink-0 aspect-[2/3] overflow-hidden rounded-lg border border-white/10 bg-[#0A0A0D]">
+                    <PosterArtwork
+                      src={freshTitle.posterUrl}
+                      title={freshTitle.title}
+                      artStyle={freshTitle.posterArtStyle}
+                      subtitle={narrator?.name}
+                    />
                   </div>
-                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-                    {freshTitle.title}
-                    {freshTitle.type === 'series' && activeEpisode ? (
-                      <span className="text-zinc-400 font-semibold text-lg sm:text-xl">
-                        {' '}— E{activeEpisode.episodeNumber}: {activeEpisode.title}
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 tabular-nums">
+                      <span className="font-semibold text-[#D6B46A]">
+                        {freshTitle.type === 'series' ? 'TV Series' : 'Movie'}
                       </span>
-                    ) : null}
-                  </h1>
-                  {narrator && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectInterpreter(narrator.id)}
-                      className="text-xs sm:text-sm text-zinc-300 hover:text-white cursor-pointer"
-                    >
-                      Umusobanuzi:{' '}
-                      <span className="font-semibold text-[#D6B46A]">{narrator.name}</span>
-                    </button>
-                  )}
+                      <span aria-hidden="true">·</span>
+                      <span>{freshTitle.year}</span>
+                      {freshTitle.durationMinutes && freshTitle.type === 'movie' && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatDuration(freshTitle.durationMinutes)}</span>
+                        </>
+                      )}
+                      {freshTitle.maturityRating && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{freshTitle.maturityRating}</span>
+                        </>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <span>{(freshTitle.views ?? 0).toLocaleString()} views</span>
+                      {activeSizeMb && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-emerald-300">{activeSizeMb} MB</span>
+                        </>
+                      )}
+                      {freshTitle.accessTier === 'vip' && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-semibold text-[#D6B46A]">VIP</span>
+                        </>
+                      )}
+                    </div>
+                    <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight">
+                      {freshTitle.title}
+                      {freshTitle.type === 'series' && activeEpisode ? (
+                        <span className="text-zinc-400 font-semibold text-lg sm:text-xl">
+                          {' '}— E{activeEpisode.episodeNumber}: {activeEpisode.title}
+                        </span>
+                      ) : null}
+                    </h1>
+                    {Array.isArray(freshTitle.genres) && freshTitle.genres.length > 0 && (
+                      <p className="text-xs text-zinc-400">
+                        {freshTitle.genres.join(' · ')}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
-                {/* Compact Actions */}
+                {/* All Watch Action Controls */}
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
@@ -552,7 +590,25 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     <Heart
                       className={`h-3.5 w-3.5 ${freshTitle.userLiked ? 'fill-[#E50914] text-[#E50914]' : ''}`}
                     />
-                    <span>{freshTitle.likesCount ?? 0}</span>
+                    <span>Kunda ({freshTitle.likesCount ?? 0})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onToggleMyList(freshTitle.id)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                  >
+                    {inMyList ? <Check className="h-3.5 w-3.5 text-[#D6B46A]" /> : <Bookmark className="h-3.5 w-3.5" />}
+                    <span>{inMyList ? 'In My List' : 'My List'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onToggleWatchLater(freshTitle.id)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                  >
+                    <Clock className={`h-3.5 w-3.5 ${inWatchLater ? 'text-[#D6B46A]' : ''}`} />
+                    <span>{inWatchLater ? 'Watch Later' : 'Later'}</span>
                   </button>
 
                   {!isLocked && activeDownloadUrl && (
@@ -573,57 +629,121 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
                   >
                     <Share2 className="h-3.5 w-3.5" />
-                    <span>Share</span>
+                    <span>WhatsApp</span>
                   </a>
 
                   <button
                     type="button"
-                    onClick={() => onToggleMyList(freshTitle.id)}
+                    onClick={() => {
+                      if (!sharePageUrl) return;
+                      void navigator.clipboard?.writeText(sharePageUrl).then(() => {
+                        setCopiedLink(true);
+                        window.setTimeout(() => setCopiedLink(false), 2000);
+                      });
+                    }}
                     className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
                   >
-                    {inMyList ? <Check className="h-3.5 w-3.5 text-[#D6B46A]" /> : <Bookmark className="h-3.5 w-3.5" />}
-                    <span>{inMyList ? 'Saved' : 'Save'}</span>
+                    {copiedLink ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Copy Link</span>
+                      </>
+                    )}
                   </button>
+
+                  {!isLocked && resumeSeconds > 15 && (
+                    <button
+                      type="button"
+                      onClick={() => setRestartSignal((s) => s + 1)}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                      title={`Resume saved at ${formatTimeClock(resumeSeconds)}`}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>0:00</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
               {freshTitle.synopsis && (
-                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-4xl">
+                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-4xl">
                   {freshTitle.synopsis}
                 </p>
               )}
 
-              {/* Star Rating Bar */}
-              <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-white/[0.06]">
-                <span className="text-xs font-medium text-zinc-400">Tanga Inyenyeri:</span>
-                <div className="flex items-center gap-1">
-                  {[1, 2, 3, 4, 5].map((star) => {
-                    const active =
-                      (freshTitle.userRating ?? Math.round(freshTitle.averageRating || 0)) >= star;
-                    return (
-                      <button
-                        key={star}
-                        type="button"
-                        disabled={engagementBusy}
-                        onClick={() => void handleRateTitle(star)}
-                        aria-label={`Rate ${star} stars`}
-                        className="p-1 text-zinc-500 hover:scale-110 transition-transform cursor-pointer"
-                      >
-                        <Star
-                          className={`h-4 w-4 ${
-                            active ? 'fill-[#D6B46A] text-[#D6B46A]' : 'text-zinc-600 hover:text-zinc-300'
-                          }`}
+              {/* Interpreter Card + Star Rating */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-white/[0.07]">
+                {narrator ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectInterpreter(narrator.id)}
+                    className="inline-flex items-center gap-3 text-left group cursor-pointer"
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] font-display text-xs font-bold text-[#D6B46A] overflow-hidden">
+                      {narrator.avatarUrl ? (
+                        <img
+                          src={narrator.avatarUrl}
+                          alt={narrator.name}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
                         />
-                      </button>
-                    );
-                  })}
+                      ) : (
+                        narrator.name.slice(0, 2).toUpperCase()
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-zinc-400">Umusobanuzi</p>
+                      <p className="text-sm font-bold text-white group-hover:text-[#D6B46A] transition-colors truncate">
+                        {narrator.name}
+                        {narrator.handle ? (
+                          <span className="ml-1.5 text-xs font-normal text-zinc-400">
+                            {narrator.handle}
+                          </span>
+                        ) : null}
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-white transition-colors" />
+                  </button>
+                ) : (
+                  <div />
+                )}
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs font-medium text-zinc-400">Tanga Inyenyeri:</span>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((star) => {
+                      const active =
+                        (freshTitle.userRating ?? Math.round(freshTitle.averageRating || 0)) >= star;
+                      return (
+                        <button
+                          key={star}
+                          type="button"
+                          disabled={engagementBusy}
+                          onClick={() => void handleRateTitle(star)}
+                          aria-label={`Rate ${star} stars`}
+                          className="p-1 text-zinc-500 hover:scale-110 transition-transform cursor-pointer"
+                        >
+                          <Star
+                            className={`h-4 w-4 ${
+                              active ? 'fill-[#D6B46A] text-[#D6B46A]' : 'text-zinc-600 hover:text-zinc-300'
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="text-xs text-zinc-400 tabular-nums">
+                    {(freshTitle.ratingCount ?? 0) > 0
+                      ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
+                      : 'Nta nyenyeri ziratangwa'}
+                    {freshTitle.userRating ? ` · Watoye ${freshTitle.userRating}/5` : ''}
+                  </span>
                 </div>
-                <span className="text-xs text-zinc-400 tabular-nums">
-                  {(freshTitle.ratingCount ?? 0) > 0
-                    ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
-                    : 'Nta nyenyeri ziratangwa'}
-                  {freshTitle.userRating ? ` · Watoye ${freshTitle.userRating}/5` : ''}
-                </span>
               </div>
             </section>
           </>
@@ -806,6 +926,9 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
             </div>
           </section>
         )}
+
+        {/* Structured Movie Info (Year, Runtime, Director, Cast) + Cast & Crew Portraits */}
+        <TitleCreditsSection title={freshTitle} narrator={narrator} />
 
         {/* Series Seasons & Episode Navigation */}
         {freshTitle.type === 'series' && (

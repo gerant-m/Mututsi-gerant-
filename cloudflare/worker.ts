@@ -1305,6 +1305,27 @@ async function handleApiRequest(
       genres: Array.isArray(body.genres) && body.genres.length > 0 ? body.genres : ['Action'],
       audioType: body.audioType?.trim() || 'Agasobanuye',
       narratorId: body.narratorId || undefined,
+      director: typeof body.director === 'string' ? body.director.trim() || undefined : undefined,
+      cast: Array.isArray(body.cast)
+        ? body.cast
+            .filter((c: { name?: unknown }) => typeof c?.name === 'string' && c.name.trim())
+            .slice(0, 40)
+            .map((c: { name: string; character?: string; photoUrl?: string }) => ({
+              name: c.name.trim().slice(0, 100),
+              character: typeof c.character === 'string' ? c.character.trim().slice(0, 100) || undefined : undefined,
+              photoUrl: typeof c.photoUrl === 'string' ? c.photoUrl.trim().slice(0, 500) || undefined : undefined,
+            }))
+        : [],
+      crew: Array.isArray(body.crew)
+        ? body.crew
+            .filter((c: { name?: unknown }) => typeof c?.name === 'string' && c.name.trim())
+            .slice(0, 30)
+            .map((c: { name: string; role?: string; photoUrl?: string }) => ({
+              name: c.name.trim().slice(0, 100),
+              role: typeof c.role === 'string' ? c.role.trim().slice(0, 100) || undefined : undefined,
+              photoUrl: typeof c.photoUrl === 'string' ? c.photoUrl.trim().slice(0, 500) || undefined : undefined,
+            }))
+        : [],
       synopsis: body.synopsis?.trim() || '',
       seoTitle: body.seoTitle?.trim() || undefined,
       seoDescription: body.seoDescription?.trim() || undefined,

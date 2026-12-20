@@ -103,6 +103,9 @@ const EMPTY_TITLE: Partial<TitleItem> = {
   genres: ['Action'],
   audioType: 'Agasobanuye',
   narratorId: '',
+  director: '',
+  cast: [],
+  crew: [],
   synopsis: '',
   posterUrl: '',
   backdropUrl: '',
@@ -252,6 +255,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   const startEditTitle = (t: TitleItem) => {
     setEditingTitle({
       ...t,
+      director: t.director || '',
+      cast: Array.isArray(t.cast) ? t.cast.map((c) => ({ ...c })) : [],
+      crew: Array.isArray(t.crew) ? t.crew.map((c) => ({ ...c })) : [],
       videoSources: Array.isArray(t.videoSources)
         ? t.videoSources.map((vs) => ({ ...vs }))
         : [{ quality: '1080p HD', url: '' }],
@@ -1775,6 +1781,187 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Director, Cast & Crew */}
+              <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div>
+                  <h3 className="text-xs font-bold text-slate-800 uppercase">
+                    Director, Cast &amp; Crew (Optional)
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Agaragara kuri paji ya Watch Movie (nka Cast, Crew, Director, Runtime, Year).
+                  </p>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-700">
+                    Director
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTitle.director || ''}
+                    onChange={(e) => setEditingTitle((p) => ({ ...p, director: e.target.value }))}
+                    placeholder="e.g. Oriol Paulo"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#E50914] focus:outline-none"
+                  />
+                </div>
+
+                {/* Cast List */}
+                <div className="space-y-2 border-t border-slate-200 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-800">
+                      Cast ({editingTitle.cast?.length || 0})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingTitle((p) => ({
+                          ...p,
+                          cast: [...(p.cast || []), { name: '', character: '', photoUrl: '' }],
+                        }))
+                      }
+                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Add Cast</span>
+                    </button>
+                  </div>
+                  {(editingTitle.cast || []).map((member, idx) => (
+                    <div key={`cast-${idx}`} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                      <input
+                        type="text"
+                        value={member.name}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEditingTitle((p) => ({
+                            ...p,
+                            cast: (p.cast || []).map((c, i) => (i === idx ? { ...c, name: val } : c)),
+                          }));
+                        }}
+                        placeholder="Actor name"
+                        className="h-8 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                      />
+                      <input
+                        type="text"
+                        value={member.character || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEditingTitle((p) => ({
+                            ...p,
+                            cast: (p.cast || []).map((c, i) => (i === idx ? { ...c, character: val } : c)),
+                          }));
+                        }}
+                        placeholder="Character / role"
+                        className="h-8 sm:col-span-3 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                      />
+                      <input
+                        type="text"
+                        value={member.photoUrl || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEditingTitle((p) => ({
+                            ...p,
+                            cast: (p.cast || []).map((c, i) => (i === idx ? { ...c, photoUrl: val } : c)),
+                          }));
+                        }}
+                        placeholder="Photo URL (optional)"
+                        className="h-8 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Remove cast member"
+                        onClick={() =>
+                          setEditingTitle((p) => ({
+                            ...p,
+                            cast: (p.cast || []).filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="inline-flex h-8 sm:col-span-1 items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Crew List */}
+                <div className="space-y-2 border-t border-slate-200 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-800">
+                      Crew ({editingTitle.crew?.length || 0})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingTitle((p) => ({
+                          ...p,
+                          crew: [...(p.crew || []), { name: '', role: '', photoUrl: '' }],
+                        }))
+                      }
+                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Add Crew</span>
+                    </button>
+                  </div>
+                  {(editingTitle.crew || []).map((member, idx) => (
+                    <div key={`crew-${idx}`} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                      <input
+                        type="text"
+                        value={member.name}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEditingTitle((p) => ({
+                            ...p,
+                            crew: (p.crew || []).map((c, i) => (i === idx ? { ...c, name: val } : c)),
+                          }));
+                        }}
+                        placeholder="Name"
+                        className="h-8 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                      />
+                      <input
+                        type="text"
+                        value={member.role || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEditingTitle((p) => ({
+                            ...p,
+                            crew: (p.crew || []).map((c, i) => (i === idx ? { ...c, role: val } : c)),
+                          }));
+                        }}
+                        placeholder="Job (Director, Writer...)"
+                        className="h-8 sm:col-span-3 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                      />
+                      <input
+                        type="text"
+                        value={member.photoUrl || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEditingTitle((p) => ({
+                            ...p,
+                            crew: (p.crew || []).map((c, i) => (i === idx ? { ...c, photoUrl: val } : c)),
+                          }));
+                        }}
+                        placeholder="Photo URL (optional)"
+                        className="h-8 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Remove crew member"
+                        onClick={() =>
+                          setEditingTitle((p) => ({
+                            ...p,
+                            crew: (p.crew || []).filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="inline-flex h-8 sm:col-span-1 items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
               {/* SEO URL & Player Skip Timings */}
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
