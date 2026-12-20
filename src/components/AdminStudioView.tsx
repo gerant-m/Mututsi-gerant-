@@ -1253,6 +1253,27 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   {uploadStatsText && (
                     <p className="font-mono text-[11px] text-slate-600 tabular-nums">{uploadStatsText}</p>
                   )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-red-200/80 pt-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700">
+                      <Bell className="h-3.5 w-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                      {notificationPermission === 'granted'
+                        ? 'Phone alerts ON — you will see progress & completion alerts.'
+                        : notificationPermission === 'denied'
+                          ? 'Notifications blocked in browser settings (Chrome → Site Settings → Notifications).'
+                          : notificationPermission === 'unsupported'
+                            ? 'This browser does not support phone notifications.'
+                            : 'Turn on phone alerts to track this upload when you switch apps.'}
+                    </span>
+                    {notificationPermission === 'default' && (
+                      <button
+                        type="button"
+                        onClick={() => void requestNotificationPermission()}
+                        className="h-7 shrink-0 rounded-md bg-slate-900 px-2.5 text-[11px] font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                      >
+                        Enable Alerts
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1545,6 +1566,26 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                                     {uploadStatsText}
                                   </p>
                                 )}
+                                {notificationPermission !== 'granted' &&
+                                  notificationPermission !== 'unsupported' && (
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-red-200/80 pt-1.5">
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-700">
+                                        <Bell className="h-3 w-3 text-amber-600 shrink-0" aria-hidden="true" />
+                                        {notificationPermission === 'denied'
+                                          ? 'Alerts blocked in Chrome Site Settings.'
+                                          : 'Enable phone alerts for this upload.'}
+                                      </span>
+                                      {notificationPermission === 'default' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => void requestNotificationPermission()}
+                                          className="h-6 shrink-0 rounded-md bg-slate-900 px-2 text-[10px] font-semibold text-white hover:bg-slate-800 cursor-pointer"
+                                        >
+                                          Enable Alerts
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
                               </div>
                             )}
 

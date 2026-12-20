@@ -27,10 +27,18 @@ export interface StartUploadOptions {
   onError?: (errorMessage: string) => void;
 }
 
+export interface UploadToast {
+  id: string;
+  kind: 'success' | 'error' | 'info';
+  message: string;
+}
+
 interface UploadManagerValue {
   jobs: UploadJob[];
   activeJob: UploadJob | null;
   isUploading: boolean;
+  toast: UploadToast | null;
+  clearToast: () => void;
   notificationPermission: NotificationPermission | 'unsupported';
   requestNotificationPermission: () => Promise<NotificationPermission | 'unsupported'>;
   startUpload: (file: File, options: StartUploadOptions) => Promise<void>;
@@ -82,36 +90,51 @@ function getInitialNotificationPermission(): NotificationPermission | 'unsupport
   return Notification.permission;
 }
 
-async function sendOsNotification(title: string, body: string, tag: string): Promise<void> {
-  if (typeof window === 'undefined' || !('Notification' in window)) return;
-  if (Notification.permission !== 'granted') return;
+async function sendOsNotification(title: string, body: string, tag: string): Promise<boolean> {
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (Notification.permission !== 'granted') return false;
 
-  try {
-    if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg && typeof reg.showNotification === 'function') {
-        await reg.showNotification(title, {
-          body,
-          tag,
-          icon: '/kega-icon.jpg',
-          badge: '/kega-icon.jpg',
-          renotify: true,
-        } as NotificationOptions);
-        return;
+  const opts = {
+    body,
+    tag,
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-192x192.png',
+    renotify: false,
+    silent: false,
+  } as NotificationOptions;
+
+  if ('serviceWorker' in navigator) {
+    try {
+      let reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        // Ensure SW registration exists when VitePWA hasn't registered yet
+        reg = await navigator.serviceWorker.register('/sw.js').catch(() => undefined);
       }
+      if (!reg || !reg.active) {
+        reg = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise<undefined>((r) => window.setTimeout(() => r(undefined), 2500)),
+        ]);
+      }
+      if (reg?.active && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, opts);
+        return true;
+      }
+    } catch {
+      // fall through
     }
-  } catch {
-    // fall through to standard Notification constructor
   }
 
+  // Fallback for desktop browsers only (Android Chrome requires ServiceWorkerRegistration)
   try {
     new Notification(title, {
       body,
       tag,
-      icon: '/kega-icon.jpg',
+      icon: '/pwa-192x192.png',
     });
+    return true;
   } catch {
-    // some mobile webviews disallow direct Notification constructor
+    return false;
   }
 }
 
@@ -162,12 +185,40 @@ function uploadBinaryWithProgress(
 
 export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [jobs, setJobs] = useState<UploadJob[]>(() => readPersistedJobs());
+  const [toast, setToast] = useState<UploadToast | null>(null);
   const [notificationPermission, setNotificationPermission] = useState<
     NotificationPermission | 'unsupported'
   >(() => getInitialNotificationPermission());
 
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const activeCountRef = useRef(0);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((kind: UploadToast['kind'], message: string) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    const id = `t-${Date.now()}`;
+    setToast({ id, kind, message });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev));
+      toastTimerRef.current = null;
+    }, 5500);
+  }, []);
+
+  const clearToast = useCallback(() => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     writePersistedJobs(jobs);
@@ -207,12 +258,17 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  // Re-acquire wake lock when returning to Chrome while an upload is active
+  // Re-acquire wake lock and refresh notification permission when returning to Chrome
   useEffect(() => {
     const onVisibility = () => {
-      if (document.visibilityState === 'visible' && activeCountRef.current > 0) {
-        wakeLockRef.current = null;
-        void acquireWakeLock();
+      if (document.visibilityState === 'visible') {
+        if (typeof window !== 'undefined' && 'Notification' in window) {
+          setNotificationPermission(Notification.permission);
+        }
+        if (activeCountRef.current > 0) {
+          wakeLockRef.current = null;
+          void acquireWakeLock();
+        }
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
@@ -235,25 +291,43 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
   > => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       setNotificationPermission('unsupported');
+      showToast('info', 'Browser yawe ntiyemera phone notifications.');
       return 'unsupported';
     }
     try {
       const result = await Notification.requestPermission();
       setNotificationPermission(result);
       if (result === 'granted') {
-        void sendOsNotification(
-          'KEGAFILMS Upload Alerts Enabled',
-          'You will get a notification at the top of your phone when uploads finish.',
+        const sent = await sendOsNotification(
+          'KEGAFILMS Upload Alerts ON',
+          'Uzajya ubona notification hejuru ya telefone upload iri gukora n’iyo irangiye.',
           'kega-upload-enabled'
+        );
+        showToast(
+          'success',
+          sent
+            ? 'Phone notifications zafunguwe! Reba hejuru ya telefone.'
+            : 'Alerts zafunguwe! Fungura kuri Chrome live site kugira ngo zize hejuru ya telefone.'
+        );
+      } else if (result === 'denied') {
+        showToast(
+          'error',
+          'Notifications zafunzwe na browser. Zifungure muri Chrome Settings → Site Settings → Notifications.'
+        );
+      } else {
+        showToast(
+          'info',
+          'Niba uri muri preview, fungura live website muri Chrome kugira ngo wemere notifications.'
         );
       }
       return result;
     } catch {
       const fallback = Notification.permission;
       setNotificationPermission(fallback);
+      showToast('error', 'Ntibyakunze gufungura notifications muri iyi browser.');
       return fallback;
     }
-  }, []);
+  }, [showToast]);
 
   const updateJob = useCallback((id: string, patch: Partial<UploadJob>) => {
     setJobs((prev) => prev.map((j) => (j.id === id ? { ...j, ...patch } : j)));
@@ -273,7 +347,7 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
       const sizeMb = Math.max(1, Math.round(file.size / (1024 * 1024)));
       const totalMbText = (file.size / (1024 * 1024)).toFixed(1);
       const startedAt = Date.now();
-      let sentHalfwayNotification = false;
+      let lastNotifiedMilestone = 0;
 
       const initialJob: UploadJob = {
         id: jobId,
@@ -292,6 +366,13 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
       activeCountRef.current += 1;
       void acquireWakeLock();
 
+      void sendOsNotification(
+        `KEGAFILMS — Upload Yatangiye`,
+        `${options.labelPrefix}: ${file.name} (${totalMbText} MB). Siga Chrome ifunguye.`,
+        `kega-upload-${jobId}`
+      );
+      showToast('info', `Upload yatangiye: ${file.name} (${totalMbText} MB)`);
+
       let lastUiTick = 0;
       const updateByteProgress = (uploadedBytes: number, capPct = 97) => {
         const now = Date.now();
@@ -309,14 +390,9 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
           statsText: `${doneMb} / ${totalMbText} MB · ${speedMbps.toFixed(1)} MB/s`,
         });
 
-        if (
-          !sentHalfwayNotification &&
-          pct >= 50 &&
-          pct < 95 &&
-          typeof document !== 'undefined' &&
-          document.visibilityState === 'hidden'
-        ) {
-          sentHalfwayNotification = true;
+        const milestone = pct >= 75 ? 75 : pct >= 50 ? 50 : pct >= 25 ? 25 : 0;
+        if (milestone > lastNotifiedMilestone && pct < 98) {
+          lastNotifiedMilestone = milestone;
           void sendOsNotification(
             `KEGAFILMS — Uploading ${pct}%`,
             `${options.labelPrefix}: ${file.name} (${doneMb} / ${totalMbText} MB)`,
@@ -476,6 +552,7 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
           `${options.labelPrefix}: ${file.name} (${totalMbText} MB) yagiye kuri Cloudflare R2.`,
           `kega-upload-${jobId}`
         );
+        showToast('success', `Upload yarangiye: ${file.name} (${totalMbText} MB)`);
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Media upload failed.';
         updateJob(jobId, {
@@ -491,12 +568,13 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
           `${file.name}: ${message}`,
           `kega-upload-${jobId}`
         );
+        showToast('error', `Upload yahagaze: ${message}`);
       } finally {
         activeCountRef.current = Math.max(0, activeCountRef.current - 1);
         void releaseWakeLock();
       }
     },
-    [acquireWakeLock, releaseWakeLock, updateJob]
+    [acquireWakeLock, releaseWakeLock, showToast, updateJob]
   );
 
   const value = useMemo<UploadManagerValue>(
@@ -504,6 +582,8 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
       jobs,
       activeJob,
       isUploading,
+      toast,
+      clearToast,
       notificationPermission,
       requestNotificationPermission,
       startUpload,
@@ -514,6 +594,8 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
       jobs,
       activeJob,
       isUploading,
+      toast,
+      clearToast,
       notificationPermission,
       requestNotificationPermission,
       startUpload,
