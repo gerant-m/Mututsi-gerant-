@@ -157,6 +157,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   const [uploadingFile, setUploadingFile] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadTargetLabel, setUploadTargetLabel] = useState('');
+  const [uploadStatsText, setUploadStatsText] = useState('');
   const [activeUploadKey, setActiveUploadKey] = useState<string | null>(null);
 
   // MediaFire Management State
@@ -239,8 +240,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   }, [narAvatarUrl]);
 
   useEffect(() => {
-    setNarAvatarPreviewFailed(false);
-  }, [narAvatarUrl]);
+    if (!uploadingFile) return;
+    const warnBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [uploadingFile]);
 
   const startEditTitle = (t: TitleItem) => {
     setEditingTitle({
@@ -309,6 +316,32 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     await Promise.all([loadOverview(), onCatalogMutated()]);
   };
 
+  const uploadBinaryWithProgress = (
+    url: string,
+    body: Blob,
+    headers: Record<string, string>,
+    onProgress: (loadedBytes: number) => void
+  ): Promise<{ status: number; text: string }> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      xhr.withCredentials = true;
+      xhr.timeout = 180_000;
+      for (const [k, v] of Object.entries(headers)) {
+        xhr.setRequestHeader(k, v);
+      }
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) onProgress(ev.loaded);
+      };
+      xhr.onload = () => {
+        onProgress(body.size);
+        resolve({ status: xhr.status, text: xhr.responseText || '' });
+      };
+      xhr.onerror = () => reject(new Error('Network connection interrupted during upload.'));
+      xhr.ontimeout = () => reject(new Error('Upload timed out. Check your internet speed and retry.'));
+      xhr.send(body);
+    });
+
   const handleUploadMedia = async (file: File, attachTo?: UploadAttachTarget) => {
     const isEpisodeTarget = typeof attachTo === 'object' && attachTo !== null && attachTo.kind === 'episode';
     const uploadKey: string = isEpisodeTarget
@@ -326,20 +359,51 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
             ? 'Banner'
             : 'Media';
     const sizeMb = Math.max(1, Math.round(file.size / (1024 * 1024)));
+    const totalMbText = (file.size / (1024 * 1024)).toFixed(1);
+    const startedAt = Date.now();
+
+    let lastUiTick = 0;
+    const updateByteProgress = (uploadedBytes: number, capPct = 97) => {
+      const now = Date.now();
+      if (uploadedBytes < file.size && now - lastUiTick < 150) return;
+      lastUiTick = now;
+      const clamped = Math.min(file.size, Math.max(0, uploadedBytes));
+      const pct = file.size > 0 ? Math.min(capPct, Math.round((clamped / file.size) * capPct)) : 0;
+      const elapsedSec = Math.max(0.2, (now - startedAt) / 1000);
+      const speedMbps = clamped / (1024 * 1024) / elapsedSec;
+      const doneMb = (clamped / (1024 * 1024)).toFixed(1);
+      setUploadProgress(pct);
+      setUploadStatsText(`${doneMb} / ${totalMbText} MB · ${speedMbps.toFixed(1)} MB/s`);
+    };
+
+    // Keep mobile screen awake while uploading large videos
+    let wakeLockSentinel: { release: () => Promise<void> } | null = null;
+    try {
+      const nav = navigator as Navigator & {
+        wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+      };
+      if (nav.wakeLock?.request) {
+        wakeLockSentinel = await nav.wakeLock.request('screen');
+      }
+    } catch {
+      // wake lock optional
+    }
 
     setUploadingFile(true);
     setActiveUploadKey(uploadKey);
-    setUploadTargetLabel(`Uploading ${labelPrefix}: ${file.name} (${sizeMb} MB)...`);
+    setUploadTargetLabel(`Uploading ${labelPrefix}: ${file.name}`);
+    setUploadStatsText(`0.0 / ${totalMbText} MB`);
     setUploadProgress(0);
     setErrorMsg(null);
     setStatusMsg(null);
 
     try {
-      const chunkThreshold = 15 * 1024 * 1024;
+      // 5 MiB exact minimum required by Cloudflare R2 multipart upload
+      const chunkSize = 5 * 1024 * 1024;
       let resultUrl = '';
-
       const token = getAuthToken();
-      if (file.size <= chunkThreshold) {
+
+      if (file.size <= chunkSize) {
         const headers: Record<string, string> = {
           'Content-Type': file.type || 'application/octet-stream',
           'X-File-Name': encodeURIComponent(file.name),
@@ -347,59 +411,97 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         };
         if (token) headers.Authorization = `Bearer ${token}`;
 
-        const res = await fetch(resolveApiUrl('/api/admin/upload'), {
-          method: 'POST',
+        const res = await uploadBinaryWithProgress(
+          resolveApiUrl('/api/admin/upload'),
+          file,
           headers,
-          body: file,
-          credentials: 'include',
-        });
-        const rawText = await res.text();
+          (loaded) => updateByteProgress(loaded, 98)
+        );
         let json: { url?: string; error?: string } = {};
         try {
-          json = JSON.parse(rawText || '{}') as { url?: string; error?: string };
+          json = JSON.parse(res.text || '{}') as { url?: string; error?: string };
         } catch {
           json = {};
         }
-        if (!res.ok || !json.url) {
+        if (res.status < 200 || res.status >= 300 || !json.url) {
           throw new Error(json.error || `Upload failed (${res.status}).`);
         }
         resultUrl = json.url;
         setUploadProgress(100);
+        setUploadStatsText(`${totalMbText} / ${totalMbText} MB · Done`);
       } else {
         const init = await apiRequest<{ uploadId: string }>('/api/admin/upload/init', {
           method: 'POST',
           body: JSON.stringify({ mimeType: file.type || 'video/mp4', fileName: file.name }),
         });
-        const chunkSize = 8 * 1024 * 1024;
+
         const totalChunks = Math.ceil(file.size / chunkSize);
-        for (let i = 0; i < totalChunks; i++) {
-          const slice = file.slice(i * chunkSize, (i + 1) * chunkSize);
+        const chunkLoaded = new Array<number>(totalChunks).fill(0);
+        const recalcProgress = () => {
+          let sum = 0;
+          for (let k = 0; k < totalChunks; k++) sum += chunkLoaded[k];
+          updateByteProgress(sum, 96);
+        };
+
+        const uploadOneChunk = async (chunkIndex: number) => {
+          const slice = file.slice(chunkIndex * chunkSize, (chunkIndex + 1) * chunkSize);
           const chunkHeaders: Record<string, string> = {
             'Content-Type': 'application/octet-stream',
             'X-Upload-Id': init.uploadId,
-            'X-Chunk-Index': String(i),
+            'X-Chunk-Index': String(chunkIndex),
             'X-Requested-With': 'KEGAFILMS',
           };
           if (token) chunkHeaders.Authorization = `Bearer ${token}`;
-          const chunkRes = await fetch(resolveApiUrl('/api/admin/upload/chunk'), {
-            method: 'POST',
-            headers: chunkHeaders,
-            body: slice,
-            credentials: 'include',
-          });
-          if (!chunkRes.ok) {
-            const errText = await chunkRes.text().catch(() => '');
-            let errMsg = `Chunk ${i + 1}/${totalChunks} failed (${chunkRes.status}).`;
+
+          let lastErr: Error | null = null;
+          for (let attempt = 1; attempt <= 3; attempt++) {
             try {
-              const parsed = JSON.parse(errText) as { error?: string };
-              if (parsed?.error) errMsg = parsed.error;
-            } catch {
-              // keep default message
+              chunkLoaded[chunkIndex] = 0;
+              const res = await uploadBinaryWithProgress(
+                resolveApiUrl('/api/admin/upload/chunk'),
+                slice,
+                chunkHeaders,
+                (loaded) => {
+                  chunkLoaded[chunkIndex] = Math.min(slice.size, loaded);
+                  recalcProgress();
+                }
+              );
+              if (res.status < 200 || res.status >= 300) {
+                let errMsg = `Chunk ${chunkIndex + 1}/${totalChunks} failed (${res.status}).`;
+                try {
+                  const parsed = JSON.parse(res.text || '{}') as { error?: string };
+                  if (parsed?.error) errMsg = parsed.error;
+                } catch {
+                  // keep default message
+                }
+                throw new Error(errMsg);
+              }
+              chunkLoaded[chunkIndex] = slice.size;
+              recalcProgress();
+              return;
+            } catch (err) {
+              lastErr = err instanceof Error ? err : new Error('Chunk upload failed.');
+              if (attempt < 3) {
+                await new Promise((r) => setTimeout(r, 800 * attempt));
+              }
             }
-            throw new Error(errMsg);
           }
-          setUploadProgress(Math.round(((i + 1) / totalChunks) * 95));
-        }
+          throw lastErr || new Error(`Chunk ${chunkIndex + 1} failed after 3 attempts.`);
+        };
+
+        // Upload up to 3 chunks in parallel for faster speed on mobile/broadband
+        const concurrency = Math.min(3, totalChunks);
+        let nextIdx = 0;
+        const worker = async () => {
+          while (nextIdx < totalChunks) {
+            const idx = nextIdx++;
+            await uploadOneChunk(idx);
+          }
+        };
+        await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+        setUploadProgress(98);
+        setUploadStatsText('Finalizing video on R2...');
         const done = await apiRequest<{ url: string }>('/api/admin/upload/complete', {
           method: 'POST',
           body: JSON.stringify({
@@ -411,6 +513,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         });
         resultUrl = done.url;
         setUploadProgress(100);
+        setUploadStatsText(`${totalMbText} / ${totalMbText} MB · Done`);
       }
 
       if (attachTo === 'poster') {
@@ -446,9 +549,13 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Media upload failed.');
     } finally {
+      if (wakeLockSentinel) {
+        void wakeLockSentinel.release().catch(() => {});
+      }
       setUploadingFile(false);
       setActiveUploadKey(null);
       setUploadTargetLabel('');
+      setUploadStatsText('');
     }
   };
 
@@ -1299,16 +1406,21 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
               {uploadingFile && !activeUploadKey?.startsWith('ep-') && (
                 <div className="space-y-1.5 rounded-lg border border-red-200 bg-red-50 p-3">
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-900">
-                    <span className="truncate pr-2">{uploadTargetLabel || 'Uploading media...'}</span>
-                    <span className="font-mono font-semibold text-[#E50914] tabular-nums">{uploadProgress}%</span>
+                  <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-900">
+                    <span className="truncate">{uploadTargetLabel || 'Uploading media...'}</span>
+                    <span className="font-mono font-semibold text-[#E50914] tabular-nums shrink-0">
+                      {uploadProgress}%
+                    </span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-red-200">
                     <div
-                      className="h-full bg-[#E50914] transition-all duration-200"
+                      className="h-full bg-[#E50914] transition-all duration-150"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
+                  {uploadStatsText && (
+                    <p className="font-mono text-[11px] text-slate-600 tabular-nums">{uploadStatsText}</p>
+                  )}
                 </div>
               )}
 
@@ -1584,18 +1696,23 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
                             {isUploadingThisEp && (
                               <div className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-2.5">
-                                <div className="flex items-center justify-between text-[11px] font-medium text-slate-900">
-                                  <span className="truncate pr-2">{uploadTargetLabel}</span>
-                                  <span className="font-mono font-semibold text-[#E50914] tabular-nums">
+                                <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-900">
+                                  <span className="truncate">{uploadTargetLabel}</span>
+                                  <span className="font-mono font-semibold text-[#E50914] tabular-nums shrink-0">
                                     {uploadProgress}%
                                   </span>
                                 </div>
                                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-red-200">
                                   <div
-                                    className="h-full bg-[#E50914] transition-all duration-200"
+                                    className="h-full bg-[#E50914] transition-all duration-150"
                                     style={{ width: `${uploadProgress}%` }}
                                   />
                                 </div>
+                                {uploadStatsText && (
+                                  <p className="font-mono text-[10px] text-slate-600 tabular-nums">
+                                    {uploadStatsText}
+                                  </p>
+                                )}
                               </div>
                             )}
 
@@ -2041,16 +2158,21 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
               {uploadingFile && (
                 <div className="space-y-1.5 rounded-lg border border-red-200 bg-red-50 p-3">
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-900">
-                    <span className="truncate pr-2">{uploadTargetLabel || 'Uploading to R2...'}</span>
-                    <span className="font-mono font-semibold text-[#E50914]">{uploadProgress}%</span>
+                  <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-900">
+                    <span className="truncate">{uploadTargetLabel || 'Uploading to R2...'}</span>
+                    <span className="font-mono font-semibold text-[#E50914] tabular-nums shrink-0">
+                      {uploadProgress}%
+                    </span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-red-200">
                     <div
-                      className="h-full bg-[#E50914] transition-all duration-200"
+                      className="h-full bg-[#E50914] transition-all duration-150"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
+                  {uploadStatsText && (
+                    <p className="font-mono text-[11px] text-slate-600 tabular-nums">{uploadStatsText}</p>
+                  )}
                 </div>
               )}
             </div>
