@@ -91,7 +91,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="inline-flex items-center gap-2 font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className={`${
+              searchOpen ? 'hidden sm:inline-flex' : 'inline-flex'
+            } items-center gap-2 font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer`}
           >
             <img
               src={kegaIconUrl}
@@ -137,7 +139,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder="Search title or interpreter..."
                   autoFocus
-                  className="w-32 sm:w-52 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
+                  className="w-44 sm:w-52 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -234,6 +236,27 @@ export const Navbar: React.FC<NavbarProps> = ({
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
+                        onNavigate('account');
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg bg-[#E50914]/15 px-3.5 py-2 text-left text-sm font-bold text-[#ff767d] hover:bg-[#E50914]/25 hover:text-white transition-colors cursor-pointer md:hidden"
+                    >
+                      <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{user ? (user.name || 'My Account').split(' ')[0] : 'My Account / Sign In'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onNavigate('coffee');
+                      }}
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-semibold text-amber-400 hover:bg-white/[0.08] hover:text-amber-300 transition-colors cursor-pointer"
+                    >
+                      Buy Me a Coffee
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
                         onNavigate('series');
                       }}
                       className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
@@ -280,7 +303,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-40 flex h-15 items-center justify-around border-t border-white/[0.08] bg-[#070709]/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 inset-x-0 z-40 flex min-h-[60px] items-center justify-around border-t border-white/[0.08] bg-[#070709]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
         aria-label="Mobile navigation"
       >
         {[

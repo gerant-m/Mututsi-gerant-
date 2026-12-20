@@ -202,43 +202,46 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     void videoRef.current.play().catch(() => {});
   }, [restartSignal, revealControls]);
 
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    if (!videoRef.current || parsed.kind === 'iframe' || parsed.kind === 'unavailable') return;
+    if (e.key === ' ' || e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      seekBy(-10);
+      triggerSeekFeedback('left');
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      seekBy(10);
+      triggerSeekFeedback('right');
+    } else if (e.key.toLowerCase() === 'm') {
+      const next = !isMuted;
+      setIsMuted(next);
+      videoRef.current.muted = next;
+      revealControls();
+    } else if (e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      void toggleFullscreen();
+    }
+  };
+
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (!videoRef.current || parsed.kind === 'iframe' || parsed.kind === 'unavailable') return;
-      if (e.key === ' ' || e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        togglePlay();
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        seekBy(-10);
-        triggerSeekFeedback('left');
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        seekBy(10);
-        triggerSeekFeedback('right');
-      } else if (e.key.toLowerCase() === 'm') {
-        const next = !isMuted;
-        setIsMuted(next);
-        videoRef.current.muted = next;
-        revealControls();
-      } else if (e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        void toggleFullscreen();
-      }
-    };
+    const onKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  }, []);
 
   const togglePlay = () => {
     const video = videoRef.current;
@@ -303,7 +306,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const seekBy = (delta: number) => {
     const video = videoRef.current;
     if (!video) return;
-    const next = Math.max(0, Math.min(video.duration || 0, video.currentTime + delta));
+    const rawDur = video.duration;
+    const safeDur = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : 0;
+    const next = Math.max(
+      0,
+      safeDur > 0 ? Math.min(safeDur, video.currentTime + delta) : video.currentTime + delta
+    );
+    if (!Number.isFinite(next)) return;
     video.currentTime = next;
     setCurrentTime(next);
     revealControls();
@@ -321,11 +330,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const toggleFullscreen = async () => {
     const el = containerRef.current;
+    const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
     if (!el) return;
-    if (!document.fullscreenElement) {
-      await el.requestFullscreen().catch(() => {});
-    } else {
-      await document.exitFullscreen().catch(() => {});
+    try {
+      if (!document.fullscreenElement) {
+        if (typeof el.requestFullscreen === 'function') {
+          await el.requestFullscreen();
+        } else if (video && typeof video.webkitEnterFullscreen === 'function') {
+          video.webkitEnterFullscreen();
+        }
+      } else if (typeof document.exitFullscreen === 'function') {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // ignore rejected fullscreen request on restricted mobile webviews
     }
   };
 
@@ -429,8 +447,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         preload="metadata"
         onLoadedMetadata={(e) => {
           const v = e.currentTarget;
-          setDuration(v.duration || 0);
-          if (initialTimeSeconds > 2 && initialTimeSeconds < (v.duration || 0) - 5) {
+          const safeDur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+          setDuration(safeDur);
+          if (initialTimeSeconds > 2 && safeDur > 0 && initialTimeSeconds < safeDur - 5) {
             v.currentTime = initialTimeSeconds;
           }
         }}

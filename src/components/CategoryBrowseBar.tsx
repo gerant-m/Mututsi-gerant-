@@ -101,7 +101,9 @@ export const CategoryBrowseBar: React.FC<CategoryBrowseBarProps> = ({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9">
           {DEFAULT_CATEGORIES.filter((c) => c !== 'All').map((cat) => {
             const count = titles.filter((t) =>
-              (Array.isArray(t.genres) ? t.genres : []).some((g) => g.toLowerCase() === cat.toLowerCase())
+              (Array.isArray(t.genres) ? t.genres : []).some(
+                (g) => typeof g === 'string' && g.toLowerCase() === cat.toLowerCase()
+              )
             ).length;
             const active = selectedCategory.toLowerCase() === cat.toLowerCase();
             return (

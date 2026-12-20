@@ -35,7 +35,7 @@ export const AppInstallPrompt: React.FC = () => {
     <>
       <aside
         aria-label="Install app"
-        className="fixed bottom-16 md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[400px] z-30 rounded-2xl border border-white/15 bg-[#121216]/95 p-3.5 shadow-2xl backdrop-blur-md space-y-3"
+        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[400px] z-30 rounded-2xl border border-white/15 bg-[#121216]/95 p-3.5 shadow-2xl backdrop-blur-md space-y-3"
       >
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E50914] text-white">

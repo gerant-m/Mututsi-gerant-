@@ -698,7 +698,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        narrator.name.slice(0, 2).toUpperCase()
+                        (narrator.name || 'KA').slice(0, 2).toUpperCase()
                       )}
                     </div>
                     <div className="min-w-0">

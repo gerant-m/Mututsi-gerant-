@@ -58,7 +58,7 @@ export const InterpreterDetailView: React.FC<InterpreterDetailViewProps> = ({
                 className="flex h-full w-full items-center justify-center font-display text-2xl font-bold text-white"
                 style={{ backgroundColor: narrator.accentColor || '#E50914' }}
               >
-                {narrator.name.slice(0, 2).toUpperCase()}
+                {(narrator.name || 'KA').slice(0, 2).toUpperCase()}
               </div>
             )}
           </div>

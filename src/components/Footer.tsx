@@ -38,7 +38,7 @@ export const Footer: React.FC<FooterProps> = ({
   const emailDisplay = (settings?.contactEmail || 'info@kegafilms.net').trim();
 
   return (
-    <footer className="mt-16 border-t border-white/[0.08] bg-[#060608] pb-24 md:pb-12 pt-12">
+    <footer className="mt-16 border-t border-white/[0.08] bg-[#060608] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-12 pt-12">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="space-y-3 md:col-span-4">

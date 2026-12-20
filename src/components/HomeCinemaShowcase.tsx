@@ -83,7 +83,7 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
       if (catalogNarratorId !== 'all' && item.narratorId !== catalogNarratorId) return false;
       if (catalogGenre !== 'All') {
         const genres = Array.isArray(item.genres) ? item.genres : [];
-        if (!genres.some((g) => g.toLowerCase() === catalogGenre.toLowerCase())) return false;
+        if (!genres.some((g) => typeof g === 'string' && g.toLowerCase() === catalogGenre.toLowerCase())) return false;
       }
       return true;
     });

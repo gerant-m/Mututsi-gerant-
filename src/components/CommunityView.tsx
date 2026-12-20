@@ -201,7 +201,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                           />
                         ) : (
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-xs font-bold text-white">
-                            {narrator.name.slice(0, 2).toUpperCase()}
+                            {(narrator.name || 'KA').slice(0, 2).toUpperCase()}
                           </div>
                         )}
                         <div className="min-w-0">

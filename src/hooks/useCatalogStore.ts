@@ -68,30 +68,45 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 };
 
 function normalizeTitle(raw: TitleItem): TitleItem {
+  const safe = raw && typeof raw === 'object' ? raw : ({} as TitleItem);
   return {
-    ...raw,
-    genres: Array.isArray(raw.genres) ? raw.genres : [],
-    videoSources: Array.isArray(raw.videoSources) ? raw.videoSources : [],
-    seasons: Array.isArray(raw.seasons)
-      ? raw.seasons.map((s) => ({
-          ...s,
-          episodes: Array.isArray(s.episodes)
-            ? s.episodes.map((ep) => ({
-                ...ep,
-                videoSources: Array.isArray(ep.videoSources) ? ep.videoSources : [],
-              }))
-            : [],
-        }))
+    ...safe,
+    genres: Array.isArray(safe.genres)
+      ? safe.genres.filter((g): g is string => typeof g === 'string')
       : [],
-    views: typeof raw.views === 'number' && Number.isFinite(raw.views) ? raw.views : 0,
-    addedAt: typeof raw.addedAt === 'string' ? raw.addedAt : '',
+    videoSources: Array.isArray(safe.videoSources) ? safe.videoSources.filter(Boolean) : [],
+    cast: Array.isArray(safe.cast) ? safe.cast.filter((c) => c && typeof c === 'object') : [],
+    crew: Array.isArray(safe.crew) ? safe.crew.filter((c) => c && typeof c === 'object') : [],
+    seasons: Array.isArray(safe.seasons)
+      ? safe.seasons
+          .filter((s) => s && typeof s === 'object')
+          .map((s) => ({
+            ...s,
+            episodes: Array.isArray(s.episodes)
+              ? s.episodes
+                  .filter((ep) => ep && typeof ep === 'object')
+                  .map((ep) => ({
+                    ...ep,
+                    videoSources: Array.isArray(ep.videoSources)
+                      ? ep.videoSources.filter(Boolean)
+                      : [],
+                  }))
+              : [],
+          }))
+      : [],
+    views: typeof safe.views === 'number' && Number.isFinite(safe.views) ? safe.views : 0,
+    addedAt: typeof safe.addedAt === 'string' ? safe.addedAt : '',
   };
 }
 
 function normalizeNarrator(raw: Narrator): Narrator {
+  const safe = raw && typeof raw === 'object' ? raw : ({} as Narrator);
   return {
-    ...raw,
-    specialtyGenres: Array.isArray(raw.specialtyGenres) ? raw.specialtyGenres : [],
+    ...safe,
+    name: typeof safe.name === 'string' ? safe.name : 'Interpreter',
+    specialtyGenres: Array.isArray(safe.specialtyGenres)
+      ? safe.specialtyGenres.filter((g): g is string => typeof g === 'string')
+      : [],
   };
 }
 
@@ -168,10 +183,16 @@ export function useCatalogStore() {
   const [initialCache] = useState<CatalogResponse | null>(() => readCatalogCache());
 
   const [titles, setTitles] = useState<TitleItem[]>(() =>
-    initialCache ? initialCache.titles.map(normalizeTitle) : []
+    initialCache
+      ? initialCache.titles.filter((t) => t && typeof t === 'object' && t.id).map(normalizeTitle)
+      : []
   );
   const [narrators, setNarrators] = useState<Narrator[]>(() =>
-    initialCache ? initialCache.narrators.map(normalizeNarrator) : []
+    initialCache
+      ? initialCache.narrators
+          .filter((n) => n && typeof n === 'object' && n.id)
+          .map(normalizeNarrator)
+      : []
   );
   const [settings, setSettings] = useState<SiteSettings>(() =>
     initialCache ? normalizeSettings(initialCache.settings) : DEFAULT_SETTINGS
@@ -209,8 +230,10 @@ export function useCatalogStore() {
     if (!data || typeof data !== 'object' || !Array.isArray(data.titles) || !Array.isArray(data.narrators)) {
       throw new Error('Invalid catalog payload received from KEGAFILMS API.');
     }
-    setTitles(data.titles.map(normalizeTitle));
-    setNarrators(data.narrators.map(normalizeNarrator));
+    setTitles(data.titles.filter((t) => t && typeof t === 'object' && t.id).map(normalizeTitle));
+    setNarrators(
+      data.narrators.filter((n) => n && typeof n === 'object' && n.id).map(normalizeNarrator)
+    );
     setSettings(normalizeSettings(data.settings));
     setCollections(Array.isArray(data.collections) ? data.collections : []);
     setSpotlightSelections(Array.isArray(data.spotlightSelections) ? data.spotlightSelections : []);

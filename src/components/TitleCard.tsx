@@ -25,14 +25,16 @@ export const TitleCard: React.FC<TitleCardProps> = ({
   onToggleMyList,
 }) => {
   const viewsFormatted =
-    typeof title.views === 'number' && title.views > 0
+    typeof title.views === 'number' && Number.isFinite(title.views) && title.views > 0
       ? title.views >= 1000
         ? `${(title.views / 1000).toFixed(1)}k`
-        : String(title.views)
+        : String(Math.floor(title.views))
       : null;
 
   const metricText =
-    typeof title.averageRating === 'number' && (title.ratingCount || 0) > 0
+    typeof title.averageRating === 'number' &&
+    Number.isFinite(title.averageRating) &&
+    (title.ratingCount || 0) > 0
       ? title.averageRating.toFixed(1)
       : viewsFormatted;
 

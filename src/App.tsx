@@ -197,7 +197,12 @@ export function App() {
       return;
     }
     if (pathname.startsWith('/interpreters/')) {
-      const id = decodeURIComponent(pathname.slice('/interpreters/'.length));
+      let id = pathname.slice('/interpreters/'.length);
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        // keep raw segment on malformed URI escape
+      }
       setActiveView('interpreters');
       setSelectedTitle(null);
       setInspectInterpreterId(id || null);
@@ -205,8 +210,18 @@ export function App() {
     }
     if (pathname.startsWith('/watch/') || pathname.startsWith('/movie/')) {
       const isWatch = pathname.startsWith('/watch/');
-      const key = decodeURIComponent(pathname.slice(isWatch ? '/watch/'.length : '/movie/'.length));
-      const found = catalogTitles.find((t) => t.slug?.toLowerCase() === key || t.id.toLowerCase() === key);
+      let rawKey = pathname.slice(isWatch ? '/watch/'.length : '/movie/'.length);
+      try {
+        rawKey = decodeURIComponent(rawKey);
+      } catch {
+        // keep raw segment on malformed URI escape
+      }
+      const key = rawKey.trim().toLowerCase();
+      const found = catalogTitles.find(
+        (t) =>
+          (t.slug || '').toLowerCase() === key ||
+          (t.id || '').toLowerCase() === key
+      );
       if (found) {
         setSelectedTitle(found);
         setAutoPlayDetail(isWatch);
