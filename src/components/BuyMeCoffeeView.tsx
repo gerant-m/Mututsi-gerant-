@@ -353,24 +353,97 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
               </div>
             </div>
 
-            {/* Phone Number */}
-            <div className="space-y-2">
-              <label htmlFor="coffee-phone" className="block text-[13px] font-bold text-slate-800">
-                Phone Number
-              </label>
-              <input
-                id="coffee-phone"
-                type="tel"
-                inputMode="tel"
-                value={phoneNumber}
-                onChange={(e) => {
-                  setPhoneNumber(e.target.value);
-                  setErrorMsg(null);
-                }}
-                placeholder={provider === 'AIRTEL' ? '073xxxxxxx' : '078xxxxxxx'}
-                className="h-12 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#F2823A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F2823A]/20"
-              />
-            </div>
+            {/* When PawaPay API is live: show sender Phone Number input.
+                When no API is configured: show owner SIM number + live USSD code for instant 1-tap dial! */}
+            {pawapayConfigured ? (
+              <div className="space-y-2">
+                <label htmlFor="coffee-phone" className="block text-[13px] font-bold text-slate-800">
+                  Phone Number
+                </label>
+                <input
+                  id="coffee-phone"
+                  type="tel"
+                  inputMode="tel"
+                  value={phoneNumber}
+                  onChange={(e) => {
+                    setPhoneNumber(e.target.value);
+                    setErrorMsg(null);
+                  }}
+                  placeholder={provider === 'AIRTEL' ? '073xxxxxxx' : '078xxxxxxx'}
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#F2823A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F2823A]/20"
+                />
+              </div>
+            ) : activeRecipient ? (
+              <div className="space-y-2.5">
+                <div className="rounded-xl border border-[#FCD9BD] bg-[#FFF8F3] px-4 py-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#B85A1D]">
+                      {activeUssdProvider === 'AIRTEL' ? 'Airtel Money SIM' : 'MTN MoMo SIM'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(activeRecipient, 'number')}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C25E1A] hover:underline cursor-pointer"
+                    >
+                      {copiedKey === 'number' ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                          <span className="text-emerald-600">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="font-mono text-lg font-black tracking-wide text-slate-900">
+                    {formatMomoDisplay(activeRecipient)}
+                  </p>
+                  {recipientName && (
+                    <p className="text-xs text-slate-600">
+                      Name: <span className="font-semibold text-slate-900">{recipientName}</span>
+                    </p>
+                  )}
+                  {provider === 'AIRTEL' && !recipientAirtel && (
+                    <p className="text-[11px] text-amber-700 pt-0.5">
+                      Nimero ya Airtel ntirashyirwamo — koresha MTN MoMo iri hejuru.
+                    </p>
+                  )}
+                </div>
+
+                {ussdCode && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Code (USSD)
+                      </p>
+                      <p className="font-mono text-xs font-bold text-slate-900 truncate">
+                        {ussdCode}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(ussdCode, 'ussd')}
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      {copiedKey === 'ussd' ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+                          <span className="text-emerald-600">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" aria-hidden="true" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : null}
 
             {errorMsg && (
               <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
@@ -379,31 +452,43 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={submitting || effectiveAmount < 100}
-              className="h-12 w-full rounded-xl bg-gradient-to-r from-[#FF9952] to-[#F27C38] px-4 text-[15px] font-bold text-white shadow-[0_10px_24px_rgba(242,124,56,0.35)] transition-all hover:brightness-105 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Sending prompt...</span>
-                </>
-              ) : (
-                <>
-                  <Coffee className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    Pay {effectiveAmount > 0 ? effectiveAmount.toLocaleString() : '0'} RWF
-                  </span>
-                </>
-              )}
-            </button>
+            {!pawapayConfigured && telHref && effectiveAmount >= 100 ? (
+              <a
+                href={telHref}
+                className="h-12 w-full rounded-xl bg-gradient-to-r from-[#FF9952] to-[#F27C38] px-4 text-[15px] font-bold text-white shadow-[0_10px_24px_rgba(242,124,56,0.35)] transition-all hover:brightness-105 flex items-center justify-center gap-2"
+              >
+                <PhoneCall className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  Pay {effectiveAmount.toLocaleString()} RWF · {activeUssdProvider === 'AIRTEL' ? 'Airtel' : 'MTN MoMo'}
+                </span>
+              </a>
+            ) : (
+              <button
+                type="submit"
+                disabled={submitting || effectiveAmount < 100}
+                className="h-12 w-full rounded-xl bg-gradient-to-r from-[#FF9952] to-[#F27C38] px-4 text-[15px] font-bold text-white shadow-[0_10px_24px_rgba(242,124,56,0.35)] transition-all hover:brightness-105 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Sending prompt...</span>
+                  </>
+                ) : (
+                  <>
+                    <Coffee className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      Pay {effectiveAmount > 0 ? effectiveAmount.toLocaleString() : '0'} RWF
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
 
             <p className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-400 pt-1">
               <Lock className="h-3 w-3 text-amber-500" aria-hidden="true" />
               <span>
                 {!configLoaded
-                  ? 'Mobile Money (MTN & Airtel)'
+                  ? 'Direct MTN MoMo / Airtel Money'
                   : pawapayConfigured
                     ? 'Secured by PawaPay'
                     : 'Direct MTN MoMo / Airtel Money'}
