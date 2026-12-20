@@ -2989,6 +2989,93 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   />
                 </div>
               </div>
+              <div className="space-y-3 rounded-xl border border-amber-300/70 bg-amber-50/70 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 uppercase">
+                      Buy Me a Coffee (MTN MoMo &amp; Airtel Money)
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      Shows the support banner and opens the /coffee Mobile Money page. Works directly via MTN/Airtel SIM USSD today, or via live PawaPay push when server secret <span className="font-mono">PAWAPAY_API_TOKEN</span> is configured.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={settingsDraft.supportEnabled !== false}
+                      onChange={(e) =>
+                        setSettingsDraft((s) =>
+                          s ? { ...s, supportEnabled: e.target.checked } : s
+                        )
+                      }
+                      className="h-4 w-4 rounded border-slate-300 accent-amber-500"
+                    />
+                    Enabled
+                  </label>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Banner Headline
+                  </label>
+                  <input
+                    type="text"
+                    value={settingsDraft.supportTitle || ''}
+                    onChange={(e) =>
+                      setSettingsDraft((s) => (s ? { ...s, supportTitle: e.target.value } : s))
+                    }
+                    placeholder="Welcome to KEGAFILMS — Your support keeps us going!"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      MTN MoMo Number / Code
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.supportMomoNumber || ''}
+                      onChange={(e) =>
+                        setSettingsDraft((s) =>
+                          s ? { ...s, supportMomoNumber: e.target.value } : s
+                        )
+                      }
+                      placeholder="e.g. 0788123456"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:text-slate-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      Airtel Money Number (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.supportAirtelNumber || ''}
+                      onChange={(e) =>
+                        setSettingsDraft((s) =>
+                          s ? { ...s, supportAirtelNumber: e.target.value } : s
+                        )
+                      }
+                      placeholder="e.g. 073xxxxxxx"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 placeholder:text-slate-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      Account / SIM Name (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsDraft.supportMomoName || ''}
+                      onChange={(e) =>
+                        setSettingsDraft((s) => (s ? { ...s, supportMomoName: e.target.value } : s))
+                      }
+                      placeholder="e.g. KEGAFILMS"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400"
+                    />
+                  </div>
+                </div>
+              </div>
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>

@@ -9,6 +9,7 @@ export type AppView =
   | 'series'
   | 'interpreters'
   | 'community'
+  | 'coffee'
   | 'account'
   | 'admin'
   | 'about'

@@ -8,9 +8,11 @@ import { ComingSoonRail } from './components/ComingSoonRail';
 import { Footer } from './components/Footer';
 import { HeroBanner } from './components/HeroBanner';
 import { HomeCinemaShowcase } from './components/HomeCinemaShowcase';
+import { BuyMeCoffeeView } from './components/BuyMeCoffeeView';
 import { CommunityView } from './components/CommunityView';
 import { InterpreterDetailView } from './components/InterpreterDetailView';
 import { InterpretersSection } from './components/InterpretersSection';
+import { MomoSupportBar } from './components/MomoSupportBar';
 import { Navbar, type AppView } from './components/Navbar';
 import { NewReleaseBanner } from './components/NewReleaseBanner';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -91,6 +93,7 @@ export function App() {
     if (view === 'series') return '/series';
     if (view === 'interpreters') return '/interpreters';
     if (view === 'community') return '/community';
+    if (view === 'coffee') return '/coffee';
     if (view === 'account') return '/account';
     if (view === 'admin') return '/admin';
     if (view === 'about') return '/about';
@@ -171,6 +174,13 @@ export function App() {
       setVipFocused(true);
       setSelectedTitle(null);
       setInspectInterpreterId(null);
+      return;
+    }
+    if (pathname === '/coffee' || pathname === '/support') {
+      setActiveView('coffee');
+      setSelectedTitle(null);
+      setInspectInterpreterId(null);
+      setVipFocused(false);
       return;
     }
     if (
@@ -495,6 +505,7 @@ export function App() {
               allTitles={titles}
               narrators={narrators}
               user={user}
+              settings={settings}
               watchHistory={watchHistory}
               watchMode={autoPlayDetail}
               initialEpisodeId={initialEpisodeId}
@@ -517,6 +528,7 @@ export function App() {
               onRecordProgress={recordWatchProgress}
               onOpenVipUpgrade={handleOpenVip}
               onOpenAccount={() => handleNavigate('account')}
+              onOpenSupport={() => handleNavigate('coffee')}
             />
           ) : inspectedInterpreter ? (
             <InterpreterDetailView
@@ -557,6 +569,13 @@ export function App() {
               onBack={() => handleNavigate('home')}
               vipFocused={vipFocused}
             />
+          ) : activeView === 'coffee' ? (
+            <div className="pt-16">
+              <BuyMeCoffeeView
+                settings={settings}
+                onBack={() => handleNavigate('home')}
+              />
+            </div>
           ) : activeView === 'community' ? (
             <CommunityView
               user={user}
@@ -646,6 +665,11 @@ export function App() {
 
               <WhatsAppChannelBar settings={settings} />
 
+              <MomoSupportBar
+                settings={settings}
+                onOpenSupport={() => handleNavigate('coffee')}
+              />
+
               {isFiltering ? (
                 <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-8 space-y-5">
                   <div className="flex items-center justify-between">
@@ -713,15 +737,17 @@ export function App() {
           )}
         </main>
 
-        <Footer
-          settings={settings}
-          categories={[...DEFAULT_CATEGORIES]}
-          onSelectCategory={(cat) => {
-            setSelectedCategory(cat);
-            handleNavigate('movies');
-          }}
-          onNavigate={handleNavigate}
-        />
+        {activeView !== 'coffee' && (
+          <Footer
+            settings={settings}
+            categories={[...DEFAULT_CATEGORIES]}
+            onSelectCategory={(cat) => {
+              setSelectedCategory(cat);
+              handleNavigate('movies');
+            }}
+            onNavigate={handleNavigate}
+          />
+        )}
         <AppInstallPrompt />
         <OfflineIndicator />
       </div>

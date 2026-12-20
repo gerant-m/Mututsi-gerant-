@@ -470,6 +470,162 @@ app.get('/api/health', (_req, res) => {
   }
 });
 
+// Public Mobile Money (PawaPay API v1) endpoints for Buy Me a Coffee support flow
+const PAWAPAY_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const pawapayRateBuckets = new Map<string, number[]>();
+
+function getPawaPayConfig() {
+  const token = (process.env.PAWAPAY_API_TOKEN || '').trim();
+  const isSandbox = (process.env.PAWAPAY_ENV || '').trim().toLowerCase() === 'sandbox';
+  return {
+    configured: token.length > 0,
+    token,
+    environment: isSandbox ? 'sandbox' : 'production',
+    baseUrl: isSandbox ? 'https://api.sandbox.pawapay.cloud' : 'https://api.pawapay.cloud',
+  } as const;
+}
+
+function normalizeRwandaMsisdnServer(raw: string): string | null {
+  const digits = raw.replace(/[^\d]/g, '');
+  if (/^07[2389]\d{7}$/.test(digits)) return `250${digits.slice(1)}`;
+  if (/^2507[2389]\d{7}$/.test(digits)) return digits;
+  return null;
+}
+
+app.get('/api/payments/config', (_req, res: Response) => {
+  const cfg = getPawaPayConfig();
+  res.json({
+    pawapayConfigured: cfg.configured,
+    environment: cfg.environment,
+    currency: 'RWF',
+    providers: ['MTN', 'AIRTEL'],
+  });
+});
+
+app.post('/api/payments/pawapay/deposit', async (req: AuthedRequest, res: Response) => {
+  const cfg = getPawaPayConfig();
+  if (!cfg.configured) {
+    res.status(503).json({
+      error: 'Automatic Mobile Money push is not configured yet. Please use direct MoMo USSD.',
+      pawapayConfigured: false,
+    });
+    return;
+  }
+
+  const clientIp = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 80);
+  const now = Date.now();
+  const recent = (pawapayRateBuckets.get(clientIp) || []).filter((ts) => now - ts < 60_000);
+  if (recent.length >= 6) {
+    res.status(429).json({ error: 'Too many payment requests. Please wait a minute and try again.' });
+    return;
+  }
+  recent.push(now);
+  pawapayRateBuckets.set(clientIp, recent);
+
+  const rawProvider = typeof req.body?.provider === 'string' ? req.body.provider.trim().toUpperCase() : '';
+  if (rawProvider !== 'MTN' && rawProvider !== 'AIRTEL') {
+    res.status(400).json({ error: 'Please select MTN or Airtel.' });
+    return;
+  }
+  const correspondent = rawProvider === 'AIRTEL' ? 'AIRTEL_OAPI_RWA' : 'MTN_MOMO_RWA';
+
+  const rawAmount = Number(req.body?.amount);
+  const amountInt = Math.floor(rawAmount);
+  if (!Number.isFinite(rawAmount) || amountInt < 100 || amountInt > 500000) {
+    res.status(400).json({ error: 'Amount must be between 100 RWF and 500,000 RWF.' });
+    return;
+  }
+
+  const rawPhone = typeof req.body?.phoneNumber === 'string' ? req.body.phoneNumber : '';
+  const msisdn = normalizeRwandaMsisdnServer(rawPhone);
+  if (!msisdn) {
+    res.status(400).json({ error: 'Enter a valid Rwanda phone number (e.g. 078xxxxxxx or 073xxxxxxx).' });
+    return;
+  }
+
+  const depositId = crypto.randomUUID();
+  const payload = {
+    depositId,
+    amount: String(amountInt),
+    currency: 'RWF',
+    correspondent,
+    payer: {
+      type: 'MSISDN',
+      address: { value: msisdn },
+    },
+    customerTimestamp: new Date().toISOString(),
+    statementDescription: 'KEGAFILMS Coffee',
+  };
+
+  try {
+    const upstream = await fetch(`${cfg.baseUrl}/deposits`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!upstream.ok) {
+      const rejection =
+        (data.rejectionReason as { rejectionMessage?: string } | undefined)?.rejectionMessage ||
+        (typeof data.errorMessage === 'string' ? data.errorMessage : '') ||
+        'Mobile Money provider rejected this request.';
+      res.status(400).json({ error: rejection, status: 'REJECTED' });
+      return;
+    }
+
+    res.status(201).json({
+      depositId: typeof data.depositId === 'string' ? data.depositId : depositId,
+      status: typeof data.status === 'string' ? data.status : 'ACCEPTED',
+      provider: rawProvider,
+      amount: amountInt,
+      currency: 'RWF',
+    });
+  } catch {
+    res.status(502).json({ error: 'Could not reach Mobile Money gateway. Please try again.' });
+  }
+});
+
+app.get('/api/payments/pawapay/status/:depositId', async (req, res: Response) => {
+  const cfg = getPawaPayConfig();
+  if (!cfg.configured) {
+    res.status(503).json({ error: 'Mobile Money gateway is not configured.' });
+    return;
+  }
+  const depositId = String(req.params.depositId || '').trim();
+  if (!PAWAPAY_UUID_RE.test(depositId)) {
+    res.status(400).json({ error: 'Invalid deposit reference.' });
+    return;
+  }
+
+  try {
+    const upstream = await fetch(`${cfg.baseUrl}/deposits/${encodeURIComponent(depositId)}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        Accept: 'application/json',
+      },
+    });
+    const data = (await upstream.json().catch(() => null)) as unknown;
+    const record = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+    if (!upstream.ok || !record) {
+      res.json({ depositId, status: 'SUBMITTED' });
+      return;
+    }
+    const status = typeof record.status === 'string' ? record.status : 'SUBMITTED';
+    const failureReason =
+      (record.failureReason as { failureMessage?: string } | undefined)?.failureMessage ||
+      (record.rejectionReason as { rejectionMessage?: string } | undefined)?.rejectionMessage ||
+      null;
+    res.json({ depositId, status, failureReason });
+  } catch {
+    res.status(502).json({ error: 'Could not check payment status right now.' });
+  }
+});
+
 // Auth endpoints
 app.get('/api/auth/session', (req: AuthedRequest, res: Response) => {
   const settings = getSettings();
@@ -1369,6 +1525,11 @@ app.put('/api/admin/settings', requireAdmin, (req: AuthedRequest, res: Response)
   if (typeof raw.vipAnnualPrice === 'string') cleanPayload.vipAnnualPrice = raw.vipAnnualPrice.trim().slice(0, 60);
   if (typeof raw.vipMomoCode === 'string') cleanPayload.vipMomoCode = raw.vipMomoCode.trim().slice(0, 120);
   if (typeof raw.vipMomoName === 'string') cleanPayload.vipMomoName = raw.vipMomoName.trim().slice(0, 120);
+  if (typeof raw.supportEnabled === 'boolean') cleanPayload.supportEnabled = raw.supportEnabled;
+  if (typeof raw.supportTitle === 'string') cleanPayload.supportTitle = raw.supportTitle.trim().slice(0, 140);
+  if (typeof raw.supportMomoNumber === 'string') cleanPayload.supportMomoNumber = raw.supportMomoNumber.trim().slice(0, 60);
+  if (typeof raw.supportMomoName === 'string') cleanPayload.supportMomoName = raw.supportMomoName.trim().slice(0, 120);
+  if (typeof raw.supportAirtelNumber === 'string') cleanPayload.supportAirtelNumber = raw.supportAirtelNumber.trim().slice(0, 60);
   if (typeof raw.seoDefaultTitle === 'string') cleanPayload.seoDefaultTitle = raw.seoDefaultTitle.trim().slice(0, 160);
   if (typeof raw.seoDefaultDescription === 'string') cleanPayload.seoDefaultDescription = raw.seoDefaultDescription.trim().slice(0, 320);
   if (Array.isArray(raw.homepageSections)) cleanPayload.homepageSections = raw.homepageSections;

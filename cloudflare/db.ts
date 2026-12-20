@@ -49,6 +49,11 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   vipAnnualPrice: '',
   vipMomoCode: '',
   vipMomoName: '',
+  supportEnabled: true,
+  supportTitle: 'Welcome to KEGAFILMS — Your support keeps us going!',
+  supportMomoNumber: '',
+  supportMomoName: '',
+  supportAirtelNumber: '',
   seoDefaultTitle: 'KEGAFILMS — The Home of Agasobanuye',
   seoDefaultDescription:
     'Watch curated movies and multi-season series in Kinyarwanda (Agasobanuye) with top interpreters, VIP premieres, and HD streaming on KEGAFILMS.',
@@ -188,6 +193,26 @@ export async function saveSettings(db: D1Database, next: Partial<SiteSettings>):
       typeof next.vipMomoName === 'string'
         ? next.vipMomoName.trim()
         : current.vipMomoName || '',
+    supportEnabled:
+      typeof next.supportEnabled === 'boolean'
+        ? next.supportEnabled
+        : current.supportEnabled !== false,
+    supportTitle:
+      typeof next.supportTitle === 'string'
+        ? next.supportTitle.trim()
+        : current.supportTitle || DEFAULT_SETTINGS.supportTitle,
+    supportMomoNumber:
+      typeof next.supportMomoNumber === 'string'
+        ? next.supportMomoNumber.trim()
+        : current.supportMomoNumber || '',
+    supportMomoName:
+      typeof next.supportMomoName === 'string'
+        ? next.supportMomoName.trim()
+        : current.supportMomoName || '',
+    supportAirtelNumber:
+      typeof next.supportAirtelNumber === 'string'
+        ? next.supportAirtelNumber.trim()
+        : current.supportAirtelNumber || '',
     whatsappChannelUrl:
       typeof next.whatsappChannelUrl === 'string'
         ? next.whatsappChannelUrl.trim()

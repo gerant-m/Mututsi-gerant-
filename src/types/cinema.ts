@@ -134,6 +134,11 @@ export interface SiteSettings {
   vipAnnualPrice?: string;
   vipMomoCode?: string;
   vipMomoName?: string;
+  supportEnabled?: boolean;
+  supportTitle?: string;
+  supportMomoNumber?: string;
+  supportMomoName?: string;
+  supportAirtelNumber?: string;
   seoDefaultTitle?: string;
   seoDefaultDescription?: string;
   homepageSections: HomepageSectionConfig[];

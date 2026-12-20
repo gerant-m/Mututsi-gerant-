@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { Narrator, PublicUser, SiteSettings, TitleItem } from '../types/cinema';
+import { buildMomoTelHref } from '../utils/momo';
 import { PWAInstallButton } from './PWAInstallButton';
 import { TitleCard } from './TitleCard';
 
@@ -33,32 +34,6 @@ interface AccountViewProps {
   onToggleMyList: (titleId: string) => void;
   onBack?: () => void;
   vipFocused?: boolean;
-}
-
-function buildMomoTelHref(momoCode?: string, priceText?: string): string | null {
-  const cleaned = (momoCode || '').replace(/\s+/g, '');
-  if (!cleaned || !/^[0-9*#]+$/.test(cleaned)) return null;
-  const amountDigits = (priceText || '').replace(/[^\d]/g, '');
-
-  let ussd = '';
-  if (/^07\d{8}$/.test(cleaned)) {
-    ussd = `*182*1*1*${cleaned}${amountDigits ? `*${amountDigits}` : ''}#`;
-  } else if (/^2507\d{8}$/.test(cleaned)) {
-    ussd = `*182*1*1*0${cleaned.slice(3)}${amountDigits ? `*${amountDigits}` : ''}#`;
-  } else if (cleaned.startsWith('*')) {
-    const base = cleaned.endsWith('#') ? cleaned.slice(0, -1) : cleaned;
-    ussd =
-      /^\*182\*8\*1\*\d+$/.test(base) && amountDigits
-        ? `${base}*${amountDigits}#`
-        : `${base}#`;
-  } else if (/^\d{4,8}$/.test(cleaned)) {
-    ussd = `*182*8*1*${cleaned}${amountDigits ? `*${amountDigits}` : ''}#`;
-  } else {
-    return null;
-  }
-
-  if (!/^[0-9*#]+$/.test(ussd)) return null;
-  return `tel:${ussd.replace(/#/g, '%23')}`;
 }
 
 function formatExpiryDate(value?: string | null): string | null {

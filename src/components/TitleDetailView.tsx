@@ -20,9 +20,10 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
-import type { CommentItem, Episode, Narrator, PublicUser, TitleItem } from '../types/cinema';
+import type { CommentItem, Episode, Narrator, PublicUser, SiteSettings, TitleItem } from '../types/cinema';
 import { formatDuration, formatTimeClock } from '../utils/formatters';
 import { deriveMediaFireDownloadUrl, parseVideoUrl, sanitizeMediaUrl } from '../utils/videoUrl';
+import { MomoSupportBar } from './MomoSupportBar';
 import { PosterArtwork } from './PosterArtwork';
 import { TitleCard } from './TitleCard';
 import { TitleCreditsSection } from './TitleCreditsSection';
@@ -33,6 +34,7 @@ interface TitleDetailViewProps {
   allTitles: TitleItem[];
   narrators: Narrator[];
   user: PublicUser | null;
+  settings?: SiteSettings;
   watchHistory?: Array<{ titleId: string; episodeId?: string; progressSeconds: number; durationSeconds?: number; updatedAt: string }>;
   watchMode?: boolean;
   initialEpisodeId?: string | null;
@@ -47,6 +49,7 @@ interface TitleDetailViewProps {
   onRecordProgress: (titleId: string, progressSeconds: number, durationSeconds?: number, episodeId?: string) => void;
   onOpenVipUpgrade: () => void;
   onOpenAccount: () => void;
+  onOpenSupport?: () => void;
 }
 
 export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
@@ -54,6 +57,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   allTitles,
   narrators,
   user,
+  settings,
   watchHistory = [],
   watchMode = false,
   initialEpisodeId = null,
@@ -68,6 +72,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   onRecordProgress,
   onOpenVipUpgrade,
   onOpenAccount,
+  onOpenSupport,
 }) => {
   const [freshTitle, setFreshTitle] = useState<TitleItem>(title);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -929,6 +934,11 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
 
         {/* Structured Movie Info (Year, Runtime, Director, Cast) + Cast & Crew Portraits */}
         <TitleCreditsSection title={freshTitle} narrator={narrator} />
+
+        {/* MTN MoMo Support / Buy Me a Coffee Card */}
+        {settings && onOpenSupport && (
+          <MomoSupportBar settings={settings} onOpenSupport={onOpenSupport} compact />
+        )}
 
         {/* Series Seasons & Episode Navigation */}
         {freshTitle.type === 'series' && (

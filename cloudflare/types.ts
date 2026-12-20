@@ -108,6 +108,8 @@ export interface WorkerEnv {
   MEDIAFIRE_APP_ID?: string;
   MEDIAFIRE_API_KEY?: string;
   MEDIAFIRE_FOLDER_KEY?: string;
+  PAWAPAY_API_TOKEN?: string;
+  PAWAPAY_ENV?: string;
   ANDROID_PACKAGE_NAME?: string;
   ANDROID_SHA256_FINGERPRINT?: string;
 }
