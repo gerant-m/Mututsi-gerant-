@@ -22,13 +22,13 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
   const contactPhone = settings?.contactPhone || '+250 794 186 614';
 
   return (
-    <div className="min-h-screen bg-[#080808] pt-24 pb-24">
+    <div className="min-h-screen bg-[#0D131D] pt-24 pb-24">
       <div className="mx-auto max-w-4xl px-4 sm:px-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#121216] px-4 text-xs sm:text-sm font-medium text-zinc-200 hover:bg-white/10 hover:text-white cursor-pointer"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#141C2A] px-4 text-xs sm:text-sm font-medium text-slate-200 hover:bg-[#1A2436] hover:text-white cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Subira kuri Website</span>
@@ -47,10 +47,10 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => onSelectSection(tab.id)}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[#E50914] text-white'
-                      : 'border border-white/10 bg-[#121216] text-zinc-300 hover:text-white'
+                      ? 'bg-[#22C3E6] text-[#090E16]'
+                      : 'border border-white/10 bg-[#141C2A] text-slate-300 hover:text-white'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -61,11 +61,11 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
           </div>
         </div>
 
-        <article className="rounded-2xl border border-white/[0.08] bg-[#121216] p-6 sm:p-10 space-y-6 text-sm text-zinc-300 leading-relaxed">
+        <article className="rounded-2xl border border-white/[0.08] bg-[#141C2A] p-6 sm:p-10 space-y-6 text-sm text-slate-300 leading-relaxed">
           {section === 'about' && (
             <>
               <header className="space-y-2 border-b border-white/[0.08] pb-5">
-                <p className="text-xs font-semibold tracking-[0.2em] text-[#D6B46A] uppercase">
+                <p className="text-xs font-semibold tracking-[0.2em] text-[#F5C518] uppercase">
                   About {siteName}
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
@@ -83,10 +83,10 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
                 bworohereza buri wese kureba cyangwa guhitamo abasobanuzi akunda kuri telefone,
                 mudasobwa cyangwa Smart TV.
               </p>
-              <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0D] p-4 space-y-1.5 text-xs sm:text-sm">
+              <div className="rounded-xl border border-white/[0.08] bg-[#090E16] p-4 space-y-1.5 text-xs sm:text-sm">
                 <p className="font-semibold text-white">Twandikire / Contact Support</p>
-                <p className="text-zinc-400">Email: {contactEmail}</p>
-                <p className="text-zinc-400">Telefone / WhatsApp: {contactPhone}</p>
+                <p className="text-slate-400">Email: {contactEmail}</p>
+                <p className="text-slate-400">Telefone / WhatsApp: {contactPhone}</p>
               </div>
             </>
           )}
@@ -94,7 +94,7 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
           {section === 'privacy' && (
             <>
               <header className="space-y-2 border-b border-white/[0.08] pb-5">
-                <p className="text-xs font-semibold tracking-[0.2em] text-[#D6B46A] uppercase">
+                <p className="text-xs font-semibold tracking-[0.2em] text-[#F5C518] uppercase">
                   Privacy Policy
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
@@ -132,7 +132,7 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
                     href="https://adssettings.google.com"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#D6B46A] underline"
+                    className="text-[#22C3E6] underline"
                   >
                     Google Ads Settings
                   </a>{' '}
@@ -141,7 +141,7 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
                     href="https://www.aboutads.info/choices/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#D6B46A] underline"
+                    className="text-[#22C3E6] underline"
                   >
                     aboutads.info
                   </a>
@@ -164,7 +164,7 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
           {section === 'terms' && (
             <>
               <header className="space-y-2 border-b border-white/[0.08] pb-5">
-                <p className="text-xs font-semibold tracking-[0.2em] text-[#D6B46A] uppercase">
+                <p className="text-xs font-semibold tracking-[0.2em] text-[#F5C518] uppercase">
                   Terms &amp; Conditions
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">

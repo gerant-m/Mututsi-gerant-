@@ -82,32 +82,33 @@ export const Navbar: React.FC<NavbarProps> = ({
       <header
         className={`fixed top-0 inset-x-0 z-40 transition-colors duration-200 ${
           scrolled || activeView !== 'home'
-            ? 'bg-[#070709]/95 backdrop-blur-md border-b border-white/[0.08]'
-            : 'bg-gradient-to-b from-black/90 via-black/55 to-transparent'
+            ? 'bg-[#090E16]/95 backdrop-blur-md border-b border-white/[0.08]'
+            : 'bg-gradient-to-b from-[#090E16]/95 via-[#090E16]/75 to-transparent'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 sm:gap-8 px-3 sm:px-8 lg:px-12">
-          {/* Zone 1: New KF Monogram + Single-line Brand Wordmark */}
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 sm:gap-6 px-3 sm:px-8 lg:px-12">
+          {/* Zone 1: Brand Wordmark (Cyan KEGA + Gold FILMS) */}
           <button
             type="button"
             onClick={() => onNavigate('home')}
             className={`${
               searchOpen ? 'hidden sm:inline-flex' : 'inline-flex'
-            } items-center gap-2 font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer`}
+            } items-center gap-2 font-display text-lg sm:text-2xl font-extrabold tracking-tight whitespace-nowrap shrink-0 cursor-pointer`}
           >
             <img
               src={kegaIconUrl}
               alt="KEGA FILMS logo"
               referrerPolicy="no-referrer"
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg object-cover ring-1 ring-white/10"
+              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg object-cover ring-1 ring-[#22C3E6]/35"
             />
             <span>
-              KEGA<span className="text-[#E50914]">FILMS</span>
+              <span className="text-[#22C3E6]">KEGA</span>
+              <span className="text-[#F5C518]">FILMS</span>
             </span>
           </button>
 
           {/* Zone 2: Clean Single-Line Nav Links */}
-          <nav className="hidden md:flex items-center gap-6" aria-label="Main navigation">
+          <nav className="hidden md:flex items-center gap-5 lg:gap-7" aria-label="Main navigation">
             {navItems.map((item) => {
               const active = activeView === item.id;
               return (
@@ -116,30 +117,54 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   onClick={() => onNavigate(item.id)}
                   className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? 'text-white' : 'text-zinc-400 hover:text-white'
+                    active ? 'text-[#22C3E6]' : 'text-slate-300 hover:text-white'
                   }`}
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[#E50914] rounded-full" />
+                    <span className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[#22C3E6] rounded-full shadow-[0_0_8px_rgba(34,195,230,0.65)]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Search + Notifications + Quick Menu + VIP + Account */}
+          {/* Zone 3: Search + VIP + Account + Quick Menu */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Desktop Inline Search Bar */}
+            <div className="hidden lg:flex items-center gap-2 rounded-full border border-white/10 bg-[#141C2A]/90 px-3 py-1.5 focus-within:border-[#22C3E6]/60 transition-colors">
+              <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Search title or interpreter..."
+                aria-label="Search movies or interpreters"
+                className="w-40 xl:w-52 bg-transparent text-xs text-slate-100 placeholder-slate-400 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  aria-label="Clear search"
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Mobile / Tablet Expandable Search */}
             {searchOpen ? (
-              <div className="flex items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-2.5 py-1.5">
-                <Search className="h-4 w-4 text-zinc-400 shrink-0" aria-hidden="true" />
+              <div className="flex lg:hidden items-center gap-2 rounded-full border border-[#22C3E6]/50 bg-[#141C2A] px-3 py-1.5">
+                <Search className="h-4 w-4 text-[#22C3E6] shrink-0" aria-hidden="true" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder="Search title or interpreter..."
+                  placeholder="Shakisha..."
                   autoFocus
-                  className="w-44 sm:w-52 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
+                  className="w-36 sm:w-48 bg-transparent text-sm text-white placeholder-slate-400 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -148,7 +173,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setSearchOpen(false);
                   }}
                   aria-label="Close search"
-                  className="text-zinc-400 hover:text-white cursor-pointer"
+                  className="text-slate-400 hover:text-white cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -161,7 +186,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setSearchOpen(true);
                 }}
                 aria-label="Open search"
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border border-white/10 bg-[#E50914]/90 sm:bg-white/[0.04] text-white sm:text-zinc-200 hover:bg-[#E50914] sm:hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                className="flex lg:hidden h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/10 bg-[#141C2A]/90 text-slate-200 hover:border-[#22C3E6]/50 hover:text-[#22C3E6] transition-colors cursor-pointer"
               >
                 <Search className="h-4 w-4" />
               </button>
@@ -170,10 +195,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenVip}
-              className={`${searchOpen ? 'hidden sm:inline-flex' : 'inline-flex'} h-9 sm:h-10 items-center gap-1.5 rounded-lg px-2.5 sm:px-3.5 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`${searchOpen ? 'hidden sm:inline-flex' : 'inline-flex'} h-9 sm:h-10 items-center gap-1.5 rounded-full px-3 sm:px-4 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 user?.vipStatus === 'active'
-                  ? 'border border-[#DFB76C]/50 bg-[#DFB76C]/15 text-[#DFB76C] hover:bg-[#DFB76C]/25'
-                  : 'bg-[#DFB76C] text-black hover:bg-[#cda252]'
+                  ? 'border border-[#F5C518]/50 bg-[#F5C518]/15 text-[#F5C518] hover:bg-[#F5C518]/25'
+                  : 'bg-[#F5C518] text-[#090E16] hover:bg-[#e3b512]'
               }`}
             >
               <Crown className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
@@ -183,7 +208,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('account')}
-              className="hidden md:flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white hover:bg-[#c80812] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden md:flex h-10 items-center gap-2 rounded-full border border-[#22C3E6]/40 bg-[#141C2A] px-3.5 text-sm font-semibold text-white hover:bg-[#22C3E6] hover:text-[#090E16] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <User className="h-4 w-4" aria-hidden="true" />
               <span>{user ? (user.name || 'Member').split(' ')[0] : 'MY KEGA'}</span>
@@ -198,17 +223,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 aria-label={menuOpen ? 'Close menu' : 'Open categories menu'}
                 aria-expanded={menuOpen}
-                className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border transition-colors cursor-pointer ${
                   menuOpen
-                    ? 'border-[#E50914] bg-[#E50914] text-white'
-                    : 'border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10 hover:text-white'
+                    ? 'border-[#22C3E6] bg-[#22C3E6] text-[#090E16]'
+                    : 'border-white/10 bg-[#141C2A]/90 text-slate-200 hover:border-[#22C3E6]/50 hover:text-white'
                 }`}
               >
                 {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 mt-2.5 w-56 overflow-hidden rounded-2xl border border-white/10 bg-[#0C0C10]/95 py-2 shadow-2xl backdrop-blur-xl z-50">
+                <div className="absolute right-0 mt-2.5 w-56 overflow-hidden rounded-2xl border border-white/10 bg-[#101826]/95 py-2 shadow-2xl backdrop-blur-xl z-50">
                   <div className="space-y-0.5 px-1.5">
                     {MENU_GENRES.map((genre) => (
                       <button
@@ -222,7 +247,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             onNavigate('movies');
                           }
                         }}
-                        className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                        className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-slate-200 hover:bg-[#22C3E6]/15 hover:text-[#22C3E6] transition-colors cursor-pointer"
                       >
                         {genre}
                       </button>
@@ -238,7 +263,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setMenuOpen(false);
                         onNavigate('account');
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg bg-[#E50914]/15 px-3.5 py-2 text-left text-sm font-bold text-[#ff767d] hover:bg-[#E50914]/25 hover:text-white transition-colors cursor-pointer md:hidden"
+                      className="flex w-full items-center gap-2 rounded-lg bg-[#22C3E6]/15 px-3.5 py-2 text-left text-sm font-bold text-[#22C3E6] hover:bg-[#22C3E6]/25 transition-colors cursor-pointer md:hidden"
                     >
                       <User className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{user ? (user.name || 'My Account').split(' ')[0] : 'My Account / Sign In'}</span>
@@ -249,7 +274,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setMenuOpen(false);
                         onNavigate('coffee');
                       }}
-                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-semibold text-amber-400 hover:bg-white/[0.08] hover:text-amber-300 transition-colors cursor-pointer"
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-semibold text-[#F5C518] hover:bg-white/[0.08] transition-colors cursor-pointer"
                     >
                       Buy Me a Coffee
                     </button>
@@ -259,7 +284,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setMenuOpen(false);
                         onNavigate('series');
                       }}
-                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-slate-200 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
                     >
                       Seasons / Series
                     </button>
@@ -269,7 +294,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setMenuOpen(false);
                         onNavigate('about');
                       }}
-                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
                     >
                       About Us
                     </button>
@@ -279,7 +304,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setMenuOpen(false);
                         onNavigate('terms');
                       }}
-                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
                     >
                       Terms &amp; Conditions
                     </button>
@@ -289,7 +314,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setMenuOpen(false);
                         onNavigate('privacy');
                       }}
-                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
+                      className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
                     >
                       Privacy Policy
                     </button>
@@ -303,7 +328,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-40 flex min-h-[60px] items-center justify-around border-t border-white/[0.08] bg-[#070709]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="fixed bottom-0 inset-x-0 z-40 flex min-h-[60px] items-center justify-around border-t border-white/[0.08] bg-[#090E16]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
         aria-label="Mobile navigation"
       >
         {[
@@ -321,7 +346,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => onNavigate(item.id)}
               className={`flex h-12 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                active ? 'text-[#E50914]' : 'text-zinc-400 hover:text-white'
+                active ? 'text-[#22C3E6]' : 'text-slate-400 hover:text-white'
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />

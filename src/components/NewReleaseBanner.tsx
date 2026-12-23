@@ -89,10 +89,10 @@ export const NewReleaseBanner: React.FC<NewReleaseBannerProps> = ({ titles, onWa
       aria-label="Latest release update"
       className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 pt-3 pb-1"
     >
-      <div className="relative flex items-center gap-3.5 sm:gap-4 overflow-hidden rounded-2xl border border-[#DFB76C]/20 bg-gradient-to-r from-[#0F172A]/95 via-[#0E1320]/95 to-[#0C0E14]/95 p-3 sm:p-3.5 shadow-xl">
+      <div className="relative flex items-center gap-3.5 sm:gap-4 overflow-hidden rounded-2xl border border-[#22C3E6]/25 bg-gradient-to-r from-[#141C2A] via-[#111927] to-[#0D131D] p-3 sm:p-3.5 shadow-xl">
         <div
           onClick={() => onWatch(latestEntry.title, latestEntry.episode?.id || null)}
-          className="h-18 w-14 sm:h-20 sm:w-16 shrink-0 overflow-hidden rounded-xl bg-[#13131A] ring-1 ring-white/10 cursor-pointer"
+          className="h-18 w-14 sm:h-20 sm:w-16 shrink-0 overflow-hidden rounded-xl bg-[#1A2436] ring-1 ring-[#22C3E6]/25 cursor-pointer"
         >
           {thumbUrl ? (
             <img
@@ -102,7 +102,7 @@ export const NewReleaseBanner: React.FC<NewReleaseBannerProps> = ({ titles, onWa
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#E50914]/30 to-black text-xs font-bold text-white">
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#22C3E6]/30 to-[#090E16] text-xs font-bold text-[#F5C518]">
               KF
             </div>
           )}
@@ -110,12 +110,12 @@ export const NewReleaseBanner: React.FC<NewReleaseBannerProps> = ({ titles, onWa
 
         <div className="min-w-0 flex-1 space-y-1.5 pr-6">
           <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white">
-            <Bell className="h-4 w-4 text-[#FACC15] shrink-0" aria-hidden="true" />
+            <Bell className="h-4 w-4 text-[#F5C518] shrink-0" aria-hidden="true" />
             <span className="truncate">
               {latestEntry.badgeText.replace(/^(New )/, '') && (
                 <>
                   New{' '}
-                  <span className="text-[#FACC15]">
+                  <span className="text-[#F5C518]">
                     {latestEntry.badgeText.replace(/^New /, '')}
                   </span>
                 </>
@@ -123,16 +123,16 @@ export const NewReleaseBanner: React.FC<NewReleaseBannerProps> = ({ titles, onWa
             </span>
           </div>
 
-          <p className="text-[11px] sm:text-xs text-zinc-300 leading-snug line-clamp-2">
+          <p className="text-[11px] sm:text-xs text-slate-300 leading-snug line-clamp-2">
             {latestEntry.messageText}
           </p>
 
           <button
             type="button"
             onClick={() => onWatch(latestEntry.title, latestEntry.episode?.id || null)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#FACC15] px-3.5 text-xs font-bold text-black hover:bg-[#eab308] transition-colors cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#22C3E6] px-3.5 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] transition-colors cursor-pointer"
           >
-            <Play className="h-3.5 w-3.5 fill-black/10" aria-hidden="true" />
+            <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
             <span>Watch Now</span>
           </button>
         </div>

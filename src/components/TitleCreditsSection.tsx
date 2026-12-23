@@ -20,7 +20,7 @@ const PersonAvatar: React.FC<{ name: string; photoUrl?: string }> = ({ name, pho
   const showImage = Boolean(safeSrc && !failed);
 
   return (
-    <div className="mx-auto flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#1B1F2A]">
+    <div className="mx-auto flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center overflow-hidden rounded-full bg-[#1A2436] ring-2 ring-[#22C3E6]/35">
       {showImage ? (
         <img
           src={safeSrc}
@@ -59,21 +59,21 @@ export const TitleCreditsSection: React.FC<TitleCreditsSectionProps> = ({ title,
   return (
     <section className="space-y-8">
       {/* Structured Movie Info Card (Year, Runtime, Director, Cast) */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#0E0E12] p-5 sm:p-6 space-y-5">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141C2A] p-5 sm:p-6 space-y-5">
         <div className="space-y-1">
           <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white">
             {title.title}
-            {narrator ? <span className="text-zinc-400 font-semibold"> — {narrator.name}</span> : null}
+            {narrator ? <span className="text-slate-400 font-semibold"> — {narrator.name}</span> : null}
           </h2>
           {narrator && (
-            <p className="text-xs sm:text-sm text-zinc-400">Agasobanuye by {narrator.name}</p>
+            <p className="text-xs sm:text-sm text-slate-400">Agasobanuye by {narrator.name}</p>
           )}
         </div>
 
         {title.synopsis && (
           <div className="space-y-1.5">
-            <h3 className="text-xs font-bold tracking-wide text-[#DFB76C]">Synopsis</h3>
-            <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-4xl">
+            <h3 className="text-xs font-bold tracking-wide text-[#F5C518]">Synopsis</h3>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-4xl">
               {title.synopsis}
             </p>
           </div>
@@ -134,9 +134,9 @@ export const TitleCreditsSection: React.FC<TitleCreditsSectionProps> = ({ title,
       {castList.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
-            <span className="h-5 w-1 rounded-full bg-[#DFB76C]" aria-hidden="true" />
+            <span className="h-5 w-1 rounded-full bg-[#F5C518]" aria-hidden="true" />
             <h2 className="font-display text-xl font-bold text-white">
-              Cast <span className="text-sm font-medium text-zinc-400 tabular-nums">({castList.length})</span>
+              Cast <span className="text-sm font-medium text-slate-400 tabular-nums">({castList.length})</span>
             </h2>
           </div>
 
@@ -158,7 +158,7 @@ export const TitleCreditsSection: React.FC<TitleCreditsSectionProps> = ({ title,
                     {member.name}
                   </p>
                   {member.character && (
-                    <p className="text-[11px] text-zinc-400 leading-tight truncate">
+                    <p className="text-[11px] text-slate-400 leading-tight truncate">
                       {member.character}
                     </p>
                   )}
@@ -171,7 +171,7 @@ export const TitleCreditsSection: React.FC<TitleCreditsSectionProps> = ({ title,
             <button
               type="button"
               onClick={() => setShowAllCast((v) => !v)}
-              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#0E0E12] text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/[0.06] cursor-pointer"
+              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#141C2A] text-xs font-semibold text-slate-200 transition-colors hover:border-[#22C3E6]/40 hover:text-white cursor-pointer"
             >
               <span>{showAllCast ? 'Show Less' : 'View More'}</span>
               {showAllCast ? (
@@ -188,9 +188,9 @@ export const TitleCreditsSection: React.FC<TitleCreditsSectionProps> = ({ title,
       {crewList.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
-            <span className="h-5 w-1 rounded-full bg-sky-400" aria-hidden="true" />
+            <span className="h-5 w-1 rounded-full bg-[#22C3E6]" aria-hidden="true" />
             <h2 className="font-display text-xl font-bold text-white">
-              Crew <span className="text-sm font-medium text-zinc-400 tabular-nums">({crewList.length})</span>
+              Crew <span className="text-sm font-medium text-slate-400 tabular-nums">({crewList.length})</span>
             </h2>
           </div>
 

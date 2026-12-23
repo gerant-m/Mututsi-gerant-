@@ -229,6 +229,32 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   const activeSizeMb =
     activeSources.find((s) => typeof s.sizeMb === 'number' && s.sizeMb > 0)?.sizeMb || null;
 
+  const downloadTiers = useMemo(() => {
+    const playable = activeSources
+      .map((s) => {
+        const parsed = parseVideoUrl(s?.url);
+        const mf = deriveMediaFireDownloadUrl([s?.url]);
+        const url = sanitizeMediaUrl(mf || (parsed.kind === 'video' ? parsed.streamUrl : ''));
+        return { quality: s.quality || 'Stream', sizeMb: s.sizeMb, url };
+      })
+      .filter((x) => Boolean(x.url));
+
+    if (playable.length >= 2) {
+      const sorted = [...playable].sort((a, b) => {
+        const sa = typeof a.sizeMb === 'number' && a.sizeMb > 0 ? a.sizeMb : 9999;
+        const sb = typeof b.sizeMb === 'number' && b.sizeMb > 0 ? b.sizeMb : 9999;
+        return sa - sb;
+      });
+      return { low: sorted[0], hd: sorted[sorted.length - 1] };
+    }
+    return {
+      low: activeDownloadUrl
+        ? { quality: playable[0]?.quality || 'Data Saver', sizeMb: activeSizeMb, url: activeDownloadUrl }
+        : null,
+      hd: null as { quality: string; sizeMb?: number | null; url: string } | null,
+    };
+  }, [activeSources, activeDownloadUrl, activeSizeMb]);
+
   const sharePageUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/${watchMode ? 'watch' : 'movie'}/${encodeURIComponent(
@@ -419,7 +445,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#080808] pt-20 pb-24">
+    <div className="min-h-screen bg-[#0D131D] pt-20 pb-24">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 space-y-8">
         {/* Top Navigation Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -428,7 +454,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               <button
                 type="button"
                 onClick={() => onWatchModeChange(false, activeEpisode?.id || null)}
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#121216] px-4 text-xs sm:text-sm font-medium text-zinc-200 hover:bg-white/10 hover:text-white cursor-pointer"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#141C2A] px-4 text-xs sm:text-sm font-medium text-slate-200 hover:border-[#22C3E6]/50 hover:text-white cursor-pointer"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 <span>Subira ku Makuru</span>
@@ -437,7 +463,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#121216] px-4 text-xs sm:text-sm font-medium text-zinc-200 hover:bg-white/10 hover:text-white cursor-pointer"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#141C2A] px-4 text-xs sm:text-sm font-medium text-slate-200 hover:border-[#22C3E6]/50 hover:text-white cursor-pointer"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 <span>Subira Inyuma</span>
@@ -446,10 +472,10 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
           </div>
 
           {watchMode && (
-            <div className="text-xs text-zinc-400 truncate max-w-full">
+            <div className="text-xs text-slate-400 truncate max-w-full">
               <span className="font-semibold text-white">{freshTitle.title}</span>
               {freshTitle.type === 'series' && activeEpisode && (
-                <span className="ml-2 font-mono text-[#D6B46A]">
+                <span className="ml-2 font-mono text-[#F5C518]">
                   S{currentSeason?.seasonNumber || 1} · E{activeEpisode.episodeNumber}
                 </span>
               )}
@@ -464,18 +490,18 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
           <>
             <section className="space-y-4">
               {isLocked ? (
-                <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl border border-[#D6B46A]/30 bg-[#121216] p-8 text-center">
-                  <Lock className="h-10 w-10 text-[#D6B46A]" aria-hidden="true" />
+                <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl border border-[#F5C518]/35 bg-[#141C2A] p-8 text-center">
+                  <Lock className="h-10 w-10 text-[#F5C518]" aria-hidden="true" />
                   <h2 className="mt-3 font-display text-2xl font-bold text-white">
                     VIP Membership Required
                   </h2>
-                  <p className="mt-2 max-w-md text-sm text-zinc-300">
+                  <p className="mt-2 max-w-md text-sm text-slate-300">
                     Iyi filime / episode igenewe abanyamuryango ba KEGAFILMS VIP. Fungura VIP urebe muri HD.
                   </p>
                   <button
                     type="button"
                     onClick={onOpenVipUpgrade}
-                    className="mt-5 h-11 rounded-lg bg-[#D6B46A] px-6 text-sm font-bold text-black hover:bg-[#c5a155] cursor-pointer"
+                    className="mt-5 h-11 rounded-lg bg-[#F5C518] px-6 text-sm font-bold text-[#090E16] hover:bg-[#e3b512] cursor-pointer"
                   >
                     Gura VIP Nonaha
                   </button>
@@ -527,8 +553,8 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               />
 
               {freshTitle.type === 'series' && (prevEpisode || nextEpisode) && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-2.5">
-                  <span className="text-xs text-zinc-400">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#141C2A] px-4 py-2.5">
+                  <span className="text-xs text-slate-400">
                     {activeEpisode
                       ? `Irakina: S${currentSeason?.seasonNumber || 1} · Episode ${activeEpisode.episodeNumber}`
                       : 'Episode Controls'}
@@ -538,7 +564,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openEpisodeWatchPage(prevEpisode, selectedSeasonIdx)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-zinc-200 hover:bg-white/10 cursor-pointer"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
                       >
                         <ChevronLeft className="h-3.5 w-3.5" />
                         <span>Ep {prevEpisode.episodeNumber}</span>
@@ -548,7 +574,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openEpisodeWatchPage(nextEpisode, selectedSeasonIdx)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#E50914] px-3.5 text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#22C3E6] px-3.5 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] cursor-pointer"
                       >
                         <span>Ikurikira: Ep {nextEpisode.episodeNumber}</span>
                         <ChevronRight className="h-3.5 w-3.5" />
@@ -559,11 +585,11 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               )}
             </section>
 
-            {/* Complete Watch Info & Controls Bar */}
-            <section className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5 sm:p-6 space-y-5">
-              <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+            {/* Watch Page 2-Column Info & Data Saver Download Box */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-7 xl:col-span-8 rounded-2xl border border-white/[0.08] bg-[#141C2A] p-5 sm:p-6 space-y-4">
                 <div className="flex items-start gap-4 min-w-0">
-                  <div className="hidden sm:block w-16 shrink-0 aspect-[2/3] overflow-hidden rounded-lg border border-white/10 bg-[#0A0A0D]">
+                  <div className="hidden sm:block w-16 shrink-0 aspect-[2/3] overflow-hidden rounded-lg border border-white/10 bg-[#0D131D]">
                     <PosterArtwork
                       src={freshTitle.posterUrl}
                       title={freshTitle.title}
@@ -571,20 +597,20 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                       subtitle={narrator?.name}
                     />
                   </div>
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 tabular-nums">
-                      <span className="font-semibold text-[#D6B46A]">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums">
+                      <span className="font-semibold text-[#22C3E6]">
                         {freshTitle.type === 'series' ? 'TV Series' : 'Movie'}
                       </span>
                       {freshTitle.type === 'series' && freshTitle.seriesStatus && (
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
                             freshTitle.seriesStatus === 'completed'
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'bg-amber-500/20 text-amber-300'
+                              ? 'bg-[#22C55E] text-[#052e16]'
+                              : 'bg-[#F97316] text-white'
                           }`}
                         >
-                          {freshTitle.seriesStatus === 'completed' ? 'Completed' : 'Ongoing'}
+                          {freshTitle.seriesStatus === 'completed' ? 'Yarangiye' : 'Irakomeza'}
                         </span>
                       )}
                       <span aria-hidden="true">·</span>
@@ -603,29 +629,23 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                       )}
                       <span aria-hidden="true">·</span>
                       <span>{(freshTitle.views ?? 0).toLocaleString()} views</span>
-                      {activeSizeMb && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-emerald-300">{activeSizeMb} MB</span>
-                        </>
-                      )}
                       {freshTitle.accessTier === 'vip' && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#D6B46A]">VIP</span>
+                          <span className="font-semibold text-[#F5C518]">VIP</span>
                         </>
                       )}
                     </div>
                     <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight">
                       {freshTitle.title}
                       {freshTitle.type === 'series' && activeEpisode ? (
-                        <span className="text-zinc-400 font-semibold text-lg sm:text-xl">
+                        <span className="text-slate-400 font-semibold text-lg sm:text-xl">
                           {' '}— E{activeEpisode.episodeNumber}: {activeEpisode.title}
                         </span>
                       ) : null}
                     </h1>
                     {Array.isArray(freshTitle.genres) && freshTitle.genres.length > 0 && (
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-slate-400">
                         {freshTitle.genres.join(' · ')}
                       </p>
                     )}
@@ -633,19 +653,19 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 </div>
 
                 {/* All Watch Action Controls */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={engagementBusy}
                     onClick={() => void handleToggleLike()}
                     className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
                       freshTitle.userLiked
-                        ? 'border-[#E50914] bg-[#E50914]/15 text-white'
-                        : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:bg-white/10'
+                        ? 'border-[#22C3E6] bg-[#22C3E6]/15 text-[#7DE4F8]'
+                        : 'border-white/10 bg-[#0D131D]/60 text-slate-200 hover:border-[#22C3E6]/40 hover:text-white'
                     }`}
                   >
                     <Heart
-                      className={`h-3.5 w-3.5 ${freshTitle.userLiked ? 'fill-[#E50914] text-[#E50914]' : ''}`}
+                      className={`h-3.5 w-3.5 ${freshTitle.userLiked ? 'fill-[#22C3E6] text-[#22C3E6]' : ''}`}
                     />
                     <span>Kunda ({freshTitle.likesCount ?? 0})</span>
                   </button>
@@ -653,40 +673,29 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleMyList(freshTitle.id)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/10 bg-[#0D131D]/60 px-3.5 text-xs font-semibold text-slate-200 hover:border-[#F5C518]/40 hover:text-white cursor-pointer"
                   >
-                    {inMyList ? <Check className="h-3.5 w-3.5 text-[#D6B46A]" /> : <Bookmark className="h-3.5 w-3.5" />}
-                    <span>{inMyList ? 'In My List' : 'My List'}</span>
+                    {inMyList ? <Check className="h-3.5 w-3.5 text-[#F5C518]" /> : <Bookmark className="h-3.5 w-3.5 text-rose-400" />}
+                    <span>{inMyList ? 'Saved' : 'Save to Watchlist'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onToggleWatchLater(freshTitle.id)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/10 bg-[#0D131D]/60 px-3.5 text-xs font-semibold text-slate-200 hover:border-white/25 hover:text-white cursor-pointer"
                   >
-                    <Clock className={`h-3.5 w-3.5 ${inWatchLater ? 'text-[#D6B46A]' : ''}`} />
+                    <Clock className={`h-3.5 w-3.5 ${inWatchLater ? 'text-[#F5C518]' : ''}`} />
                     <span>{inWatchLater ? 'Watch Later' : 'Later'}</span>
                   </button>
-
-                  {!isLocked && activeDownloadUrl && (
-                    <a
-                      href={activeDownloadUrl}
-                      download
-                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Download{activeSizeMb ? ` (${activeSizeMb} MB)` : ''}</span>
-                    </a>
-                  )}
 
                   <a
                     href={whatsappShareHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#22C55E]/35 bg-[#22C55E]/15 px-3.5 text-xs font-semibold text-[#86EFAC] hover:bg-[#22C55E]/25"
                   >
                     <Share2 className="h-3.5 w-3.5" />
-                    <span>WhatsApp</span>
+                    <span>Share (Saba)</span>
                   </a>
 
                   <button
@@ -698,11 +707,11 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                         window.setTimeout(() => setCopiedLink(false), 2000);
                       });
                     }}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/10 bg-[#0D131D]/60 px-3.5 text-xs font-semibold text-slate-200 hover:border-white/25 hover:text-white cursor-pointer"
                   >
                     {copiedLink ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <Check className="h-3.5 w-3.5 text-[#22C55E]" />
                         <span>Copied</span>
                       </>
                     ) : (
@@ -717,7 +726,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setRestartSignal((s) => s + 1)}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/10 bg-[#0D131D]/60 px-3.5 text-xs font-semibold text-slate-200 hover:bg-white/10 cursor-pointer"
                       title={`Resume saved at ${formatTimeClock(resumeSeconds)}`}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -725,28 +734,82 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     </button>
                   )}
                 </div>
+
+                {freshTitle.synopsis && (
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-4xl">
+                    {freshTitle.synopsis}
+                  </p>
+                )}
               </div>
 
-              {freshTitle.synopsis && (
-                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-4xl">
-                  {freshTitle.synopsis}
+              {/* Right Column: Gukuramo / Download (Data Saver vs HD) */}
+              <div className="lg:col-span-5 xl:col-span-4 rounded-2xl border border-white/[0.08] bg-[#141C2A] p-5 space-y-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Gukuramo / Download <span className="text-[#22C3E6]">(Data Saver)</span>
                 </p>
-              )}
+
+                {!isLocked && downloadTiers.low ? (
+                  <div className="space-y-2.5">
+                    <a
+                      href={downloadTiers.low.url}
+                      download
+                      className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#22C3E6] px-4 text-xs sm:text-sm font-extrabold text-[#090E16] shadow-[0_6px_18px_rgba(34,195,230,0.25)] hover:bg-[#3ad1f2] transition-colors"
+                    >
+                      <Download className="h-4 w-4 shrink-0" />
+                      <span className="truncate">
+                        Download {downloadTiers.low.quality}
+                        {downloadTiers.low.sizeMb ? ` · ${downloadTiers.low.sizeMb} MB` : ' (Data Saver)'}
+                      </span>
+                    </a>
+
+                    {downloadTiers.hd && downloadTiers.hd.url !== downloadTiers.low.url && (
+                      <a
+                        href={downloadTiers.hd.url}
+                        download
+                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#F5C518] px-4 text-xs sm:text-sm font-extrabold text-[#090E16] shadow-[0_6px_18px_rgba(245,197,24,0.2)] hover:bg-[#e5b613] transition-colors"
+                      >
+                        <Download className="h-4 w-4 shrink-0" />
+                        <span className="truncate">
+                          Download {downloadTiers.hd.quality}
+                          {downloadTiers.hd.sizeMb ? ` · ${downloadTiers.hd.sizeMb} MB` : ' (HD Quality)'}
+                        </span>
+                      </a>
+                    )}
+                  </div>
+                ) : isLocked ? (
+                  <button
+                    type="button"
+                    onClick={onOpenVipUpgrade}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#F5C518] px-4 text-xs sm:text-sm font-extrabold text-[#090E16] hover:bg-[#e5b613] cursor-pointer"
+                  >
+                    <Lock className="h-4 w-4" />
+                    <span>Gura VIP uguremo</span>
+                  </button>
+                ) : (
+                  <p className="rounded-xl border border-white/[0.06] bg-[#0D131D]/60 p-3 text-xs text-slate-400">
+                    Link yo gukuramo iyi filime ntirashyirwaho.
+                  </p>
+                )}
+              </div>
+            </section>
+
+            {/* Interpreter Bar + Star Rating */}
+            <section className="rounded-2xl border border-white/[0.08] bg-[#141C2A] p-4 sm:p-5">
 
               {/* Interpreter Card + Star Rating */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-white/[0.07]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 {narrator ? (
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
                       onClick={() => onSelectInterpreter(narrator.id)}
-                      className="inline-flex items-center gap-3 text-left group cursor-pointer"
+                      className="inline-flex items-center gap-3 rounded-full border border-white/10 bg-[#0D131D]/70 pr-4 pl-1.5 py-1.5 text-left group hover:border-[#F5C518]/50 transition-colors cursor-pointer"
                     >
                       <div
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] font-display text-xs font-bold text-[#D6B46A] overflow-hidden"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#141C2A] font-display text-xs font-bold text-[#F5C518] overflow-hidden kega-ring-gold"
                         style={
                           !narratorAvatarSrc || narratorAvatarFailed
-                            ? { backgroundColor: narrator.accentColor || '#1C1C22' }
+                            ? { backgroundColor: narrator.accentColor || '#1A2436' }
                             : undefined
                         }
                       >
@@ -756,7 +819,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                             alt={narrator.name}
                             referrerPolicy="no-referrer"
                             onError={() => setNarratorAvatarFailed(true)}
-                            className="h-full w-full object-cover"
+                            className="h-full w-full object-cover object-top"
                           />
                         ) : (
                           <span className="text-white">
@@ -765,17 +828,12 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[11px] text-zinc-400">Umusobanuzi</p>
-                        <p className="text-sm font-bold text-white group-hover:text-[#D6B46A] transition-colors truncate">
+                        <p className="text-[10px] text-slate-400">Translated by</p>
+                        <p className="text-xs sm:text-sm font-bold text-white group-hover:text-[#F5C518] transition-colors truncate">
                           {narrator.name}
-                          {narrator.handle ? (
-                            <span className="ml-1.5 text-xs font-normal text-zinc-400">
-                              {narrator.handle}
-                            </span>
-                          ) : null}
                         </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-white transition-colors" />
+                      <ChevronRight className="h-4 w-4 text-slate-500 group-hover:text-white transition-colors" />
                     </button>
                     <FollowInterpreterButton narrator={narrator} user={user} compact />
                   </div>
@@ -784,7 +842,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 )}
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-xs font-medium text-zinc-400">Tanga Inyenyeri:</span>
+                  <span className="text-xs font-medium text-slate-400">Tanga Inyenyeri:</span>
                   <div className="flex items-center gap-1">
                     {[1, 2, 3, 4, 5].map((star) => {
                       const active =
@@ -796,18 +854,18 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                           disabled={engagementBusy}
                           onClick={() => void handleRateTitle(star)}
                           aria-label={`Rate ${star} stars`}
-                          className="p-1 text-zinc-500 hover:scale-110 transition-transform cursor-pointer"
+                          className="p-1 text-slate-500 hover:scale-110 transition-transform cursor-pointer"
                         >
                           <Star
                             className={`h-4 w-4 ${
-                              active ? 'fill-[#D6B46A] text-[#D6B46A]' : 'text-zinc-600 hover:text-zinc-300'
+                              active ? 'fill-[#F5C518] text-[#F5C518]' : 'text-slate-600 hover:text-slate-300'
                             }`}
                           />
                         </button>
                       );
                     })}
                   </div>
-                  <span className="text-xs text-zinc-400 tabular-nums">
+                  <span className="text-xs text-slate-400 tabular-nums">
                     {(freshTitle.ratingCount ?? 0) > 0
                       ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
                       : 'Nta nyenyeri ziratangwa'}
@@ -823,7 +881,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
              ======================================================= */
           <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
             <div className="lg:col-span-3">
-              <div className="aspect-[2/3] w-full max-w-[260px] overflow-hidden rounded-2xl border border-white/10 bg-[#121216] shadow-2xl">
+              <div className="aspect-[2/3] w-full max-w-[260px] overflow-hidden rounded-2xl border border-white/10 bg-[#141C2A] shadow-2xl">
                 <PosterArtwork
                   src={freshTitle.posterUrl}
                   title={freshTitle.title}
@@ -834,19 +892,19 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
             </div>
 
             <div className="space-y-5 lg:col-span-9">
-              <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-zinc-400 tabular-nums">
-                <span className="text-[#D6B46A] font-semibold">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-slate-400 tabular-nums">
+                <span className="text-[#22C3E6] font-semibold">
                   {freshTitle.type === 'series' ? 'TV Series' : 'Movie'}
                 </span>
                 {freshTitle.type === 'series' && freshTitle.seriesStatus && (
                   <span
                     className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                       freshTitle.seriesStatus === 'completed'
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'bg-amber-500/20 text-amber-300'
+                        ? 'bg-[#22C55E] text-[#090E16]'
+                        : 'bg-[#F97316] text-white'
                     }`}
                   >
-                    {freshTitle.seriesStatus === 'completed' ? 'Completed' : 'Ongoing'}
+                    {freshTitle.seriesStatus === 'completed' ? 'Yarangiye' : 'Irakomeza'}
                   </span>
                 )}
                 <span aria-hidden="true">·</span>
@@ -868,7 +926,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 {freshTitle.accessTier === 'vip' && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="font-semibold text-[#D6B46A]">VIP</span>
+                    <span className="font-semibold text-[#F5C518]">VIP</span>
                   </>
                 )}
               </div>
@@ -877,7 +935,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 {freshTitle.title}
               </h1>
 
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm text-slate-400">
                 {(Array.isArray(freshTitle.genres) ? freshTitle.genres : []).join(' · ')}
               </p>
 
@@ -885,18 +943,18 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectInterpreter(narrator.id)}
-                  className="inline-flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-2.5 text-left hover:border-white/25 cursor-pointer"
+                  className="inline-flex items-center gap-3 rounded-xl border border-[#F5C518]/35 bg-[#141C2A] px-4 py-2.5 text-left hover:border-[#F5C518]/65 transition-colors cursor-pointer"
                 >
                   <div>
-                    <p className="text-xs text-zinc-400">Umusobanuzi</p>
+                    <p className="text-xs text-slate-400">Umusobanuzi</p>
                     <p className="font-display text-sm font-bold text-white">
-                      {narrator.name} <span className="font-normal text-zinc-400">{narrator.handle}</span>
+                      {narrator.name} <span className="font-normal text-slate-400">{narrator.handle}</span>
                     </p>
                   </div>
                 </button>
               )}
 
-              <p className="max-w-3xl text-sm sm:text-base text-zinc-300 leading-relaxed">
+              <p className="max-w-3xl text-sm sm:text-base text-slate-300 leading-relaxed">
                 {freshTitle.synopsis || 'No synopsis added yet.'}
               </p>
 
@@ -904,7 +962,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onWatchModeChange(true, activeEpisode?.id || null)}
-                  className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#E50914] px-6 text-sm font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+                  className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#22C3E6] px-6 text-sm font-extrabold text-[#090E16] hover:bg-[#3ad1f2] shadow-[0_6px_20px_rgba(34,195,230,0.3)] transition-colors cursor-pointer"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   <span>
@@ -917,18 +975,18 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleMyList(freshTitle.id)}
-                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#141C2A] px-4 text-sm font-medium text-white hover:border-[#22C3E6]/50 hover:bg-[#1A2436] cursor-pointer"
                 >
-                  {inMyList ? <Check className="h-4 w-4 text-[#D6B46A]" /> : <Bookmark className="h-4 w-4" />}
+                  {inMyList ? <Check className="h-4 w-4 text-[#22C3E6]" /> : <Bookmark className="h-4 w-4" />}
                   <span>{inMyList ? 'In My List' : 'My List'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onToggleWatchLater(freshTitle.id)}
-                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#141C2A] px-4 text-sm font-medium text-white hover:border-[#22C3E6]/50 hover:bg-[#1A2436] cursor-pointer"
                 >
-                  <Clock className={`h-4 w-4 ${inWatchLater ? 'text-[#D6B46A]' : ''}`} />
+                  <Clock className={`h-4 w-4 ${inWatchLater ? 'text-[#F5C518]' : ''}`} />
                   <span>{inWatchLater ? 'Saved Watch Later' : 'Watch Later'}</span>
                 </button>
 
@@ -936,13 +994,13 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   <a
                     href={activeDownloadUrl}
                     download
-                    className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 bg-[#121216] px-4 text-sm font-medium text-zinc-200 hover:bg-white/10"
+                    className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#22C3E6]/40 bg-[#22C3E6]/10 px-4 text-sm font-semibold text-[#7DE4F8] hover:bg-[#22C3E6]/20"
                   >
                     <Download className="h-4 w-4" />
                     <span>Download{activeSizeMb ? ` (~${activeSizeMb} MB)` : ''}</span>
                   </a>
                 ) : !isLocked ? (
-                  <span className="text-xs text-zinc-500">Download link unavailable</span>
+                  <span className="text-xs text-slate-500">Download link unavailable</span>
                 ) : null}
 
                 <a
@@ -961,12 +1019,12 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   onClick={() => void handleToggleLike()}
                   className={`inline-flex h-11 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors cursor-pointer tabular-nums ${
                     freshTitle.userLiked
-                      ? 'border-[#E50914] bg-[#E50914]/15 text-white'
-                      : 'border-white/15 bg-[#121216] text-zinc-200 hover:bg-white/10'
+                      ? 'border-[#22C3E6] bg-[#22C3E6]/15 text-white'
+                      : 'border-white/15 bg-[#141C2A] text-slate-200 hover:bg-[#1A2436]'
                   }`}
                 >
                   <Heart
-                    className={`h-4 w-4 ${freshTitle.userLiked ? 'fill-[#E50914] text-[#E50914]' : ''}`}
+                    className={`h-4 w-4 ${freshTitle.userLiked ? 'fill-[#22C3E6] text-[#22C3E6]' : ''}`}
                   />
                   <span>Kunda ({freshTitle.likesCount ?? 0})</span>
                 </button>
@@ -974,7 +1032,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
 
               {/* 1-5 Star Rating Bar */}
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <span className="text-xs font-medium text-zinc-400">Tanga Inyenyeri:</span>
+                <span className="text-xs font-medium text-slate-400">Tanga Inyenyeri:</span>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => {
                     const active =
@@ -986,18 +1044,18 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                         disabled={engagementBusy}
                         onClick={() => void handleRateTitle(star)}
                         aria-label={`Rate ${star} stars`}
-                        className="p-1 text-zinc-500 hover:scale-110 transition-transform cursor-pointer"
+                        className="p-1 text-slate-500 hover:scale-110 transition-transform cursor-pointer"
                       >
                         <Star
                           className={`h-4 w-4 ${
-                            active ? 'fill-[#D6B46A] text-[#D6B46A]' : 'text-zinc-600 hover:text-zinc-300'
+                            active ? 'fill-[#F5C518] text-[#F5C518]' : 'text-slate-600 hover:text-slate-300'
                           }`}
                         />
                       </button>
                     );
                   })}
                 </div>
-                <span className="text-xs text-zinc-400 tabular-nums">
+                <span className="text-xs text-slate-400 tabular-nums">
                   {(freshTitle.ratingCount ?? 0) > 0
                     ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
                     : 'Nta nyenyeri ziratangwa'}
@@ -1021,9 +1079,11 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
           <section className="space-y-5 border-t border-white/[0.08] pt-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h2 className="font-display text-2xl font-bold text-white">Seasons & Episodes</h2>
-                <p className="text-xs text-zinc-400">
-                  Select a season and pick an episode to stream immediately.
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+                  Ibice bye Series <span className="font-normal text-slate-400 text-sm">(Episodes)</span>
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Hitamo season na episode ushaka kureba ako kanya.
                 </p>
               </div>
 
@@ -1039,8 +1099,8 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                       }}
                       className={`h-9 rounded-lg px-4 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                         idx === selectedSeasonIdx
-                          ? 'bg-[#E50914] text-white'
-                          : 'border border-white/10 bg-[#121216] text-zinc-300 hover:text-white'
+                          ? 'bg-[#22C3E6] text-[#090E16]'
+                          : 'border border-white/10 bg-[#141C2A] text-slate-300 hover:text-white'
                       }`}
                     >
                       Season {s.seasonNumber} ({s.episodes.length})
@@ -1064,15 +1124,15 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                       key={ep.id}
                       type="button"
                       onClick={() => openEpisodeWatchPage(ep, selectedSeasonIdx)}
-                      className={`flex items-center justify-between gap-4 rounded-xl border p-4 text-left transition-colors cursor-pointer ${
+                      className={`flex items-center justify-between gap-4 rounded-xl border p-4 text-left transition-all cursor-pointer ${
                         selected
-                          ? 'border-[#E50914] bg-[#E50914]/10'
-                          : 'border-white/[0.08] bg-[#121216] hover:border-white/25'
+                          ? 'border-[#22C3E6] bg-[#22C3E6]/10 shadow-[0_0_20px_rgba(34,195,230,0.12)]'
+                          : 'border-white/[0.08] bg-[#141C2A] hover:border-[#22C3E6]/40'
                       }`}
                     >
                       <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
-                          <span className="font-mono font-semibold text-white">
+                        <div className="flex items-center gap-2 text-xs text-slate-400 tabular-nums">
+                          <span className="font-mono font-bold text-[#22C3E6]">
                             E{String(ep.episodeNumber).padStart(2, '0')}
                           </span>
                           {ep.durationMinutes && (
@@ -1088,26 +1148,26 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                             return epSizeMb ? (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="text-emerald-300">{epSizeMb} MB</span>
+                                <span className="text-[#7DE4F8]">{epSizeMb} MB</span>
                               </>
                             ) : null;
                           })()}
                           {epLocked && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="text-[#D6B46A] font-semibold">VIP</span>
+                              <span className="text-[#F5C518] font-semibold">VIP</span>
                             </>
                           )}
                           {selected && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="text-[#E50914] font-semibold">Active</span>
+                              <span className="text-[#22C3E6] font-semibold">Active</span>
                             </>
                           )}
                           {!hasStream && !epLocked && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="text-amber-400">No Stream Yet</span>
+                              <span className="text-[#F97316]">No Stream Yet</span>
                             </>
                           )}
                         </div>
@@ -1115,18 +1175,24 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                           {ep.title}
                         </h3>
                         {ep.synopsis && (
-                          <p className="text-xs text-zinc-400 line-clamp-2">{ep.synopsis}</p>
+                          <p className="text-xs text-slate-400 line-clamp-2">{ep.synopsis}</p>
                         )}
                       </div>
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-white">
-                        {epLocked ? <Lock className="h-4 w-4 text-[#D6B46A]" /> : <Play className="h-4 w-4 fill-current" />}
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                          selected
+                            ? 'bg-[#22C3E6] text-[#090E16]'
+                            : 'bg-white/[0.06] text-white'
+                        }`}
+                      >
+                        {epLocked ? <Lock className="h-4 w-4 text-[#F5C518]" /> : <Play className="h-4 w-4 fill-current" />}
                       </span>
                     </button>
                   );
                 })}
               </div>
             ) : (
-              <p className="rounded-xl border border-white/[0.08] bg-[#121216] p-6 text-sm text-zinc-400">
+              <p className="rounded-xl border border-white/[0.08] bg-[#141C2A] p-6 text-sm text-slate-400">
                 No episodes have been added to this season yet.
               </p>
             )}
@@ -1136,7 +1202,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
         {/* Discussion / Comments */}
         <section className="space-y-4 border-t border-white/[0.08] pt-8">
           <div className="flex items-center gap-2">
-            <MessageSquare className="h-5 w-5 text-[#E50914]" aria-hidden="true" />
+            <MessageSquare className="h-5 w-5 text-[#22C3E6]" aria-hidden="true" />
             <h2 className="font-display text-xl font-bold text-white">
               Viewer Comments ({comments.length})
             </h2>
@@ -1149,26 +1215,26 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
                 placeholder="Tanga igitekerezo cyangwa ubaze kuri iyi film / episode..."
-                className="h-11 flex-1 rounded-lg border border-white/10 bg-[#121216] px-4 text-sm text-white placeholder-zinc-500 focus:border-[#E50914] focus:outline-none"
+                className="h-11 flex-1 rounded-lg border border-white/10 bg-[#141C2A] px-4 text-sm text-white placeholder-slate-400 focus:border-[#22C3E6] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={submittingComment}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#E50914] px-5 text-sm font-semibold text-white hover:bg-[#c80812] disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#22C3E6] px-5 text-sm font-extrabold text-[#090E16] hover:bg-[#3ad1f2] disabled:opacity-50 cursor-pointer"
               >
                 <Send className="h-4 w-4" />
                 <span>Post</span>
               </button>
             </form>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-3">
-              <p className="text-xs sm:text-sm text-zinc-300">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#141C2A] px-4 py-3">
+              <p className="text-xs sm:text-sm text-slate-300">
                 Injira muri konti yawe ya MY KEGA kugira ngo utange igitekerezo kuri iyi film.
               </p>
               <button
                 type="button"
                 onClick={onOpenAccount}
-                className="h-9 rounded-lg bg-[#E50914] px-4 text-xs font-semibold text-white hover:bg-[#c80812] whitespace-nowrap cursor-pointer"
+                className="h-9 rounded-lg bg-[#22C3E6] px-4 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] whitespace-nowrap cursor-pointer"
               >
                 Sign in to Comment
               </button>
@@ -1178,7 +1244,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
 
           <div className="space-y-3">
             {topLevelComments.length === 0 ? (
-              <p className="rounded-xl border border-white/[0.06] bg-[#121216] p-5 text-xs sm:text-sm text-zinc-400">
+              <p className="rounded-xl border border-white/[0.08] bg-[#141C2A] p-5 text-xs sm:text-sm text-slate-400">
                 Nta gitekerezo kirandikwa kuri iyi film. Ba uwa mbere!
               </p>
             ) : (
@@ -1188,9 +1254,9 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 return (
                   <div
                     key={c.id}
-                    className="rounded-xl border border-white/[0.06] bg-[#121216] p-4 space-y-2.5"
+                    className="rounded-xl border border-white/[0.08] bg-[#141C2A] p-4 space-y-2.5"
                   >
-                    <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
+                    <div className="flex items-center justify-between gap-3 text-xs text-slate-400">
                       <span className="font-semibold text-white">{c.userName}</span>
                       <div className="flex items-center gap-3">
                         <span>{new Date(c.createdAt).toLocaleDateString()}</span>
@@ -1199,14 +1265,14 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                             type="button"
                             onClick={() => void handleDeleteComment(c.id)}
                             aria-label="Delete comment"
-                            className="text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
+                            className="text-slate-500 hover:text-red-400 transition-colors cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
                     </div>
-                    <p className="text-sm text-zinc-300">{c.body}</p>
+                    <p className="text-sm text-slate-200">{c.body}</p>
 
                     <div className="flex items-center gap-4 pt-0.5">
                       <button
@@ -1219,13 +1285,13 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                           setReplyingToId(isReplyingHere ? null : c.id);
                           setReplyText('');
                         }}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-[#22C3E6] cursor-pointer"
                       >
                         <Reply className="h-3.5 w-3.5" />
                         <span>Subiza</span>
                       </button>
                       {replies.length > 0 && (
-                        <span className="text-[11px] text-zinc-500 tabular-nums">
+                        <span className="text-[11px] text-slate-500 tabular-nums">
                           {replies.length} {replies.length === 1 ? 'igisubizo' : 'ibisubizo'}
                         </span>
                       )}
@@ -1234,20 +1300,20 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     {isReplyingHere && (
                       <form
                         onSubmit={(e) => void submitComment(e, c.id)}
-                        className="flex flex-col sm:flex-row gap-2 pt-1 pl-3 border-l-2 border-[#E50914]/50"
+                        className="flex flex-col sm:flex-row gap-2 pt-1 pl-3 border-l-2 border-[#22C3E6]/60"
                       >
                         <input
                           type="text"
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
                           placeholder={`Subiza ${c.userName}...`}
-                          className="h-9 flex-1 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 text-xs text-white placeholder-zinc-500 focus:border-[#E50914] focus:outline-none"
+                          className="h-9 flex-1 rounded-lg border border-white/10 bg-[#090E16] px-3 text-xs text-white placeholder-slate-500 focus:border-[#22C3E6] focus:outline-none"
                         />
                         <div className="flex items-center gap-2">
                           <button
                             type="submit"
                             disabled={submittingComment}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#E50914] px-3.5 text-xs font-semibold text-white hover:bg-[#c80812] disabled:opacity-50 cursor-pointer"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#22C3E6] px-3.5 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] disabled:opacity-50 cursor-pointer"
                           >
                             <Send className="h-3 w-3" />
                             <span>Ohereza</span>
@@ -1255,7 +1321,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setReplyingToId(null)}
-                            className="h-9 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                            className="h-9 rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs text-slate-300 hover:text-white cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -1264,14 +1330,14 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     )}
 
                     {replies.length > 0 && (
-                      <div className="space-y-2 border-l-2 border-white/10 pl-3.5 pt-1">
+                      <div className="space-y-2 border-l-2 border-[#22C3E6]/25 pl-3.5 pt-1">
                         {replies.map((rep) => (
                           <div
                             key={rep.id}
-                            className="rounded-lg border border-white/[0.05] bg-[#0B0B0F] p-3 space-y-1"
+                            className="rounded-lg border border-white/[0.06] bg-[#0D131D] p-3 space-y-1"
                           >
-                            <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-                              <span className="font-semibold text-zinc-100">{rep.userName}</span>
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                              <span className="font-semibold text-slate-100">{rep.userName}</span>
                               <div className="flex items-center gap-2">
                                 <span>{new Date(rep.createdAt).toLocaleDateString()}</span>
                                 {user?.role === 'admin' && (
@@ -1279,14 +1345,14 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                                     type="button"
                                     onClick={() => void handleDeleteComment(rep.id)}
                                     aria-label="Delete reply"
-                                    className="text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
+                                    className="text-slate-500 hover:text-red-400 transition-colors cursor-pointer"
                                   >
                                     <Trash2 className="h-3 w-3" />
                                   </button>
                                 )}
                               </div>
                             </div>
-                            <p className="text-xs sm:text-sm text-zinc-300">{rep.body}</p>
+                            <p className="text-xs sm:text-sm text-slate-300">{rep.body}</p>
                           </div>
                         ))}
                       </div>

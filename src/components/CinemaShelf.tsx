@@ -65,7 +65,7 @@ export const CinemaShelf: React.FC<CinemaShelfProps> = ({
             type="button"
             onClick={() => scroll('left')}
             aria-label={`Scroll ${title} left`}
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#121216] text-zinc-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#141C2A] text-slate-300 hover:border-[#22C3E6]/40 hover:bg-[#1A2436] hover:text-white transition-colors cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -73,7 +73,7 @@ export const CinemaShelf: React.FC<CinemaShelfProps> = ({
             type="button"
             onClick={() => scroll('right')}
             aria-label={`Scroll ${title} right`}
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#121216] text-zinc-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#141C2A] text-slate-300 hover:border-[#22C3E6]/40 hover:bg-[#1A2436] hover:text-white transition-colors cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

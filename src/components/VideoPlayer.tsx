@@ -442,17 +442,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   if (parsed.kind === 'unavailable') {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#0B0B0F] p-6 text-center">
-        <AlertTriangle className="h-9 w-9 text-[#DFB76C]" aria-hidden="true" />
+      <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#141C2A] p-6 text-center">
+        <AlertTriangle className="h-9 w-9 text-[#F5C518]" aria-hidden="true" />
         <p className="mt-3 font-display text-lg font-bold text-white">Video Source Unavailable</p>
-        <p className="mt-1 max-w-md text-xs sm:text-sm text-zinc-400">{parsed.reason}</p>
+        <p className="mt-1 max-w-md text-xs sm:text-sm text-slate-400">{parsed.reason}</p>
       </div>
     );
   }
 
   if (parsed.kind === 'iframe') {
     return (
-      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl">
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#090E16] shadow-2xl">
         <div className="relative aspect-video w-full">
           <iframe
             key={parsed.embedUrl}
@@ -464,17 +464,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           />
         </div>
         {availableSources.length > 1 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] bg-[#0B0B0F] px-4 py-2">
-            <span className="text-[11px] uppercase tracking-wider text-zinc-500">Server:</span>
+          <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] bg-[#141C2A] px-4 py-2">
+            <span className="text-[11px] uppercase tracking-wider text-slate-400">Server:</span>
             {availableSources.map((src, idx) => (
               <button
                 key={`${src.quality}-${idx}`}
                 type="button"
                 onClick={() => setSelectedIndex(idx)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
                   idx === selectedIndex
-                    ? 'bg-[#E50914] text-white'
-                    : 'bg-white/[0.06] text-zinc-300 hover:bg-white/10'
+                    ? 'bg-[#22C3E6] text-[#090E16]'
+                    : 'bg-white/[0.06] text-slate-200 hover:bg-white/10'
                 }`}
               >
                 {src.quality}
@@ -497,23 +497,30 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       onMouseLeave={() => {
         if (isPlaying && !isScrubbing) setControlsVisible(false);
       }}
-      className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-2xl select-none"
+      className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#090E16] shadow-2xl select-none"
     >
-      {/* Top In-Frame Title Overlay (auto-hides with controls) */}
+      {/* Top In-Frame Title & Floating Resume Pill */}
       {!playbackError && (
         <div
-          className={`pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 via-black/35 to-transparent px-4 pt-3 pb-8 transition-opacity duration-200 ${
-            controlsVisible ? 'opacity-100' : 'opacity-0'
+          className={`pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-[#090E16]/85 via-[#090E16]/35 to-transparent px-4 pt-3 pb-8 transition-opacity duration-200 ${
+            controlsVisible || resumeNotice !== null ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <div className="flex items-center justify-between gap-2">
-            <p className="truncate font-display text-xs sm:text-sm font-semibold text-white/95 drop-shadow">
-              {title}
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {resumeNotice !== null ? (
+              <div className="inline-flex items-center gap-2 rounded-lg border border-[#22C3E6]/45 bg-[#0D131D]/85 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md shadow-lg">
+                <Play className="h-3.5 w-3.5 fill-[#22C3E6] text-[#22C3E6]" aria-hidden="true" />
+                <span>Resume from {formatTimeClock(resumeNotice)}</span>
+              </div>
+            ) : (
+              <p className="truncate font-display text-xs sm:text-sm font-semibold text-white/95 drop-shadow">
+                {title}
+              </p>
+            )}
             {resumeNotice !== null && (
-              <span className="shrink-0 rounded-md bg-black/75 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 backdrop-blur-md">
-                Komeza: {formatTimeClock(resumeNotice)}
-              </span>
+              <p className="hidden sm:block truncate font-display text-xs font-medium text-slate-200/90 drop-shadow">
+                {title}
+              </p>
             )}
           </div>
         </div>
@@ -635,7 +642,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           type="button"
           onClick={togglePlay}
           aria-label="Play video"
-          className="absolute left-1/2 top-1/2 z-10 flex h-14 w-14 sm:h-16 sm:w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-[#E50914]/90 text-white shadow-[0_14px_38px_rgba(229,9,20,0.45)] backdrop-blur-md transition-transform hover:scale-105 cursor-pointer"
+          className="absolute left-1/2 top-1/2 z-10 flex h-14 w-14 sm:h-16 sm:w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#22C3E6]/60 bg-[#22C3E6]/90 text-[#090E16] shadow-[0_14px_38px_rgba(34,195,230,0.45)] backdrop-blur-md transition-transform hover:scale-105 cursor-pointer"
         >
           <Play className="h-6 w-6 sm:h-7 sm:w-7 fill-current ml-0.5" />
         </button>
@@ -666,8 +673,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
       {/* Netflix-style Auto-Next Episode Countdown */}
       {!playbackError && autoNextCountdown !== null && onAutoNextEpisode && (
-        <div className="absolute right-4 bottom-20 z-30 w-[min(320px,calc(100%-2rem))] rounded-xl border border-white/15 bg-[#0C0C10]/95 p-4 shadow-2xl backdrop-blur-md space-y-2.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#DFB76C]">
+        <div className="absolute right-4 bottom-20 z-30 w-[min(320px,calc(100%-2rem))] rounded-xl border border-[#22C3E6]/35 bg-[#101826]/95 p-4 shadow-2xl backdrop-blur-md space-y-2.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F5C518]">
             Episode ikurikira mu masegonda {autoNextCountdown}...
           </p>
           {nextEpisodeLabel && (
@@ -680,7 +687,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 setAutoNextCountdown(null);
                 onAutoNextEpisode();
               }}
-              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#E50914] px-3 text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#22C3E6] px-3 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>Reba Ubu</span>
@@ -688,7 +695,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             <button
               type="button"
               onClick={() => setAutoNextCountdown(null)}
-              className="h-8 rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-zinc-200 hover:bg-white/10 cursor-pointer"
+              className="h-8 rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
             >
               Hagarika
             </button>
@@ -698,12 +705,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
       {/* Error / Retry Overlay */}
       {playbackError && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#070709]/95 p-6 text-center">
-          <AlertTriangle className="h-10 w-10 text-amber-400" aria-hidden="true" />
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#090E16]/95 p-6 text-center">
+          <AlertTriangle className="h-10 w-10 text-[#F5C518]" aria-hidden="true" />
           <h3 className="mt-3 font-display text-lg font-bold text-white">
             Unable to play this video source.
           </h3>
-          <p className="mt-1.5 max-w-md text-xs sm:text-sm text-zinc-400">{playbackError}</p>
+          <p className="mt-1.5 max-w-md text-xs sm:text-sm text-slate-400">{playbackError}</p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
@@ -711,7 +718,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 setPlaybackError(null);
                 setRetryKey((k) => k + 1);
               }}
-              className="h-10 rounded-lg bg-[#E50914] px-5 text-xs sm:text-sm font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+              className="h-10 rounded-lg bg-[#22C3E6] px-5 text-xs sm:text-sm font-extrabold text-[#090E16] hover:bg-[#3ad1f2] cursor-pointer"
             >
               Retry Playback
             </button>
@@ -776,7 +783,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               }}
               aria-label="Seek timeline"
               style={{
-                background: `linear-gradient(to right, #E50914 ${progressPct}%, rgba(255,255,255,0.28) ${progressPct}%)`,
+                background: `linear-gradient(to right, #22C3E6 ${progressPct}%, rgba(255,255,255,0.28) ${progressPct}%)`,
               }}
               className="kega-range flex-1"
             />
@@ -792,7 +799,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 type="button"
                 onClick={togglePlay}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md hover:bg-[#E50914] transition-colors cursor-pointer"
+                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md hover:bg-[#22C3E6] hover:text-[#090E16] transition-colors cursor-pointer"
               >
                 {isPlaying ? (
                   <Pause className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -866,8 +873,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 aria-label={dataSaver ? 'Turn off Data Saver' : 'Turn on Data Saver'}
                 className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] sm:text-[11px] font-semibold backdrop-blur-md cursor-pointer transition-colors ${
                   dataSaver
-                    ? 'bg-emerald-500/25 border border-emerald-400/40 text-emerald-300'
-                    : 'bg-white/10 text-zinc-200 hover:bg-white/20'
+                    ? 'bg-[#22C3E6]/25 border border-[#22C3E6]/50 text-[#7DE4F8]'
+                    : 'bg-white/10 text-slate-200 hover:bg-white/20'
                 }`}
               >
                 <Wifi className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -894,10 +901,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                   value={selectedIndex}
                   onChange={(e) => setSelectedIndex(Number(e.target.value))}
                   aria-label="Select quality"
-                  className="h-7 rounded-md bg-white/10 px-1.5 text-[11px] text-white backdrop-blur-md focus:outline-none cursor-pointer"
+                  className="h-7 rounded-md border border-[#22C3E6]/40 bg-[#141C2A]/90 px-2 text-[11px] font-semibold text-[#7DE4F8] backdrop-blur-md focus:outline-none cursor-pointer"
                 >
                   {availableSources.map((src, idx) => (
-                    <option key={`${src.quality}-${idx}`} value={idx} className="bg-[#0E0E12] text-white">
+                    <option key={`${src.quality}-${idx}`} value={idx} className="bg-[#141C2A] text-white">
                       {src.quality}
                       {typeof src.sizeMb === 'number' && src.sizeMb > 0 ? ` · ${src.sizeMb}MB` : ''}
                     </option>

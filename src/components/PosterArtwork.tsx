@@ -34,7 +34,7 @@ export const PosterArtwork: React.FC<PosterArtworkProps> = ({
       >
         <div className="flex items-center justify-between text-[11px] font-medium tracking-wider text-white/40 uppercase">
           <span>KEGAFILMS</span>
-          <Film className="h-3.5 w-3.5 text-[#E50914]/80" aria-hidden="true" />
+          <Film className="h-3.5 w-3.5 text-[#22C3E6]/85" aria-hidden="true" />
         </div>
         <div className="space-y-1.5">
           <p className="font-display text-base font-bold leading-snug text-white text-balance line-clamp-3">

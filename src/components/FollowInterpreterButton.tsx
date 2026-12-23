@@ -86,8 +86,8 @@ export const FollowInterpreterButton: React.FC<FollowInterpreterButtonProps> = (
         compact ? 'h-8 px-2.5 text-[11px]' : 'h-9 px-3.5 text-xs'
       } ${
         following
-          ? 'border border-[#DFB76C]/50 bg-[#DFB76C]/15 text-[#DFB76C] hover:bg-[#DFB76C]/25'
-          : 'border border-white/15 bg-white/[0.06] text-white hover:bg-white/15'
+          ? 'border border-[#F5C518]/50 bg-[#F5C518]/15 text-[#F5C518] hover:bg-[#F5C518]/25'
+          : 'border border-[#22C3E6]/40 bg-[#22C3E6]/10 text-[#7DE4F8] hover:bg-[#22C3E6]/20'
       }`}
     >
       {following ? (

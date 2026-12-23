@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#080808] px-6 text-center text-zinc-100">
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[#0D131D] px-6 text-center text-slate-100">
           <h1 className="font-display text-2xl font-bold text-white">
             Something went wrong
           </h1>
@@ -57,7 +57,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <button
             type="button"
             onClick={() => void this.handleReload()}
-            className="mt-5 rounded-lg bg-[#E50914] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+            className="mt-5 rounded-lg bg-[#22C3E6] px-5 py-2.5 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] cursor-pointer"
           >
             Reload KEGAFILMS
           </button>

@@ -35,18 +35,23 @@ export const InterpretersSection: React.FC<InterpretersSectionProps> = ({
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map((nar) => {
+        {list.map((nar, idx) => {
           const count = titles.filter((t) => t.narratorId === nar.id).length;
           const avatarUrl = resolvePosterImageSrc(nar.avatarUrl);
           const showImg = Boolean(avatarUrl && !failedAvatarIds[nar.id]);
+          const isGold = idx === 0 || idx === 3;
           return (
             <button
               key={nar.id}
               type="button"
               onClick={() => onSelectInterpreter(nar.id)}
-              className="group flex items-center gap-4 rounded-xl border border-white/[0.08] bg-[#121216] p-4 text-left transition-colors duration-200 hover:border-white/25 hover:bg-[#17171C] cursor-pointer"
+              className="group flex items-center gap-4 rounded-xl border border-white/[0.08] bg-[#141C2A] p-4 text-left transition-all duration-200 hover:border-[#22C3E6]/50 hover:bg-[#1A2436] cursor-pointer"
             >
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-white/15 bg-zinc-900">
+              <div
+                className={`h-16 w-16 shrink-0 overflow-hidden rounded-full bg-[#1A2436] ${
+                  isGold ? 'kega-ring-gold' : 'kega-ring-cyan'
+                }`}
+              >
                 {showImg ? (
                   <img
                     src={avatarUrl}
@@ -55,12 +60,12 @@ export const InterpretersSection: React.FC<InterpretersSectionProps> = ({
                     onError={() =>
                       setFailedAvatarIds((prev) => ({ ...prev, [nar.id]: true }))
                     }
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover object-top"
                   />
                 ) : (
                   <div
                     className="flex h-full w-full items-center justify-center font-display text-lg font-bold text-white"
-                    style={{ backgroundColor: nar.accentColor || '#E50914' }}
+                    style={{ backgroundColor: nar.accentColor || '#1A2436' }}
                   >
                     {(nar.name || 'KA')
                       .split(' ')
@@ -75,15 +80,15 @@ export const InterpretersSection: React.FC<InterpretersSectionProps> = ({
 
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-base font-bold text-white group-hover:text-[#E50914] transition-colors truncate">
+                  <h3 className="font-display text-base font-bold text-white group-hover:text-[#22C3E6] transition-colors truncate">
                     {nar.name}
                   </h3>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-white" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#22C3E6]" />
                 </div>
-                <p className="text-xs text-zinc-400 truncate">
+                <p className="text-xs text-slate-400 truncate">
                   {nar.handle} · <span className="tabular-nums">{count} {count === 1 ? 'Title' : 'Titles'}</span>
                 </p>
-                <p className="text-xs text-zinc-500 line-clamp-1">
+                <p className="text-xs text-slate-500 line-clamp-1">
                   {(Array.isArray(nar.specialtyGenres) ? nar.specialtyGenres : []).join(' / ')}
                 </p>
               </div>

@@ -38,7 +38,7 @@ export const Footer: React.FC<FooterProps> = ({
   const emailDisplay = (settings?.contactEmail || 'info@kegafilms.net').trim();
 
   return (
-    <footer className="mt-16 border-t border-white/[0.08] bg-[#060608] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-12 pt-12">
+    <footer className="mt-16 border-t border-white/[0.08] bg-[#090E16] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-12 pt-12">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="space-y-3 md:col-span-4">
@@ -47,16 +47,17 @@ export const Footer: React.FC<FooterProps> = ({
                 src={kegaIconUrl}
                 alt="KEGA FILMS logo"
                 referrerPolicy="no-referrer"
-                className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/10"
+                className="h-9 w-9 rounded-lg object-cover ring-1 ring-[#22C3E6]/35"
               />
               <span>
-                KEGA<span className="text-[#E50914]">FILMS</span>
+                <span className="text-[#22C3E6]">KEGA</span>
+                <span className="text-[#F5C518]">FILMS</span>
               </span>
             </div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-[#D6B46A] uppercase">
+            <p className="text-xs font-semibold tracking-[0.18em] text-[#F5C518] uppercase">
               The Home of Agasobanuye
             </p>
-            <p className="max-w-sm text-sm text-zinc-400 leading-relaxed">
+            <p className="max-w-sm text-sm text-slate-400 leading-relaxed">
               {settings?.tagline || 'Movies & Series in Kinyarwanda'} — Reba Agasobanuye aho waba uri hose ku buntu no muri VIP. Abasobanuzi: Rocky Kimomo, Junior Giti, Sankara, Savimbi, PK, Gaheza n&apos;abandi.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -65,36 +66,36 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           <div className="space-y-3 md:col-span-3">
-            <h3 className="text-xs font-semibold tracking-wider text-zinc-200 uppercase border-b border-[#E50914]/70 pb-1.5 inline-block">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase border-b border-[#22C3E6]/70 pb-1.5 inline-block">
               Quick Links
             </h3>
-            <div className="flex flex-col items-start gap-2 text-sm text-zinc-400">
-              <button type="button" onClick={() => onNavigate('about')} className="hover:text-white cursor-pointer">
+            <div className="flex flex-col items-start gap-2 text-sm text-slate-400">
+              <button type="button" onClick={() => onNavigate('about')} className="hover:text-[#22C3E6] cursor-pointer">
                 About Us
               </button>
-              <button type="button" onClick={() => onNavigate('privacy')} className="hover:text-white cursor-pointer">
+              <button type="button" onClick={() => onNavigate('privacy')} className="hover:text-[#22C3E6] cursor-pointer">
                 Privacy Policy
               </button>
-              <button type="button" onClick={() => onNavigate('terms')} className="hover:text-white cursor-pointer">
+              <button type="button" onClick={() => onNavigate('terms')} className="hover:text-[#22C3E6] cursor-pointer">
                 Terms &amp; Conditions
               </button>
-              <button type="button" onClick={() => onNavigate('interpreters')} className="hover:text-white cursor-pointer">
+              <button type="button" onClick={() => onNavigate('interpreters')} className="hover:text-[#22C3E6] cursor-pointer">
                 Abasobanuzi Profiles
               </button>
-              <button type="button" onClick={() => onNavigate('community')} className="hover:text-white cursor-pointer">
+              <button type="button" onClick={() => onNavigate('community')} className="hover:text-[#22C3E6] cursor-pointer">
                 Community &amp; Requests
               </button>
-              <button type="button" onClick={() => onNavigate('coffee')} className="text-amber-400 hover:text-amber-300 cursor-pointer">
+              <button type="button" onClick={() => onNavigate('coffee')} className="text-[#F5C518] hover:text-amber-300 cursor-pointer">
                 Buy Me a Coffee
               </button>
             </div>
           </div>
 
           <div className="space-y-3 md:col-span-2">
-            <h3 className="text-xs font-semibold tracking-wider text-zinc-200 uppercase border-b border-[#E50914]/70 pb-1.5 inline-block">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase border-b border-[#22C3E6]/70 pb-1.5 inline-block">
               Follow Us
             </h3>
-            <div className="flex flex-col items-start gap-2 text-sm text-zinc-400">
+            <div className="flex flex-col items-start gap-2 text-sm text-slate-400">
               {youtubeHref && (
                 <a
                   href={youtubeHref}
@@ -130,7 +131,7 @@ export const Footer: React.FC<FooterProps> = ({
                   href={whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-emerald-400 hover:text-emerald-300 transition-colors"
+                  className="text-[#22C55E] hover:text-emerald-300 transition-colors"
                 >
                   WhatsApp Channel
                 </a>
@@ -139,10 +140,10 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           <div className="space-y-3 md:col-span-3">
-            <h3 className="text-xs font-semibold tracking-wider text-zinc-200 uppercase border-b border-[#E50914]/70 pb-1.5 inline-block">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase border-b border-[#22C3E6]/70 pb-1.5 inline-block">
               Contact &amp; Genres
             </h3>
-            <div className="flex flex-col items-start gap-2 text-sm text-zinc-400">
+            <div className="flex flex-col items-start gap-2 text-sm text-slate-400">
               {phoneDigits && (
                 <a href={`tel:${phoneDigits}`} className="inline-flex items-center gap-2 hover:text-white">
                   <Phone className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />

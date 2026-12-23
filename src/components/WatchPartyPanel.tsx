@@ -207,7 +207,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-3 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 transition-colors cursor-pointer"
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#22C3E6]/35 bg-[#22C3E6]/10 px-3 text-xs font-semibold text-[#7DE4F8] hover:bg-[#22C3E6]/20 transition-colors cursor-pointer"
       >
         <Users className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Watch Party</span>
@@ -216,10 +216,10 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
   }
 
   return (
-    <div className="rounded-2xl border border-indigo-400/25 bg-[#0D1020] p-4 space-y-3">
+    <div className="rounded-2xl border border-[#22C3E6]/25 bg-[#141C2A] p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Radio className={`h-4 w-4 ${room ? 'text-emerald-400 animate-pulse' : 'text-indigo-300'}`} />
+          <Radio className={`h-4 w-4 ${room ? 'text-[#22C55E] animate-pulse' : 'text-[#22C3E6]'}`} />
           <h3 className="font-display text-sm font-bold text-white">
             Watch Party {room ? `· Room ${room.code}` : '— Reba hamwe n’inshuti'}
           </h3>
@@ -257,7 +257,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
               type="button"
               disabled={busy}
               onClick={() => void handleCreateRoom()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-500 px-4 text-xs font-bold text-white hover:bg-indigo-400 disabled:opacity-60 cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#22C3E6] px-4 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] disabled:opacity-60 cursor-pointer"
             >
               <Users className="h-3.5 w-3.5" />
               <span>{busy ? 'Opening...' : 'Fungura Room Nshya'}</span>
@@ -362,7 +362,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
             <button
               type="submit"
               disabled={sending || !chatText.trim()}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500 text-white hover:bg-indigo-400 disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#22C3E6] text-[#090E16] hover:bg-[#3ad1f2] disabled:opacity-50 cursor-pointer"
               aria-label="Send message"
             >
               <Send className="h-3.5 w-3.5" />

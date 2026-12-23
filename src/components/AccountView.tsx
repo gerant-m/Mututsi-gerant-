@@ -262,12 +262,12 @@ export const AccountView: React.FC<AccountViewProps> = ({
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-1 rounded-lg bg-[#070709] p-1">
+      <div className="flex flex-wrap gap-1 rounded-lg bg-[#090E16] p-1">
         <button
           type="button"
           onClick={() => setAuthTab('login')}
-          className={`flex-1 rounded-md py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-            authTab === 'login' ? 'bg-[#E50914] text-white' : 'text-zinc-400 hover:text-white'
+          className={`flex-1 rounded-md py-2 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+            authTab === 'login' ? 'bg-[#22C3E6] text-[#090E16]' : 'text-slate-400 hover:text-white'
           }`}
         >
           Sign In
@@ -275,8 +275,8 @@ export const AccountView: React.FC<AccountViewProps> = ({
         <button
           type="button"
           onClick={() => setAuthTab('register')}
-          className={`flex-1 rounded-md py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-            authTab === 'register' ? 'bg-[#E50914] text-white' : 'text-zinc-400 hover:text-white'
+          className={`flex-1 rounded-md py-2 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+            authTab === 'register' ? 'bg-[#22C3E6] text-[#090E16]' : 'text-slate-400 hover:text-white'
           }`}
         >
           Create Account
@@ -326,23 +326,23 @@ export const AccountView: React.FC<AccountViewProps> = ({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="h-11 w-full rounded-lg border border-white/10 bg-[#070709] px-3.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#E50914] focus:outline-none"
+              className="h-11 w-full rounded-lg border border-white/10 bg-[#090E16] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-[#22C3E6] focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Password</label>
+            <label className="mb-1 block text-xs text-slate-400">Password</label>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-11 w-full rounded-lg border border-white/10 bg-[#070709] px-3.5 text-sm text-white focus:border-[#E50914] focus:outline-none"
+              className="h-11 w-full rounded-lg border border-white/10 bg-[#090E16] px-3.5 text-sm text-white focus:border-[#22C3E6] focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={busy}
-            className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white transition-colors hover:bg-[#c80812] disabled:opacity-50 cursor-pointer"
+            className="h-11 w-full rounded-lg bg-[#22C3E6] text-sm font-extrabold text-[#090E16] transition-colors hover:bg-[#3ad1f2] disabled:opacity-50 cursor-pointer"
           >
             {busy ? 'Signing in...' : 'Sign In'}
           </button>
@@ -365,34 +365,34 @@ export const AccountView: React.FC<AccountViewProps> = ({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="h-11 w-full rounded-lg border border-white/10 bg-[#070709] px-3.5 text-sm text-white focus:border-[#E50914] focus:outline-none"
+              className="h-11 w-full rounded-lg border border-white/10 bg-[#090E16] px-3.5 text-sm text-white focus:border-[#22C3E6] focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Email</label>
+            <label className="mb-1 block text-xs text-slate-400">Email</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-11 w-full rounded-lg border border-white/10 bg-[#070709] px-3.5 text-sm text-white focus:border-[#E50914] focus:outline-none"
+              className="h-11 w-full rounded-lg border border-white/10 bg-[#090E16] px-3.5 text-sm text-white focus:border-[#22C3E6] focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-zinc-400">Password (6+ characters)</label>
+            <label className="mb-1 block text-xs text-slate-400">Password (6+ characters)</label>
             <input
               type="password"
               required
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-11 w-full rounded-lg border border-white/10 bg-[#070709] px-3.5 text-sm text-white focus:border-[#E50914] focus:outline-none"
+              className="h-11 w-full rounded-lg border border-white/10 bg-[#090E16] px-3.5 text-sm text-white focus:border-[#22C3E6] focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={busy}
-            className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white transition-colors hover:bg-[#c80812] disabled:opacity-50 cursor-pointer"
+            className="h-11 w-full rounded-lg bg-[#22C3E6] text-sm font-extrabold text-[#090E16] transition-colors hover:bg-[#3ad1f2] disabled:opacity-50 cursor-pointer"
           >
             {busy ? 'Creating account...' : 'Create Account'}
           </button>
@@ -499,7 +499,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
           <button
             type="submit"
             disabled={busy}
-            className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white cursor-pointer"
+            className="h-11 w-full rounded-lg bg-[#22C3E6] text-sm font-extrabold text-[#090E16] hover:bg-[#3ad1f2] cursor-pointer"
           >
             Reset Password
           </button>
@@ -518,7 +518,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
   // If on /account (not /vip) and signed out, show crisp auth card directly
   if (!user && !vipFocused) {
     return (
-      <div className="min-h-screen bg-[#070709] pt-24 pb-24 px-4 sm:px-8">
+      <div className="min-h-screen bg-[#0D131D] pt-24 pb-24 px-4 sm:px-8">
         <div className="mx-auto max-w-md space-y-5">
           {onBack && (
             <button
@@ -585,7 +585,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#070709] pt-20 sm:pt-24 pb-24">
+    <div className="min-h-screen bg-[#0D131D] pt-20 sm:pt-24 pb-24">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-8 lg:px-12 space-y-12">
         {/* Back button */}
         {onBack && (
@@ -617,7 +617,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
         {user && (
           <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-white/[0.08] pb-8">
             <div className="flex items-center gap-4 min-w-0">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#E50914] to-[#7A070D] font-display text-lg font-extrabold text-white">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#22C3E6] to-[#0b6a8a] font-display text-lg font-extrabold text-[#090E16]">
                 {getInitials(user.name)}
               </div>
               <div className="min-w-0 space-y-1">
@@ -681,7 +681,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenAdminStudio}
-                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap cursor-pointer"
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#22C3E6] px-4 text-xs font-extrabold text-[#090E16] transition-colors hover:bg-[#3ad1f2] whitespace-nowrap cursor-pointer"
                   >
                     <Shield className="h-3.5 w-3.5" />
                     <span>Admin Studio</span>
@@ -702,21 +702,21 @@ export const AccountView: React.FC<AccountViewProps> = ({
 
         {/* Netflix-Style VIP Dashboard Hero */}
         <section id="vip-upgrade" className="scroll-mt-24 space-y-10">
-          <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0E0E12] p-6 sm:p-10 lg:p-12">
+          <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#141C2A] p-6 sm:p-10 lg:p-12">
             {/* Subtle cinematic lighting accent */}
             <div
               className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full opacity-25 blur-3xl"
               style={{
                 background:
                   user?.vipStatus === 'active'
-                    ? 'radial-gradient(circle, #DFB76C 0%, transparent 70%)'
-                    : 'radial-gradient(circle, #E50914 0%, transparent 70%)',
+                    ? 'radial-gradient(circle, #F5C518 0%, transparent 70%)'
+                    : 'radial-gradient(circle, #22C3E6 0%, transparent 70%)',
               }}
               aria-hidden="true"
             />
             <div
               className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full opacity-15 blur-3xl"
-              style={{ background: 'radial-gradient(circle, #DFB76C 0%, transparent 70%)' }}
+              style={{ background: 'radial-gradient(circle, #F5C518 0%, transparent 70%)' }}
               aria-hidden="true"
             />
 
@@ -756,16 +756,16 @@ export const AccountView: React.FC<AccountViewProps> = ({
                     <button
                       type="button"
                       onClick={scrollToVipCatalog}
-                      className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#E50914] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap cursor-pointer"
+                      className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#F5C518] px-6 text-sm font-extrabold text-[#090E16] transition-colors hover:bg-[#ffd23f] whitespace-nowrap cursor-pointer"
                     >
-                      <Play className="h-4 w-4 fill-white" />
+                      <Play className="h-4 w-4 fill-current" />
                       <span>Reba Filime za VIP</span>
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={scrollToCheckout}
-                      className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#E50914] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap cursor-pointer"
+                      className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#F5C518] px-6 text-sm font-extrabold text-[#090E16] transition-colors hover:bg-[#ffd23f] whitespace-nowrap cursor-pointer"
                     >
                       <span>Hitamo Plan ya VIP</span>
                       <ArrowRight className="h-4 w-4" />
@@ -896,15 +896,15 @@ export const AccountView: React.FC<AccountViewProps> = ({
                 }}
                 className={`group flex flex-col justify-between rounded-xl border p-6 text-left transition-colors cursor-pointer ${
                   vipPlan === 'monthly'
-                    ? 'border-[#E50914] bg-[#141013]'
-                    : 'border-white/[0.08] bg-[#0E0E12] hover:border-white/25'
+                    ? 'border-[#22C3E6] bg-[#162336]'
+                    : 'border-white/[0.08] bg-[#141C2A] hover:border-[#22C3E6]/40'
                 }`}
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-medium text-zinc-400">For regular watchers</p>
+                    <p className="text-xs font-medium text-slate-400">For regular watchers</p>
                     {vipPlan === 'monthly' && (
-                      <span className="text-[11px] font-semibold text-[#E50914]">Selected</span>
+                      <span className="text-[11px] font-semibold text-[#22C3E6]">Selected</span>
                     )}
                   </div>
                   <div>
@@ -912,29 +912,29 @@ export const AccountView: React.FC<AccountViewProps> = ({
                     <p className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
                       {settings?.vipMonthlyPrice || 'Baza WhatsApp'}
                       {settings?.vipMonthlyPrice && (
-                        <span className="text-xs font-normal text-zinc-400"> / 30 days</span>
+                        <span className="text-xs font-normal text-slate-400"> / 30 days</span>
                       )}
                     </p>
                   </div>
-                  <div className="border-t border-white/[0.07] pt-4 space-y-2.5 text-xs text-zinc-200">
+                  <div className="border-t border-white/[0.07] pt-4 space-y-2.5 text-xs text-slate-200">
                     <div className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-[#E50914] shrink-0" />
+                      <Check className="h-3.5 w-3.5 text-[#22C3E6] shrink-0" />
                       <span>All VIP movies &amp; full series seasons</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-[#E50914] shrink-0" />
+                      <Check className="h-3.5 w-3.5 text-[#22C3E6] shrink-0" />
                       <span>1080p HD &amp; 480p Data Saver</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-[#E50914] shrink-0" />
+                      <Check className="h-3.5 w-3.5 text-[#22C3E6] shrink-0" />
                       <span>Fast direct Cloudflare R2 playback</span>
                     </div>
                   </div>
                 </div>
                 <span
-                  className={`mt-6 inline-flex h-10 w-full items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
+                  className={`mt-6 inline-flex h-10 w-full items-center justify-center rounded-lg text-xs font-extrabold transition-colors ${
                     vipPlan === 'monthly'
-                      ? 'bg-[#E50914] text-white'
+                      ? 'bg-[#22C3E6] text-[#090E16]'
                       : 'border border-white/15 bg-white/[0.04] text-white group-hover:bg-white/[0.09]'
                   }`}
                 >
@@ -1204,7 +1204,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                     <button
                       type="submit"
                       disabled={busy}
-                      className="h-12 w-full rounded-lg bg-[#E50914] text-sm font-bold text-white transition-colors hover:bg-[#c80812] disabled:opacity-50 cursor-pointer"
+                      className="h-12 w-full rounded-lg bg-[#22C3E6] text-sm font-extrabold text-[#090E16] transition-colors hover:bg-[#3ad1f2] disabled:opacity-50 cursor-pointer"
                     >
                       {busy ? 'Birimo koherezwa...' : 'Ohereza Ubusabe bwa VIP'}
                     </button>
@@ -1212,18 +1212,18 @@ export const AccountView: React.FC<AccountViewProps> = ({
                 ) : showAuthModalOnVip ? (
                   renderAuthCard(true)
                 ) : (
-                  <div className="flex h-full flex-col justify-center rounded-xl border border-white/[0.08] bg-[#070709] p-6 space-y-4">
+                  <div className="flex h-full flex-col justify-center rounded-xl border border-white/[0.08] bg-[#090E16] p-6 space-y-4">
                     <h4 className="font-display text-xl font-bold text-white">
                       Injira mbere yo kohereza ubusabe bwa VIP
                     </h4>
-                    <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
                       Kora konti cyangwa winjire kugira ngo VIP yawe ihuzwe na konti yawe, ukajya
                       uyireba kuri device yose.
                     </p>
                     <button
                       type="button"
                       onClick={() => setShowAuthModalOnVip(true)}
-                      className="h-11 w-full rounded-lg bg-[#E50914] text-sm font-semibold text-white transition-colors hover:bg-[#c80812] cursor-pointer"
+                      className="h-11 w-full rounded-lg bg-[#22C3E6] text-sm font-extrabold text-[#090E16] transition-colors hover:bg-[#3ad1f2] cursor-pointer"
                     >
                       Sign In / Create Account
                     </button>

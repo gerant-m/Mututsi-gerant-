@@ -35,10 +35,10 @@ export const AppInstallPrompt: React.FC = () => {
     <>
       <aside
         aria-label="Install app"
-        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[400px] z-30 rounded-2xl border border-white/15 bg-[#121216]/95 p-3.5 shadow-2xl backdrop-blur-md space-y-3"
+        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[400px] z-30 rounded-2xl border border-[#22C3E6]/25 bg-[#141C2A]/95 p-3.5 shadow-2xl backdrop-blur-md space-y-3"
       >
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E50914] text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#22C3E6] text-[#090E16]">
             {isIOS ? (
               <Smartphone className="h-5 w-5" aria-hidden="true" />
             ) : (
@@ -75,7 +75,7 @@ export const AppInstallPrompt: React.FC = () => {
                 setShowIOSGuide(true);
               }
             }}
-            className="h-9 rounded-lg bg-[#E50914] text-xs font-bold text-white hover:bg-[#c80812] transition-colors cursor-pointer"
+            className="h-9 rounded-lg bg-[#22C3E6] text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] transition-colors cursor-pointer"
           >
             Download App
           </button>
@@ -91,7 +91,7 @@ export const AppInstallPrompt: React.FC = () => {
 
       {showIOSGuide && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#121216] p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#141C2A] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-bold text-white">
                 Install KEGAFILMS on iOS
@@ -122,7 +122,7 @@ export const AppInstallPrompt: React.FC = () => {
                 setShowIOSGuide(false);
                 handleDismiss();
               }}
-              className="h-10 w-full rounded-lg bg-[#E50914] text-xs font-semibold text-white hover:bg-[#c80812] cursor-pointer"
+              className="h-10 w-full rounded-lg bg-[#22C3E6] text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] cursor-pointer"
             >
               Sawa, Ndabibonye
             </button>

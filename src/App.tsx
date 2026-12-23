@@ -436,7 +436,7 @@ export function App() {
   const myListIds = Array.isArray(user?.myList) ? user.myList : [];
 
   return (
-      <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col">
+      <div className="min-h-screen bg-[#0D131D] text-slate-100 flex flex-col">
         {routeLoading && (
           <div
             key={routeTick}
@@ -469,11 +469,11 @@ export function App() {
 
         <main className="flex-1">
           {routeLoading ? (
-            <div className="min-h-[75vh] bg-[#070709] pt-20" aria-busy="true" aria-label="Loading page">
+            <div className="min-h-[75vh] bg-[#0D131D] pt-20" aria-busy="true" aria-label="Loading page">
               <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-8 space-y-6">
                 <div className="flex items-center gap-3">
-                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#E50914] border-t-transparent" />
-                  <span className="text-xs font-medium tracking-wider text-zinc-400 uppercase">
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#22C3E6] border-t-transparent" />
+                  <span className="text-xs font-medium tracking-wider text-slate-400 uppercase">
                     Birimo gufunguka...
                   </span>
                 </div>
@@ -489,15 +489,15 @@ export function App() {
               </div>
             </div>
           ) : loading && titles.length === 0 ? (
-            <div className="min-h-[75vh] bg-[#070709]" aria-busy="true" aria-label="Loading catalog">
-              <div className="relative flex min-h-[460px] sm:min-h-[560px] items-end bg-gradient-to-b from-[#130C0E] via-[#0B0B0F] to-[#070709] pt-24 pb-12 px-4 sm:px-8 lg:px-12">
+            <div className="min-h-[75vh] bg-[#0D131D]" aria-busy="true" aria-label="Loading catalog">
+              <div className="relative flex min-h-[420px] sm:min-h-[480px] items-end bg-gradient-to-b from-[#111C2D] via-[#0D131D] to-[#0D131D] pt-24 pb-12 px-4 sm:px-8 lg:px-12">
                 <div className="mx-auto w-full max-w-[1440px] space-y-4">
                   <div className="h-3 w-36 rounded-full kega-shimmer" />
                   <div className="h-11 w-2/3 max-w-md rounded-xl kega-shimmer" />
                   <div className="h-4 w-4/5 max-w-lg rounded-md kega-shimmer" />
                   <div className="flex gap-3 pt-2">
-                    <div className="h-11 w-36 rounded-full kega-shimmer" />
-                    <div className="h-11 w-28 rounded-full kega-shimmer" />
+                    <div className="h-11 w-36 rounded-lg kega-shimmer" />
+                    <div className="h-11 w-28 rounded-lg kega-shimmer" />
                   </div>
                 </div>
               </div>
@@ -517,11 +517,11 @@ export function App() {
           ) : error && titles.length === 0 ? (
             <div className="mx-auto max-w-xl px-4 pt-32 pb-20 text-center space-y-4">
               <h1 className="font-display text-2xl font-bold text-white">Unable to Load Catalog</h1>
-              <p className="text-sm text-zinc-400">{error}</p>
+              <p className="text-sm text-slate-400">{error}</p>
               <button
                 type="button"
                 onClick={() => void refreshAll()}
-                className="h-10 rounded-lg bg-[#E50914] px-5 text-sm font-semibold text-white cursor-pointer"
+                className="h-10 rounded-lg bg-[#22C3E6] px-5 text-sm font-bold text-[#090E16] cursor-pointer"
               >
                 Retry
               </button>
@@ -711,13 +711,13 @@ export function App() {
                         setSelectedCategory('All');
                         setSelectedNarratorId('all');
                       }}
-                      className="text-xs font-semibold text-[#E50914] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[#22C3E6] hover:underline cursor-pointer"
                     >
                       Clear Filters
                     </button>
                   </div>
                   {filteredCatalog.length === 0 ? (
-                    <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-10 text-center text-sm text-zinc-400">
+                    <div className="rounded-2xl border border-white/[0.08] bg-[#141C2A] p-10 text-center text-sm text-slate-400">
                       No published movies or series match your filter criteria.
                     </div>
                   ) : (

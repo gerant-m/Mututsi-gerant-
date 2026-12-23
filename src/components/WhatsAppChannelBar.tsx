@@ -33,7 +33,7 @@ export const WhatsAppChannelBar: React.FC<WhatsAppChannelBarProps> = ({ settings
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="group flex items-center justify-between gap-3 rounded-xl border border-emerald-500/15 bg-[#0B120F]/90 px-4 py-2.5 transition-colors hover:border-emerald-500/35 hover:bg-[#0E1813]"
+        className="group flex items-center justify-between gap-3 rounded-xl border border-[#22C55E]/20 bg-[#141C2A]/95 px-4 py-2.5 transition-colors hover:border-[#22C55E]/45 hover:bg-[#172432]"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
