@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js';
 import {
   AlertTriangle,
+  Check,
   Download,
   Maximize,
   Minimize,
@@ -96,6 +97,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   });
   const [resumeNotice, setResumeNotice] = useState<number | null>(null);
+  const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
   const resumeTimerRef = useRef<number | null>(null);
 
   const pickLowestSourceIndex = useCallback((list: VideoSource[]): number => {
@@ -508,9 +510,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             {resumeNotice !== null ? (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-[#22C3E6]/45 bg-[#0D131D]/85 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md shadow-lg">
-                <Play className="h-3.5 w-3.5 fill-[#22C3E6] text-[#22C3E6]" aria-hidden="true" />
-                <span>Resume from {formatTimeClock(resumeNotice)}</span>
+              <div className="rounded-lg border border-[#22C3E6]/35 bg-[#0D1626]/85 px-3 py-2 backdrop-blur-md shadow-xl">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                  <Play className="h-3.5 w-3.5 fill-[#22C3E6] text-[#22C3E6]" aria-hidden="true" />
+                  <span>Resume from {formatTimeClock(resumeNotice)}</span>
+                </div>
+                <div className="mt-1.5 h-[3px] w-32 overflow-hidden rounded-full bg-white/15">
+                  <div
+                    className="h-full rounded-full bg-[#22C3E6]"
+                    style={{
+                      width: `${duration > 0 ? Math.min(100, Math.max(8, (resumeNotice / duration) * 100)) : 28}%`,
+                    }}
+                  />
+                </div>
               </div>
             ) : (
               <p className="truncate font-display text-xs sm:text-sm font-semibold text-white/95 drop-shadow">
@@ -897,19 +909,55 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               </button>
 
               {availableSources.length > 0 && (
-                <select
-                  value={selectedIndex}
-                  onChange={(e) => setSelectedIndex(Number(e.target.value))}
-                  aria-label="Select quality"
-                  className="h-7 rounded-md border border-[#22C3E6]/40 bg-[#141C2A]/90 px-2 text-[11px] font-semibold text-[#7DE4F8] backdrop-blur-md focus:outline-none cursor-pointer"
-                >
-                  {availableSources.map((src, idx) => (
-                    <option key={`${src.quality}-${idx}`} value={idx} className="bg-[#141C2A] text-white">
-                      {src.quality}
-                      {typeof src.sizeMb === 'number' && src.sizeMb > 0 ? ` · ${src.sizeMb}MB` : ''}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setQualityMenuOpen((prev) => !prev)}
+                    aria-haspopup="menu"
+                    aria-expanded={qualityMenuOpen}
+                    aria-label="Select quality"
+                    className={`inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-[11px] font-bold backdrop-blur-md cursor-pointer transition-colors ${
+                      qualityMenuOpen
+                        ? 'border-[#22C3E6] bg-[#22C3E6]/25 text-white'
+                        : 'border-[#22C3E6]/45 bg-[#0F1B2E]/90 text-[#7DE4F8] hover:border-[#22C3E6]'
+                    }`}
+                  >
+                    <span>{activeSource?.quality || 'HD'}</span>
+                  </button>
+
+                  {qualityMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 bottom-9 z-40 min-w-[132px] overflow-hidden rounded-lg border border-white/15 bg-[#0E1726]/95 p-1 shadow-2xl backdrop-blur-xl"
+                    >
+                      {availableSources.map((src, idx) => {
+                        const active = idx === selectedIndex;
+                        return (
+                          <button
+                            key={`${src.quality}-${idx}`}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setSelectedIndex(idx);
+                              setQualityMenuOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-semibold transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#22C3E6]/20 text-[#22C3E6]'
+                                : 'text-slate-200 hover:bg-white/[0.08] hover:text-white'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {src.quality}
+                              {typeof src.sizeMb === 'number' && src.sizeMb > 0 ? ` · ${src.sizeMb}M` : ''}
+                            </span>
+                            {active && <Check className="h-3 w-3 shrink-0 text-[#22C3E6]" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
 
               {canUsePip && (

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info, Play, Plus, Shuffle } from 'lucide-react';
 import type { Narrator, SiteSettings, TitleItem } from '../types/cinema';
 import { DEFAULT_CATEGORIES } from '../utils/formatters';
 import { resolvePosterImageSrc } from '../utils/videoUrl';
@@ -7,6 +7,7 @@ import { TitleCard } from './TitleCard';
 
 interface HomeCinemaShowcaseProps {
   titles: TitleItem[];
+  featuredTitles: TitleItem[];
   narrators: Narrator[];
   settings?: SiteSettings;
   myList: string[];
@@ -18,8 +19,11 @@ interface HomeCinemaShowcaseProps {
   onSelectInterpreter: (narratorId: string) => void;
 }
 
+type TopFilterScope = 'all' | 'watchlist' | 'series' | 'agasobanuye';
+
 export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   titles,
+  featuredTitles,
   narrators,
   settings,
   myList,
@@ -33,6 +37,8 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   const trendsRailRef = useRef<HTMLDivElement>(null);
   const topTenRailRef = useRef<HTMLDivElement>(null);
 
+  const [topFilter, setTopFilter] = useState<TopFilterScope>('all');
+  const [spotlightIdx, setSpotlightIdx] = useState(0);
   const [trendsTab, setTrendsTab] = useState<'popular' | 'premieres' | 'recent'>('popular');
   const [catalogScope, setCatalogScope] = useState<'all' | 'movie' | 'series'>('all');
   const [seriesFilter, setSeriesFilter] = useState<'all' | 'completed' | 'ongoing'>('all');
@@ -42,15 +48,46 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   const [visibleCount, setVisibleCount] = useState<number>(18);
   const [failedAvatarIds, setFailedAvatarIds] = useState<Record<string, boolean>>({});
 
+  const heroPool = useMemo(
+    () => (featuredTitles.length > 0 ? featuredTitles : titles.slice(0, 6)),
+    [featuredTitles, titles]
+  );
+  const safeHeroIdx = heroPool.length > 0 ? spotlightIdx % heroPool.length : 0;
+  const activeHero = heroPool[safeHeroIdx] || null;
+  const activeHeroBackdrop = activeHero
+    ? resolvePosterImageSrc(activeHero.backdropUrl || activeHero.posterUrl)
+    : '';
+
+  const handleSurpriseMe = () => {
+    if (titles.length === 0) return;
+    const pick = titles[Math.floor(Math.random() * titles.length)];
+    if (pick) onSelectTitle(pick);
+  };
+
+  const applyTopFilter = (scope: TopFilterScope) => {
+    setTopFilter(scope);
+    if (scope === 'series') {
+      setCatalogScope('series');
+    } else if (scope === 'all' || scope === 'agasobanuye') {
+      setCatalogScope('all');
+    }
+    setVisibleCount(18);
+  };
+
   const genreOptions = useMemo(() => {
-    const merged = Array.from(
+    return Array.from(
       new Set([
         ...DEFAULT_CATEGORIES,
         ...titles.flatMap((t) => (Array.isArray(t.genres) ? t.genres : [])),
       ])
     );
-    return merged;
   }, [titles]);
+
+  const scopedBaseTitles = useMemo(() => {
+    if (topFilter === 'watchlist') return titles.filter((t) => myList.includes(t.id));
+    if (topFilter === 'series') return titles.filter((t) => t.type === 'series');
+    return titles;
+  }, [titles, topFilter, myList]);
 
   const topTenTitles = useMemo(() => {
     const curatedIds = Array.isArray(settings?.topTenTitleIds)
@@ -67,7 +104,7 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   }, [titles, settings?.topTenTitleIds]);
 
   const trendsItems = useMemo(() => {
-    const list = [...titles];
+    const list = [...scopedBaseTitles];
     if (trendsTab === 'popular') {
       list.sort(
         (a, b) =>
@@ -85,10 +122,10 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
       list.sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''));
     }
     return list.slice(0, 14);
-  }, [titles, trendsTab]);
+  }, [scopedBaseTitles, trendsTab]);
 
   const catalogItems = useMemo(() => {
-    const list = titles.filter((item) => {
+    const list = scopedBaseTitles.filter((item) => {
       if (catalogScope === 'movie' && item.type !== 'movie') return false;
       if (catalogScope === 'series' && item.type !== 'series') return false;
       if (seriesFilter !== 'all') {
@@ -112,7 +149,7 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
       return [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
     }
     return [...list].sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''));
-  }, [titles, catalogScope, seriesFilter, catalogGenre, catalogSort, catalogNarratorId]);
+  }, [scopedBaseTitles, catalogScope, seriesFilter, catalogGenre, catalogSort, catalogNarratorId]);
 
   const visibleCatalog = catalogItems.slice(0, visibleCount);
   const hasMore = catalogItems.length > visibleCount;
@@ -125,31 +162,58 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   };
 
   return (
-    <div className="space-y-10 sm:space-y-12 pb-10 pt-4">
-      {/* 1. Abasobanuzi (Interpreters) — Glowing Gold & Cyan Circular Portrait Strip at Top */}
-      {narrators.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
-          <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-white/[0.08] pb-2.5">
-            <h2 className="font-display text-base sm:text-xl font-bold tracking-tight text-white">
-              Abasobanuzi <span className="font-normal text-slate-400 text-xs sm:text-sm">(Interpreters)</span>
-            </h2>
-            <span className="text-[11px] sm:text-xs text-slate-400">Kanda urebe filime ze</span>
-          </div>
+    <div className="pt-[72px] sm:pt-20 pb-8 space-y-6 sm:space-y-8 bg-[#0D131D]">
+      {/* =================================================================
+          1. ABASOBANUZI (INTERPRETERS) — RIGHT BELOW NAVBAR (Exact Mockup 1)
+         ================================================================= */}
+      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white">
+            Abasobanuzi{' '}
+            <span className="font-normal text-slate-400 text-sm">(Interpreters)</span>
+          </h1>
 
-          <div className="no-scrollbar flex items-start gap-4 sm:gap-7 overflow-x-auto px-1 py-2">
+          {/* Top-right compact filter pills matching Mockup 1 */}
+          <div className="hidden sm:flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#141C2A]/80 p-1">
+            {[
+              { id: 'all' as const, label: 'All Movies' },
+              { id: 'watchlist' as const, label: 'My Watchlist' },
+              { id: 'series' as const, label: 'Series' },
+              { id: 'agasobanuye' as const, label: 'Agasobanuye' },
+            ].map((pill) => {
+              const active = topFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => applyTopFilter(pill.id)}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-[#223047] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {narrators.length > 0 && (
+          <div className="no-scrollbar flex items-start gap-4 sm:gap-7 lg:gap-9 overflow-x-auto px-1 py-2">
             {narrators.map((nar, idx) => {
               const avatar = resolvePosterImageSrc(nar.avatarUrl);
-              const titleCount = titles.filter((t) => t.narratorId === nar.id).length;
               const isGoldRing = idx === 0 || idx === 3;
               return (
                 <button
                   key={nar.id}
                   type="button"
                   onClick={() => onSelectInterpreter(nar.id)}
-                  className="group flex w-[72px] sm:w-[96px] shrink-0 flex-col items-center gap-2.5 text-center cursor-pointer"
+                  className="group flex w-[74px] sm:w-[114px] lg:w-[130px] shrink-0 flex-col items-center gap-2 sm:gap-2.5 text-center cursor-pointer"
                 >
                   <div
-                    className={`h-16 w-16 sm:h-[84px] sm:w-[84px] overflow-hidden rounded-full bg-[#141C2A] transition-transform duration-200 group-hover:scale-105 ${
+                    className={`h-[68px] w-[68px] sm:h-[108px] sm:w-[108px] lg:h-[124px] lg:w-[124px] overflow-hidden rounded-full bg-[#141C2A] transition-transform duration-200 group-hover:scale-[1.05] ${
                       isGoldRing ? 'kega-ring-gold' : 'kega-ring-cyan'
                     }`}
                   >
@@ -165,49 +229,142 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
                       />
                     ) : (
                       <div
-                        className="flex h-full w-full items-center justify-center font-display text-base sm:text-lg font-bold text-white"
+                        className="flex h-full w-full items-center justify-center font-display text-lg sm:text-2xl font-extrabold text-white"
                         style={{ backgroundColor: nar.accentColor || '#1A2436' }}
                       >
                         {(nar.name || 'KA').slice(0, 2).toUpperCase()}
                       </div>
                     )}
                   </div>
-                  <div className="w-full min-w-0">
-                    <p
-                      className={`text-xs sm:text-[13px] font-semibold transition-colors truncate ${
-                        isGoldRing
-                          ? 'text-white group-hover:text-[#F5C518]'
-                          : 'text-slate-100 group-hover:text-[#22C3E6]'
-                      }`}
-                    >
-                      {nar.name}
-                    </p>
-                    <p className="text-[10px] text-slate-400 tabular-nums">
-                      {titleCount} {titleCount === 1 ? 'film' : 'films'}
-                    </p>
-                  </div>
+                  <p
+                    className={`w-full text-xs sm:text-sm font-semibold transition-colors truncate ${
+                      isGoldRing
+                        ? 'text-white group-hover:text-[#F5C518]'
+                        : 'text-slate-100 group-hover:text-[#22C3E6]'
+                    }`}
+                  >
+                    {nar.name}
+                  </p>
                 </button>
               );
             })}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
-      {/* 2. Continue Watching (Komeza aho wari ugeze) — Wide Landscape Cards */}
+      {/* =================================================================
+          2. COMPACT FEATURED + SURPRISE ME STRIP (Exact Mockup 1 Desktop & Mobile!)
+         ================================================================= */}
+      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+        {/* Mobile full-width gold Surprise Me button matching iPhone mockup */}
+        <button
+          type="button"
+          onClick={handleSurpriseMe}
+          className="flex sm:hidden h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F5C518] px-5 text-sm font-extrabold text-[#090E16] shadow-[0_8px_22px_rgba(245,197,24,0.28)] active:scale-[0.99] transition-transform cursor-pointer"
+        >
+          <Shuffle className="h-4 w-4" aria-hidden="true" />
+          <span>Surprise Me (Mpitiramo)</span>
+        </button>
+
+        {/* Desktop compact cinematic banner strip matching Monitor mockup */}
+        <div className="group/banner relative hidden sm:flex min-h-[128px] lg:min-h-[148px] items-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#131C2B]">
+          {activeHeroBackdrop ? (
+            <div className="pointer-events-none absolute inset-0">
+              <img
+                src={activeHeroBackdrop}
+                alt={activeHero?.title || 'Featured'}
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover object-center opacity-55 transition-opacity duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0D131D] via-[#0D131D]/85 to-[#0D131D]/20" />
+            </div>
+          ) : (
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_80%_50%,rgba(245,197,24,0.16),transparent_55%),radial-gradient(circle_at_15%_50%,rgba(34,195,230,0.12),transparent_48%)]" />
+          )}
+
+          <div className="relative z-10 flex w-full items-center justify-between gap-6 px-6 lg:px-8 py-5">
+            <div className="min-w-0 max-w-2xl space-y-3">
+              <h2 className="font-display text-2xl lg:text-3xl font-extrabold tracking-tight text-white truncate">
+                {activeHero ? activeHero.title : 'KEGAFILMS Cinema'}{' '}
+                <span className="font-bold text-[#F5C518] text-lg lg:text-xl">(Mpitiramo)</span>
+              </h2>
+
+              <div className="flex flex-wrap items-center gap-3">
+                {activeHero && (
+                  <button
+                    type="button"
+                    onClick={() => onPlayTitle(activeHero)}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#22C3E6] px-6 text-sm font-extrabold text-[#090E16] shadow-[0_6px_20px_rgba(34,195,230,0.32)] hover:bg-[#3ad1f2] transition-colors cursor-pointer"
+                  >
+                    <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                    <span>Watch Now</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleSurpriseMe}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#F5C518] px-5 text-sm font-extrabold text-[#090E16] shadow-[0_6px_20px_rgba(245,197,24,0.28)] hover:bg-[#ffd23f] transition-colors cursor-pointer"
+                >
+                  <Shuffle className="h-4 w-4" aria-hidden="true" />
+                  <span>Surprise Me (Mpitiramo)</span>
+                </button>
+
+                {activeHero && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTitle(activeHero)}
+                    aria-label="Title info"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-[#0D131D]/65 px-3.5 text-xs font-semibold text-slate-200 backdrop-blur-sm hover:border-[#22C3E6]/50 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <Info className="h-4 w-4" aria-hidden="true" />
+                    <span>Amakuru</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {heroPool.length > 1 && (
+              <div className="flex items-center gap-2 shrink-0 opacity-0 group-hover/banner:opacity-100 transition-opacity">
+                <button
+                  type="button"
+                  onClick={() => setSpotlightIdx((i) => (i - 1 + heroPool.length) % heroPool.length)}
+                  aria-label="Previous spotlight"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#090E16]/75 text-white hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSpotlightIdx((i) => (i + 1) % heroPool.length)}
+                  aria-label="Next spotlight"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#090E16]/75 text-white hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* =================================================================
+          3. CONTINUE WATCHING (Komeza aho wari ugeze) — Exact Mockup 1
+         ================================================================= */}
       {continueWatchingTitles.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
-          <h2 className="mb-4 font-display text-base sm:text-xl font-bold tracking-tight text-white">
+        <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+          <h2 className="mb-3 font-display text-base sm:text-xl font-bold tracking-tight text-white">
             Continue Watching{' '}
             <span className="font-normal text-slate-400 text-xs sm:text-sm">
               (Komeza aho wari ugeze)
             </span>
           </h2>
-          <div className="no-scrollbar flex gap-3.5 sm:gap-4 overflow-x-auto pb-1 snap-x">
+          <div className="no-scrollbar flex gap-3 sm:gap-3.5 overflow-x-auto pb-1 snap-x">
             {continueWatchingTitles.map((item) => (
-              <div key={item.id} className="w-[220px] sm:w-[260px] shrink-0 snap-start">
+              <div key={item.id} className="w-[200px] sm:w-[235px] lg:w-[248px] shrink-0 snap-start">
                 <TitleCard
                   title={item}
-                  variant="landscape"
+                  variant="continue"
                   narrator={narrators.find((n) => n.id === item.narratorId)}
                   inMyList={myList.includes(item.id)}
                   progressPercent={progressMap?.get(item.id)}
@@ -221,15 +378,17 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
         </section>
       )}
 
-      {/* 3. Trending & New (Filime Nshya) — Wide Landscape Cards + Status & MB Badges */}
-      <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-3">
+      {/* =================================================================
+          4. TRENDING & NEW (Filime Nshya) — Exact Mockup 1 Landscape Cards
+         ================================================================= */}
+      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-base sm:text-xl font-bold tracking-tight text-white">
             Trending &amp; New{' '}
             <span className="font-normal text-slate-400 text-xs sm:text-sm">(Filime Nshya)</span>
           </h2>
 
-          <div className="flex items-center gap-5 text-xs sm:text-sm">
+          <div className="flex items-center gap-4 text-xs sm:text-sm">
             {[
               { id: 'popular' as const, label: 'Izikunzwe' },
               { id: 'premieres' as const, label: 'Premieres' },
@@ -247,7 +406,7 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
                 >
                   {tab.label}
                   {active && (
-                    <span className="absolute inset-x-0 -bottom-[13px] h-[2px] rounded-full bg-[#22C3E6]" />
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#22C3E6]" />
                   )}
                 </button>
               );
@@ -255,59 +414,69 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
           </div>
         </div>
 
-        <div className="relative group/rail">
-          <button
-            type="button"
-            onClick={() => scrollRail(trendsRailRef, 'left')}
-            aria-label="Scroll left"
-            className="hidden md:flex absolute -left-3 top-1/2 z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/rail:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-
-          <div
-            ref={trendsRailRef}
-            className="no-scrollbar flex gap-3.5 sm:gap-4 overflow-x-auto pb-1 snap-x"
-          >
-            {trendsItems.map((item) => (
-              <div
-                key={item.id}
-                className="w-[230px] sm:w-[270px] shrink-0 snap-start"
-              >
-                <TitleCard
-                  title={item}
-                  variant="landscape"
-                  showDataSaverBadge
-                  narrator={narrators.find((n) => n.id === item.narratorId)}
-                  inMyList={myList.includes(item.id)}
-                  progressPercent={progressMap?.get(item.id)}
-                  onSelect={onSelectTitle}
-                  onPlay={onPlayTitle}
-                  onToggleMyList={onToggleMyList}
-                />
-              </div>
-            ))}
+        {trendsItems.length === 0 ? (
+          <div className="rounded-xl border border-white/[0.08] bg-[#141C2A] p-8 text-center text-sm text-slate-400">
+            {topFilter === 'watchlist'
+              ? 'Nta filime urabika muri My Watchlist. Kanda bookmark kuri filime ukunda!'
+              : 'Nta filime ziraboneka.'}
           </div>
+        ) : (
+          <div className="relative group/rail">
+            <button
+              type="button"
+              onClick={() => scrollRail(trendsRailRef, 'left')}
+              aria-label="Scroll left"
+              className="hidden md:flex absolute -left-3 top-1/2 z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/rail:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => scrollRail(trendsRailRef, 'right')}
-            aria-label="Scroll right"
-            className="hidden md:flex absolute -right-3 top-1/2 z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/rail:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
+            <div
+              ref={trendsRailRef}
+              className="no-scrollbar flex gap-3.5 sm:gap-4 overflow-x-auto pb-1 snap-x"
+            >
+              {trendsItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="w-[240px] sm:w-[270px] lg:w-[285px] shrink-0 snap-start"
+                >
+                  <TitleCard
+                    title={item}
+                    variant="landscape"
+                    showDataSaverBadge
+                    narrator={narrators.find((n) => n.id === item.narratorId)}
+                    inMyList={myList.includes(item.id)}
+                    progressPercent={progressMap?.get(item.id)}
+                    onSelect={onSelectTitle}
+                    onPlay={onPlayTitle}
+                    onToggleMyList={onToggleMyList}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollRail(trendsRailRef, 'right')}
+              aria-label="Scroll right"
+              className="hidden md:flex absolute -right-3 top-1/2 z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/rail:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </section>
 
-      {/* 4. Top 10 mu Rwanda — Signature Outlined Numerals (Admin Curated) */}
+      {/* =================================================================
+          5. TOP 10 MU RWANDA (Admin Curated — Preserved below Mockup Fold)
+         ================================================================= */}
       {topTenTitles.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
-          <div className="mb-5 flex items-baseline justify-between gap-4 border-b border-white/[0.08] pb-3">
-            <h2 className="font-display text-lg sm:text-2xl font-bold tracking-tight text-white">
+        <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 pt-2">
+          <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-white/[0.08] pb-2.5">
+            <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white">
               Top 10 mu Rwanda
             </h2>
-            <span className="text-[11px] sm:text-xs text-[#F5C518]">Izirebwa cyane</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#F5C518]">Izirebwa cyane</span>
           </div>
 
           <div className="relative group/top10">
@@ -353,8 +522,10 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
         </section>
       )}
 
-      {/* 5. Explore Full Catalog — Clean Single Toolbar + 6-Column Grid */}
-      <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 space-y-5">
+      {/* =================================================================
+          6. EXPLORE FULL CATALOG (All filters preserved below!)
+         ================================================================= */}
+      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 space-y-5 pt-2">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-3">
           <div className="flex items-center gap-6 text-xs sm:text-sm">
             {[

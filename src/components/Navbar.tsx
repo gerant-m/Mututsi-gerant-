@@ -1,6 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Crown, Film, Home, Menu, Mic, Search, Tv, User, Users, X } from 'lucide-react';
-import kegaIconUrl from '../assets/images/kega_films_icon_1797616508324.jpg';
+import {
+  ArrowLeft,
+  Bookmark,
+  Crown,
+  Film,
+  Home,
+  Menu,
+  Mic,
+  Search,
+  Tv,
+  User,
+  Users,
+  X,
+} from 'lucide-react';
 import type { NotificationItem, PublicUser } from '../types/cinema';
 
 export type AppView =
@@ -27,6 +39,8 @@ interface NavbarProps {
   notifications: NotificationItem[];
   onMarkNotificationRead: (id: string) => void;
   onSelectNotificationTitle: (titleId: string) => void;
+  isDetailPage?: boolean;
+  onBackFromDetail?: () => void;
 }
 
 const MENU_GENRES = ['Action', 'Romance', 'Horror', 'Indian', 'Cartoon', 'Sci-Fi', 'Drama', 'Comedy'];
@@ -39,6 +53,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchQuery,
   onSearchChange,
   user,
+  isDetailPage = false,
+  onBackFromDetail,
 }) => {
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -46,7 +62,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 18);
+    const onScroll = () => setScrolled(window.scrollY > 12);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
@@ -69,78 +85,116 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [menuOpen]);
 
-  const navItems: Array<{ id: AppView; label: string }> = [
-    { id: 'home', label: 'Home' },
-    { id: 'movies', label: 'Movies' },
-    { id: 'series', label: 'Series' },
-    { id: 'interpreters', label: 'Interpreters' },
-    { id: 'community', label: 'Community' },
+  const navItems: Array<{ id: AppView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'account', label: 'Saved Watchlist', icon: Bookmark },
+    { id: 'interpreters', label: 'Interpreters', icon: Mic },
+    { id: 'series', label: 'Series', icon: Tv },
+    { id: 'movies', label: 'Movies', icon: Film },
   ];
+
+  const userInitials = user?.name
+    ? user.name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase() || '')
+        .join('')
+    : '';
 
   return (
     <>
       <header
-        className={`fixed top-0 inset-x-0 z-40 transition-colors duration-200 ${
-          scrolled || activeView !== 'home'
-            ? 'bg-[#090E16]/95 backdrop-blur-md border-b border-white/[0.08]'
-            : 'bg-gradient-to-b from-[#090E16]/95 via-[#090E16]/75 to-transparent'
+        className={`fixed top-0 inset-x-0 z-40 transition-colors duration-200 border-b border-white/[0.08] ${
+          scrolled ? 'bg-[#0C121E]/95 backdrop-blur-md' : 'bg-[#0E1522]/95 backdrop-blur-md'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 sm:gap-6 px-3 sm:px-8 lg:px-12">
-          {/* Zone 1: Brand Wordmark (Cyan KEGA + Gold FILMS) */}
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className={`${
-              searchOpen ? 'hidden sm:inline-flex' : 'inline-flex'
-            } items-center gap-2 font-display text-lg sm:text-2xl font-extrabold tracking-tight whitespace-nowrap shrink-0 cursor-pointer`}
-          >
-            <img
-              src={kegaIconUrl}
-              alt="KEGA FILMS logo"
-              referrerPolicy="no-referrer"
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg object-cover ring-1 ring-[#22C3E6]/35"
-            />
-            <span>
+        <div className="mx-auto flex h-14 sm:h-16 max-w-[1440px] items-center justify-between gap-2 sm:gap-5 px-3 sm:px-6 lg:px-10">
+          {/* Left: KEGAFILMS wordmark + circular Back button when on Watch/Detail page */}
+          <div className={`${searchOpen ? 'hidden sm:flex' : 'flex'} items-center gap-2.5 shrink-0`}>
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="inline-flex items-center font-display text-xl sm:text-2xl font-extrabold tracking-tight whitespace-nowrap cursor-pointer"
+            >
               <span className="text-[#22C3E6]">KEGA</span>
               <span className="text-[#F5C518]">FILMS</span>
-            </span>
-          </button>
+            </button>
 
-          {/* Zone 2: Clean Single-Line Nav Links */}
-          <nav className="hidden md:flex items-center gap-5 lg:gap-7" aria-label="Main navigation">
+            {isDetailPage && onBackFromDetail && (
+              <button
+                type="button"
+                onClick={onBackFromDetail}
+                aria-label="Go back"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#1A2436] text-slate-200 hover:border-[#22C3E6]/60 hover:text-white transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {/* Center-Left: Sleek Desktop Navigation matching Mockup 1 & 2 */}
+          <nav className="hidden md:flex items-center gap-4 lg:gap-6" aria-label="Main navigation">
             {navItems.map((item) => {
-              const active = activeView === item.id;
+              const active = !isDetailPage && activeView === item.id;
+              const Icon = item.icon;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`relative inline-flex items-center gap-1.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active ? 'text-[#22C3E6]' : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  {item.label}
+                  {isDetailPage && <Icon className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />}
+                  <span>{item.label}</span>
                   {active && (
-                    <span className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[#22C3E6] rounded-full shadow-[0_0_8px_rgba(34,195,230,0.65)]" />
+                    <span className="absolute inset-x-0 -bottom-[11px] sm:-bottom-[15px] h-[2px] bg-[#22C3E6] rounded-full shadow-[0_0_8px_rgba(34,195,230,0.8)]" />
                   )}
                 </button>
               );
             })}
+
+            {!isDetailPage && (
+              <button
+                type="button"
+                onClick={() => onNavigate('community')}
+                className={`relative inline-flex items-center py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === 'community' ? 'text-[#22C3E6]' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Community
+                {activeView === 'community' && (
+                  <span className="absolute inset-x-0 -bottom-[11px] sm:-bottom-[15px] h-[2px] bg-[#22C3E6] rounded-full shadow-[0_0_8px_rgba(34,195,230,0.8)]" />
+                )}
+              </button>
+            )}
           </nav>
 
-          {/* Zone 3: Search + VIP + Account + Quick Menu */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Desktop Inline Search Bar */}
-            <div className="hidden lg:flex items-center gap-2 rounded-full border border-white/10 bg-[#141C2A]/90 px-3 py-1.5 focus-within:border-[#22C3E6]/60 transition-colors">
+          {/* Right: Gold CTA + Search + Avatar + Quick Menu */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {!isDetailPage && (
+              <button
+                type="button"
+                onClick={onOpenVip}
+                className={`${searchOpen ? 'hidden sm:inline-flex' : 'hidden sm:inline-flex'} h-8 sm:h-9 items-center gap-1.5 rounded-md bg-[#F5C518] px-3 sm:px-3.5 text-xs font-extrabold text-[#090E16] hover:bg-[#ffd23f] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_4px_14px_rgba(245,197,24,0.22)]`}
+              >
+                <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{user?.vipStatus === 'active' ? 'VIP Active' : 'Gura VIP'}</span>
+              </button>
+            )}
+
+            {/* Desktop Inline Search matching Mockup 1 */}
+            <div className="hidden lg:flex items-center gap-2 rounded-md border border-white/10 bg-[#172133] px-3 py-1.5 focus-within:border-[#22C3E6]/65 transition-colors">
               <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search title or interpreter..."
+                placeholder="Search"
                 aria-label="Search movies or interpreters"
-                className="w-40 xl:w-52 bg-transparent text-xs text-slate-100 placeholder-slate-400 focus:outline-none"
+                className="w-36 xl:w-44 bg-transparent text-xs text-slate-100 placeholder-slate-400 focus:outline-none"
               />
               {searchQuery && (
                 <button
@@ -156,7 +210,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Mobile / Tablet Expandable Search */}
             {searchOpen ? (
-              <div className="flex lg:hidden items-center gap-2 rounded-full border border-[#22C3E6]/50 bg-[#141C2A] px-3 py-1.5">
+              <div className="flex lg:hidden items-center gap-2 rounded-full border border-[#22C3E6]/60 bg-[#172133] px-3 py-1.5">
                 <Search className="h-4 w-4 text-[#22C3E6] shrink-0" aria-hidden="true" />
                 <input
                   type="search"
@@ -186,47 +240,33 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setSearchOpen(true);
                 }}
                 aria-label="Open search"
-                className="flex lg:hidden h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/10 bg-[#141C2A]/90 text-slate-200 hover:border-[#22C3E6]/50 hover:text-[#22C3E6] transition-colors cursor-pointer"
+                className="flex lg:hidden h-9 w-9 items-center justify-center rounded-full text-slate-200 hover:bg-white/[0.08] hover:text-[#22C3E6] transition-colors cursor-pointer"
               >
                 <Search className="h-4 w-4" />
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onOpenVip}
-              className={`${searchOpen ? 'hidden sm:inline-flex' : 'inline-flex'} h-9 sm:h-10 items-center gap-1.5 rounded-full px-3 sm:px-4 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                user?.vipStatus === 'active'
-                  ? 'border border-[#F5C518]/50 bg-[#F5C518]/15 text-[#F5C518] hover:bg-[#F5C518]/25'
-                  : 'bg-[#F5C518] text-[#090E16] hover:bg-[#e3b512]'
-              }`}
-            >
-              <Crown className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-              <span>{user?.vipStatus === 'active' ? 'VIP' : 'Gura VIP'}</span>
-            </button>
-
+            {/* Circular User Avatar matching Mockup 1 & 2 */}
             <button
               type="button"
               onClick={() => onNavigate('account')}
-              className="hidden md:flex h-10 items-center gap-2 rounded-full border border-[#22C3E6]/40 bg-[#141C2A] px-3.5 text-sm font-semibold text-white hover:bg-[#22C3E6] hover:text-[#090E16] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label={user ? 'My Account' : 'Sign In'}
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[#22C3E6]/45 bg-[#1B263B] text-xs font-extrabold text-[#22C3E6] hover:border-[#22C3E6] hover:bg-[#22C3E6] hover:text-[#090E16] transition-colors shrink-0 cursor-pointer"
             >
-              <User className="h-4 w-4" aria-hidden="true" />
-              <span>{user ? (user.name || 'Member').split(' ')[0] : 'MY KEGA'}</span>
+              {userInitials || <User className="h-4 w-4" aria-hidden="true" />}
             </button>
 
-            {/* Quick Genres & Pages Dropdown Menu */}
+            {/* Quick Genres & More Menu */}
             <div ref={menuRef} className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setMenuOpen((prev) => !prev);
-                }}
+                onClick={() => setMenuOpen((prev) => !prev)}
                 aria-label={menuOpen ? 'Close menu' : 'Open categories menu'}
                 aria-expanded={menuOpen}
-                className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+                className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition-colors cursor-pointer ${
                   menuOpen
                     ? 'border-[#22C3E6] bg-[#22C3E6] text-[#090E16]'
-                    : 'border-white/10 bg-[#141C2A]/90 text-slate-200 hover:border-[#22C3E6]/50 hover:text-white'
+                    : 'border-white/10 bg-[#172133] text-slate-200 hover:border-[#22C3E6]/50 hover:text-white'
                 }`}
               >
                 {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -261,12 +301,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
-                        onNavigate('account');
+                        onOpenVip();
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg bg-[#22C3E6]/15 px-3.5 py-2 text-left text-sm font-bold text-[#22C3E6] hover:bg-[#22C3E6]/25 transition-colors cursor-pointer md:hidden"
+                      className="flex w-full items-center gap-2 rounded-lg bg-[#F5C518]/15 px-3.5 py-2 text-left text-sm font-bold text-[#F5C518] hover:bg-[#F5C518]/25 transition-colors cursor-pointer sm:hidden"
                     >
-                      <User className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{user ? (user.name || 'My Account').split(' ')[0] : 'My Account / Sign In'}</span>
+                      <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{user?.vipStatus === 'active' ? 'VIP Active' : 'Gura VIP'}</span>
                     </button>
                     <button
                       type="button"
@@ -282,11 +322,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
-                        onNavigate('series');
+                        onNavigate('community');
                       }}
                       className="flex w-full items-center rounded-lg px-3.5 py-2 text-left text-sm font-medium text-slate-200 hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer"
                     >
-                      Seasons / Series
+                      Community &amp; Requests
                     </button>
                     <button
                       type="button"

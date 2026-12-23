@@ -7,7 +7,6 @@ import { CategoryBrowseBar } from './components/CategoryBrowseBar';
 import { ComingSoonRail } from './components/ComingSoonRail';
 import { Footer } from './components/Footer';
 import { GlobalUploadDock } from './components/GlobalUploadDock';
-import { HeroBanner } from './components/HeroBanner';
 import { HomeCinemaShowcase } from './components/HomeCinemaShowcase';
 import { BuyMeCoffeeView } from './components/BuyMeCoffeeView';
 import { CommunityView } from './components/CommunityView';
@@ -465,6 +464,17 @@ export function App() {
             const found = titles.find((t) => t.id === id);
             if (found) handleOpenTitle(found, false);
           }}
+          isDetailPage={Boolean(selectedTitle || inspectedInterpreter)}
+          onBackFromDetail={() => {
+            if (selectedTitle && autoPlayDetail) {
+              syncTitleQueryUrl(selectedTitle, false, initialEpisodeId);
+              setAutoPlayDetail(false);
+            } else if (selectedTitle) {
+              handleNavigate('home');
+            } else if (inspectedInterpreter) {
+              handleNavigate('interpreters');
+            }
+          }}
         />
 
         <main className="flex-1">
@@ -489,28 +499,25 @@ export function App() {
               </div>
             </div>
           ) : loading && titles.length === 0 ? (
-            <div className="min-h-[75vh] bg-[#0D131D]" aria-busy="true" aria-label="Loading catalog">
-              <div className="relative flex min-h-[420px] sm:min-h-[480px] items-end bg-gradient-to-b from-[#111C2D] via-[#0D131D] to-[#0D131D] pt-24 pb-12 px-4 sm:px-8 lg:px-12">
-                <div className="mx-auto w-full max-w-[1440px] space-y-4">
-                  <div className="h-3 w-36 rounded-full kega-shimmer" />
-                  <div className="h-11 w-2/3 max-w-md rounded-xl kega-shimmer" />
-                  <div className="h-4 w-4/5 max-w-lg rounded-md kega-shimmer" />
-                  <div className="flex gap-3 pt-2">
-                    <div className="h-11 w-36 rounded-lg kega-shimmer" />
-                    <div className="h-11 w-28 rounded-lg kega-shimmer" />
-                  </div>
-                </div>
-              </div>
-              <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-8">
-                <div className="mb-5 h-6 w-44 rounded-lg kega-shimmer" />
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                  {Array.from({ length: 6 }).map((_, idx) => (
-                    <div key={idx} className="space-y-2.5">
-                      <div className="aspect-[2/3] w-full rounded-xl kega-shimmer" />
-                      <div className="h-3.5 w-3/4 rounded kega-shimmer" />
-                      <div className="h-3 w-1/2 rounded kega-shimmer" />
+            <div className="min-h-[75vh] bg-[#0D131D] pt-20 pb-12" aria-busy="true" aria-label="Loading catalog">
+              <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 space-y-7">
+                <div className="h-5 w-44 rounded-md kega-shimmer" />
+                <div className="flex items-center gap-5 sm:gap-8 overflow-hidden">
+                  {Array.from({ length: 7 }).map((_, idx) => (
+                    <div key={idx} className="flex flex-col items-center gap-2 shrink-0">
+                      <div className="h-[68px] w-[68px] sm:h-[108px] sm:w-[108px] rounded-full kega-shimmer" />
+                      <div className="h-3 w-14 rounded kega-shimmer" />
                     </div>
                   ))}
+                </div>
+                <div className="h-12 sm:h-32 w-full rounded-xl kega-shimmer" />
+                <div className="space-y-3">
+                  <div className="h-5 w-52 rounded-md kega-shimmer" />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <div key={idx} className="aspect-[16/10] w-full rounded-lg kega-shimmer" />
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -630,7 +637,7 @@ export function App() {
                 <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white">
                   {activeView === 'movies' ? 'Movies in Kinyarwanda' : 'Multi-Season TV Series'}
                 </h1>
-                <p className="mt-1 text-sm text-zinc-400">
+                <p className="mt-1 text-sm text-slate-400">
                   Browse real titles stored in KEGAFILMS by genre, interpreter, or release date.
                 </p>
               </div>
@@ -649,9 +656,9 @@ export function App() {
 
               <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-4">
                 {filteredCatalog.length === 0 ? (
-                  <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-12 text-center space-y-2">
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#141C2A] p-12 text-center space-y-2">
                     <p className="font-display text-lg font-bold text-white">No matching titles found</p>
-                    <p className="text-sm text-zinc-400">
+                    <p className="text-sm text-slate-400">
                       Try clearing a category filter or add new {activeView} in Admin Studio.
                     </p>
                   </div>
@@ -673,33 +680,10 @@ export function App() {
               </section>
             </div>
           ) : (
-            /* HOME VIEW */
+            /* HOME VIEW — EXACT MOCKUP 1 STRUCTURE (All existing sections preserved below!) */
             <>
-              <HeroBanner
-                featuredTitles={featuredTitles}
-                allTitles={titles}
-                narrators={narrators}
-                myList={myListIds}
-                onPlayTitle={(t) => handleOpenTitle(t, true)}
-                onInspectTitle={(t) => handleOpenTitle(t, false)}
-                onToggleMyList={(id) => void handleToggleMyList(id)}
-                onSelectInterpreter={(id) => handleOpenInterpreter(id)}
-              />
-
-              <NewReleaseBanner
-                titles={titles}
-                onWatch={(t, epId) => handleOpenTitle(t, true, epId || null)}
-              />
-
-              <WhatsAppChannelBar settings={settings} />
-
-              <MomoSupportBar
-                settings={settings}
-                onOpenSupport={() => handleNavigate('coffee')}
-              />
-
               {isFiltering ? (
-                <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-8 space-y-5">
+                <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 pt-24 pb-10 space-y-5">
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-2xl font-bold text-white">
                       Filtered Results ({filteredCatalog.length})
@@ -738,16 +722,9 @@ export function App() {
                 </section>
               ) : (
                 <>
-                  <ComingSoonRail
-                    premieres={premieres}
-                    narrators={narrators}
-                    user={user}
-                    onRefreshCommunity={refreshCommunity}
-                    onOpenAccount={() => handleNavigate('account')}
-                  />
-
                   <HomeCinemaShowcase
                     titles={titles}
+                    featuredTitles={featuredTitles}
                     narrators={narrators}
                     settings={settings}
                     myList={myListIds}
@@ -757,6 +734,26 @@ export function App() {
                     onPlayTitle={(t) => handleOpenTitle(t, true)}
                     onToggleMyList={(id) => void handleToggleMyList(id)}
                     onSelectInterpreter={(id) => handleOpenInterpreter(id)}
+                  />
+
+                  <ComingSoonRail
+                    premieres={premieres}
+                    narrators={narrators}
+                    user={user}
+                    onRefreshCommunity={refreshCommunity}
+                    onOpenAccount={() => handleNavigate('account')}
+                  />
+
+                  <NewReleaseBanner
+                    titles={titles}
+                    onWatch={(t, epId) => handleOpenTitle(t, true, epId || null)}
+                  />
+
+                  <WhatsAppChannelBar settings={settings} />
+
+                  <MomoSupportBar
+                    settings={settings}
+                    onOpenSupport={() => handleNavigate('coffee')}
                   />
 
                   <AdBanner settings={settings} />
