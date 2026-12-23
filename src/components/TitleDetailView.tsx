@@ -22,7 +22,12 @@ import {
 import { apiRequest } from '../lib/api';
 import type { CommentItem, Episode, Narrator, PublicUser, SiteSettings, TitleItem } from '../types/cinema';
 import { formatDuration, formatTimeClock } from '../utils/formatters';
-import { deriveMediaFireDownloadUrl, parseVideoUrl, sanitizeMediaUrl } from '../utils/videoUrl';
+import {
+  deriveMediaFireDownloadUrl,
+  parseVideoUrl,
+  resolvePosterImageSrc,
+  sanitizeMediaUrl,
+} from '../utils/videoUrl';
 import { MomoSupportBar } from './MomoSupportBar';
 import { PosterArtwork } from './PosterArtwork';
 import { TitleCard } from './TitleCard';
@@ -87,6 +92,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   const [activeEpisode, setActiveEpisode] = useState<Episode | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [restartSignal, setRestartSignal] = useState(0);
+  const [narratorAvatarFailed, setNarratorAvatarFailed] = useState(false);
 
   const onRecordViewRef = useRef(onRecordView);
   onRecordViewRef.current = onRecordView;
@@ -160,6 +166,11 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   }, [initialEpisodeId, freshTitle.seasons, activeEpisode?.id]);
 
   const narrator = narrators.find((n) => n.id === freshTitle.narratorId);
+  const narratorAvatarSrc = resolvePosterImageSrc(narrator?.avatarUrl);
+
+  useEffect(() => {
+    setNarratorAvatarFailed(false);
+  }, [narrator?.id, narratorAvatarSrc]);
   const isUserVip =
     Boolean(user && (user.role === 'admin' || user.vipStatus === 'active'));
   const seasons = freshTitle.seasons || [];
@@ -689,16 +700,26 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     onClick={() => onSelectInterpreter(narrator.id)}
                     className="inline-flex items-center gap-3 text-left group cursor-pointer"
                   >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] font-display text-xs font-bold text-[#D6B46A] overflow-hidden">
-                      {narrator.avatarUrl ? (
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] font-display text-xs font-bold text-[#D6B46A] overflow-hidden"
+                      style={
+                        !narratorAvatarSrc || narratorAvatarFailed
+                          ? { backgroundColor: narrator.accentColor || '#1C1C22' }
+                          : undefined
+                      }
+                    >
+                      {narratorAvatarSrc && !narratorAvatarFailed ? (
                         <img
-                          src={narrator.avatarUrl}
+                          src={narratorAvatarSrc}
                           alt={narrator.name}
                           referrerPolicy="no-referrer"
+                          onError={() => setNarratorAvatarFailed(true)}
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        (narrator.name || 'KA').slice(0, 2).toUpperCase()
+                        <span className="text-white">
+                          {(narrator.name || 'KA').slice(0, 2).toUpperCase()}
+                        </span>
                       )}
                     </div>
                     <div className="min-w-0">

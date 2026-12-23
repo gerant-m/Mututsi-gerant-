@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, User } from 'lucide-react';
 import type { CastMember, CrewMember, Narrator, TitleItem } from '../types/cinema';
 import { formatDuration } from '../utils/formatters';
+import { resolvePosterImageSrc } from '../utils/videoUrl';
 
 interface TitleCreditsSectionProps {
   title: TitleItem;
@@ -9,14 +10,20 @@ interface TitleCreditsSectionProps {
 }
 
 const PersonAvatar: React.FC<{ name: string; photoUrl?: string }> = ({ name, photoUrl }) => {
+  const safeSrc = resolvePosterImageSrc(photoUrl);
   const [failed, setFailed] = useState(false);
-  const showImage = Boolean(photoUrl && photoUrl.trim() && !failed);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [safeSrc]);
+
+  const showImage = Boolean(safeSrc && !failed);
 
   return (
     <div className="mx-auto flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#1B1F2A]">
       {showImage ? (
         <img
-          src={photoUrl}
+          src={safeSrc}
           alt={name}
           referrerPolicy="no-referrer"
           loading="lazy"

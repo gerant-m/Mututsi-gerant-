@@ -1469,24 +1469,34 @@ async function handleApiRequest(
       narratorId: body.narratorId || undefined,
       director: typeof body.director === 'string' ? body.director.trim() || undefined : undefined,
       cast: Array.isArray(body.cast)
-        ? body.cast
-            .filter((c: { name?: unknown }) => typeof c?.name === 'string' && c.name.trim())
-            .slice(0, 40)
-            .map((c: { name: string; character?: string; photoUrl?: string }) => ({
-              name: c.name.trim().slice(0, 100),
-              character: typeof c.character === 'string' ? c.character.trim().slice(0, 100) || undefined : undefined,
-              photoUrl: typeof c.photoUrl === 'string' ? c.photoUrl.trim().slice(0, 500) || undefined : undefined,
-            }))
+        ? await Promise.all(
+            body.cast
+              .filter((c: { name?: unknown }) => typeof c?.name === 'string' && c.name.trim())
+              .slice(0, 40)
+              .map(async (c: { name: string; character?: string; photoUrl?: string }) => ({
+                name: c.name.trim().slice(0, 100),
+                character: typeof c.character === 'string' ? c.character.trim().slice(0, 100) || undefined : undefined,
+                photoUrl:
+                  typeof c.photoUrl === 'string' && c.photoUrl.trim()
+                    ? await resolveGoogleShareImageUrl(c.photoUrl.trim().slice(0, 500))
+                    : undefined,
+              }))
+          )
         : [],
       crew: Array.isArray(body.crew)
-        ? body.crew
-            .filter((c: { name?: unknown }) => typeof c?.name === 'string' && c.name.trim())
-            .slice(0, 30)
-            .map((c: { name: string; role?: string; photoUrl?: string }) => ({
-              name: c.name.trim().slice(0, 100),
-              role: typeof c.role === 'string' ? c.role.trim().slice(0, 100) || undefined : undefined,
-              photoUrl: typeof c.photoUrl === 'string' ? c.photoUrl.trim().slice(0, 500) || undefined : undefined,
-            }))
+        ? await Promise.all(
+            body.crew
+              .filter((c: { name?: unknown }) => typeof c?.name === 'string' && c.name.trim())
+              .slice(0, 30)
+              .map(async (c: { name: string; role?: string; photoUrl?: string }) => ({
+                name: c.name.trim().slice(0, 100),
+                role: typeof c.role === 'string' ? c.role.trim().slice(0, 100) || undefined : undefined,
+                photoUrl:
+                  typeof c.photoUrl === 'string' && c.photoUrl.trim()
+                    ? await resolveGoogleShareImageUrl(c.photoUrl.trim().slice(0, 500))
+                    : undefined,
+              }))
+          )
         : [],
       synopsis: body.synopsis?.trim() || '',
       seoTitle: body.seoTitle?.trim() || undefined,
@@ -1543,9 +1553,41 @@ async function handleApiRequest(
     if (!body) return jsonResponse({ error: 'Invalid JSON payload.' }, 400, corsHeaders);
     const resolvedPoster = body.posterUrl !== undefined ? await resolveGoogleShareImageUrl(body.posterUrl) : existing.posterUrl;
     const resolvedBackdrop = body.backdropUrl !== undefined ? await resolveGoogleShareImageUrl(body.backdropUrl) : existing.backdropUrl;
+    const resolvedCast = Array.isArray(body.cast)
+      ? await Promise.all(
+          body.cast
+            .filter((c: { name?: unknown }) => typeof c?.name === 'string' && c.name.trim())
+            .slice(0, 40)
+            .map(async (c: { name: string; character?: string; photoUrl?: string }) => ({
+              name: c.name.trim().slice(0, 100),
+              character: typeof c.character === 'string' ? c.character.trim().slice(0, 100) || undefined : undefined,
+              photoUrl:
+                typeof c.photoUrl === 'string' && c.photoUrl.trim()
+                  ? await resolveGoogleShareImageUrl(c.photoUrl.trim().slice(0, 500))
+                  : undefined,
+            }))
+        )
+      : existing.cast;
+    const resolvedCrew = Array.isArray(body.crew)
+      ? await Promise.all(
+          body.crew
+            .filter((c: { name?: unknown }) => typeof c?.name === 'string' && c.name.trim())
+            .slice(0, 30)
+            .map(async (c: { name: string; role?: string; photoUrl?: string }) => ({
+              name: c.name.trim().slice(0, 100),
+              role: typeof c.role === 'string' ? c.role.trim().slice(0, 100) || undefined : undefined,
+              photoUrl:
+                typeof c.photoUrl === 'string' && c.photoUrl.trim()
+                  ? await resolveGoogleShareImageUrl(c.photoUrl.trim().slice(0, 500))
+                  : undefined,
+            }))
+        )
+      : existing.crew;
     const updated: TitleItem = {
       ...existing,
       ...body,
+      cast: resolvedCast,
+      crew: resolvedCrew,
       posterUrl: resolvedPoster,
       backdropUrl: resolvedBackdrop,
       id: existing.id,

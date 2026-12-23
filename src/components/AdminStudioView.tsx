@@ -70,7 +70,9 @@ type UploadAttachTarget =
   | 'video'
   | 'avatar'
   | 'standalone'
-  | { kind: 'episode'; seasonIdx: number; epIdx: number };
+  | { kind: 'episode'; seasonIdx: number; epIdx: number }
+  | { kind: 'cast'; idx: number }
+  | { kind: 'crew'; idx: number };
 
 interface AdminOverviewResponse {
   titles: TitleItem[];
@@ -154,6 +156,8 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   const [narGenres, setNarGenres] = useState('Action, Drama');
   const [narAvatarUrl, setNarAvatarUrl] = useState('');
   const [narAvatarPreviewFailed, setNarAvatarPreviewFailed] = useState(false);
+  const [failedNarAvatarIds, setFailedNarAvatarIds] = useState<Record<string, boolean>>({});
+  const [failedCreditThumbs, setFailedCreditThumbs] = useState<Record<string, boolean>>({});
 
   // Settings & Migration State
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings | null>(null);
@@ -332,20 +336,30 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
   const handleUploadMedia = async (file: File, attachTo?: UploadAttachTarget) => {
     const isEpisodeTarget = typeof attachTo === 'object' && attachTo !== null && attachTo.kind === 'episode';
+    const isCastTarget = typeof attachTo === 'object' && attachTo !== null && attachTo.kind === 'cast';
+    const isCrewTarget = typeof attachTo === 'object' && attachTo !== null && attachTo.kind === 'crew';
     const uploadKey: string = isEpisodeTarget
       ? `ep-${attachTo.seasonIdx}-${attachTo.epIdx}`
-      : typeof attachTo === 'string'
-        ? attachTo
-        : 'standalone';
+      : isCastTarget
+        ? `cast-${attachTo.idx}`
+        : isCrewTarget
+          ? `crew-${attachTo.idx}`
+          : typeof attachTo === 'string'
+            ? attachTo
+            : 'standalone';
     const labelPrefix = isEpisodeTarget
       ? `S${attachTo.seasonIdx + 1}·E${attachTo.epIdx + 1}`
-      : attachTo === 'video'
-        ? 'Movie'
-        : attachTo === 'poster'
-          ? 'Poster'
-          : attachTo === 'backdrop'
-            ? 'Banner'
-            : 'Media';
+      : isCastTarget
+        ? `Cast #${attachTo.idx + 1}`
+        : isCrewTarget
+          ? `Crew #${attachTo.idx + 1}`
+          : attachTo === 'video'
+            ? 'Movie'
+            : attachTo === 'poster'
+              ? 'Poster'
+              : attachTo === 'backdrop'
+                ? 'Banner'
+                : 'Media';
 
     setErrorMsg(null);
     setStatusMsg(null);
@@ -380,6 +394,22 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
           });
         } else if (attachTo === 'avatar') {
           setNarAvatarUrl(resultUrl);
+        } else if (typeof attachTo === 'object' && attachTo.kind === 'cast') {
+          setEditingTitle((prev) => ({
+            ...prev,
+            cast: (prev.cast || []).map((c, i) =>
+              i === attachTo.idx ? { ...c, photoUrl: resultUrl } : c
+            ),
+          }));
+          setFailedCreditThumbs((prev) => ({ ...prev, [`cast-${attachTo.idx}`]: false }));
+        } else if (typeof attachTo === 'object' && attachTo.kind === 'crew') {
+          setEditingTitle((prev) => ({
+            ...prev,
+            crew: (prev.crew || []).map((c, i) =>
+              i === attachTo.idx ? { ...c, photoUrl: resultUrl } : c
+            ),
+          }));
+          setFailedCreditThumbs((prev) => ({ ...prev, [`crew-${attachTo.idx}`]: false }));
         }
 
         setStatusMsg(`Uploaded ${labelPrefix}: ${fileName} -> ${resultUrl}`);
@@ -500,6 +530,20 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         }));
       } else if (attachTo === 'avatar') {
         setNarAvatarUrl(result.streamUrl || result.url);
+      } else if (typeof attachTo === 'object' && attachTo.kind === 'cast') {
+        setEditingTitle((prev) => ({
+          ...prev,
+          cast: (prev.cast || []).map((c, i) =>
+            i === attachTo.idx ? { ...c, photoUrl: result.streamUrl || result.url } : c
+          ),
+        }));
+      } else if (typeof attachTo === 'object' && attachTo.kind === 'crew') {
+        setEditingTitle((prev) => ({
+          ...prev,
+          crew: (prev.crew || []).map((c, i) =>
+            i === attachTo.idx ? { ...c, photoUrl: result.streamUrl || result.url } : c
+          ),
+        }));
       } else if (typeof attachTo === 'object' && attachTo.kind === 'episode') {
         setEditingTitle((prev) => {
           const seasons = [...(prev.seasons || [])];
@@ -1693,62 +1737,104 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       <span>Add Cast</span>
                     </button>
                   </div>
-                  {(editingTitle.cast || []).map((member, idx) => (
-                    <div key={`cast-${idx}`} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                      <input
-                        type="text"
-                        value={member.name}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditingTitle((p) => ({
-                            ...p,
-                            cast: (p.cast || []).map((c, i) => (i === idx ? { ...c, name: val } : c)),
-                          }));
-                        }}
-                        placeholder="Actor name"
-                        className="h-8 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-                      />
-                      <input
-                        type="text"
-                        value={member.character || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditingTitle((p) => ({
-                            ...p,
-                            cast: (p.cast || []).map((c, i) => (i === idx ? { ...c, character: val } : c)),
-                          }));
-                        }}
-                        placeholder="Character / role"
-                        className="h-8 sm:col-span-3 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-                      />
-                      <input
-                        type="text"
-                        value={member.photoUrl || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditingTitle((p) => ({
-                            ...p,
-                            cast: (p.cast || []).map((c, i) => (i === idx ? { ...c, photoUrl: val } : c)),
-                          }));
-                        }}
-                        placeholder="Photo URL (optional)"
-                        className="h-8 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Remove cast member"
-                        onClick={() =>
-                          setEditingTitle((p) => ({
-                            ...p,
-                            cast: (p.cast || []).filter((_, i) => i !== idx),
-                          }))
-                        }
-                        className="inline-flex h-8 sm:col-span-1 items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                  {(editingTitle.cast || []).map((member, idx) => {
+                    const thumbKey = `cast-${idx}`;
+                    const resolvedPhoto = resolvePosterImageSrc(member.photoUrl);
+                    const hasValidThumb = Boolean(resolvedPhoto && !failedCreditThumbs[thumbKey]);
+                    return (
+                      <div key={thumbKey} className="rounded-lg border border-slate-200 bg-white p-2 space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                          <input
+                            type="text"
+                            value={member.name}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditingTitle((p) => ({
+                                ...p,
+                                cast: (p.cast || []).map((c, i) => (i === idx ? { ...c, name: val } : c)),
+                              }));
+                            }}
+                            placeholder="Actor name"
+                            className="h-8 sm:col-span-6 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                          />
+                          <input
+                            type="text"
+                            value={member.character || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditingTitle((p) => ({
+                                ...p,
+                                cast: (p.cast || []).map((c, i) => (i === idx ? { ...c, character: val } : c)),
+                              }));
+                            }}
+                            placeholder="Character / role"
+                            className="h-8 sm:col-span-5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Remove cast member"
+                            onClick={() =>
+                              setEditingTitle((p) => ({
+                                ...p,
+                                cast: (p.cast || []).filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="inline-flex h-8 sm:col-span-1 items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-400">
+                            {hasValidThumb ? (
+                              <img
+                                src={resolvedPhoto}
+                                alt={member.name || 'Cast'}
+                                referrerPolicy="no-referrer"
+                                onError={() =>
+                                  setFailedCreditThumbs((prev) => ({ ...prev, [thumbKey]: true }))
+                                }
+                                className="h-full w-full object-cover object-top"
+                              />
+                            ) : member.photoUrl?.trim() ? (
+                              <span className="text-red-500">ERR</span>
+                            ) : (
+                              (member.name || '?').slice(0, 1).toUpperCase()
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={member.photoUrl || ''}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const resolved = resolvePosterImageSrc(raw);
+                              const val = resolved && raw.includes('google.') ? resolved : raw;
+                              setFailedCreditThumbs((prev) => ({ ...prev, [thumbKey]: false }));
+                              setEditingTitle((p) => ({
+                                ...p,
+                                cast: (p.cast || []).map((c, i) => (i === idx ? { ...c, photoUrl: val } : c)),
+                              }));
+                            }}
+                            placeholder="Photo URL or upload from device"
+                            className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                          />
+                          <label className="inline-flex h-8 shrink-0 items-center rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer">
+                            Upload
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (f) void handleUploadMedia(f, { kind: 'cast', idx });
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Crew List */}
@@ -1771,62 +1857,104 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       <span>Add Crew</span>
                     </button>
                   </div>
-                  {(editingTitle.crew || []).map((member, idx) => (
-                    <div key={`crew-${idx}`} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                      <input
-                        type="text"
-                        value={member.name}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditingTitle((p) => ({
-                            ...p,
-                            crew: (p.crew || []).map((c, i) => (i === idx ? { ...c, name: val } : c)),
-                          }));
-                        }}
-                        placeholder="Name"
-                        className="h-8 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-                      />
-                      <input
-                        type="text"
-                        value={member.role || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditingTitle((p) => ({
-                            ...p,
-                            crew: (p.crew || []).map((c, i) => (i === idx ? { ...c, role: val } : c)),
-                          }));
-                        }}
-                        placeholder="Job (Director, Writer...)"
-                        className="h-8 sm:col-span-3 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-                      />
-                      <input
-                        type="text"
-                        value={member.photoUrl || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEditingTitle((p) => ({
-                            ...p,
-                            crew: (p.crew || []).map((c, i) => (i === idx ? { ...c, photoUrl: val } : c)),
-                          }));
-                        }}
-                        placeholder="Photo URL (optional)"
-                        className="h-8 sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Remove crew member"
-                        onClick={() =>
-                          setEditingTitle((p) => ({
-                            ...p,
-                            crew: (p.crew || []).filter((_, i) => i !== idx),
-                          }))
-                        }
-                        className="inline-flex h-8 sm:col-span-1 items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                  {(editingTitle.crew || []).map((member, idx) => {
+                    const thumbKey = `crew-${idx}`;
+                    const resolvedPhoto = resolvePosterImageSrc(member.photoUrl);
+                    const hasValidThumb = Boolean(resolvedPhoto && !failedCreditThumbs[thumbKey]);
+                    return (
+                      <div key={thumbKey} className="rounded-lg border border-slate-200 bg-white p-2 space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                          <input
+                            type="text"
+                            value={member.name}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditingTitle((p) => ({
+                                ...p,
+                                crew: (p.crew || []).map((c, i) => (i === idx ? { ...c, name: val } : c)),
+                              }));
+                            }}
+                            placeholder="Name"
+                            className="h-8 sm:col-span-6 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                          />
+                          <input
+                            type="text"
+                            value={member.role || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setEditingTitle((p) => ({
+                                ...p,
+                                crew: (p.crew || []).map((c, i) => (i === idx ? { ...c, role: val } : c)),
+                              }));
+                            }}
+                            placeholder="Job (Director, Writer...)"
+                            className="h-8 sm:col-span-5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Remove crew member"
+                            onClick={() =>
+                              setEditingTitle((p) => ({
+                                ...p,
+                                crew: (p.crew || []).filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="inline-flex h-8 sm:col-span-1 items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-400">
+                            {hasValidThumb ? (
+                              <img
+                                src={resolvedPhoto}
+                                alt={member.name || 'Crew'}
+                                referrerPolicy="no-referrer"
+                                onError={() =>
+                                  setFailedCreditThumbs((prev) => ({ ...prev, [thumbKey]: true }))
+                                }
+                                className="h-full w-full object-cover object-top"
+                              />
+                            ) : member.photoUrl?.trim() ? (
+                              <span className="text-red-500">ERR</span>
+                            ) : (
+                              (member.name || '?').slice(0, 1).toUpperCase()
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={member.photoUrl || ''}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const resolved = resolvePosterImageSrc(raw);
+                              const val = resolved && raw.includes('google.') ? resolved : raw;
+                              setFailedCreditThumbs((prev) => ({ ...prev, [thumbKey]: false }));
+                              setEditingTitle((p) => ({
+                                ...p,
+                                crew: (p.crew || []).map((c, i) => (i === idx ? { ...c, photoUrl: val } : c)),
+                              }));
+                            }}
+                            placeholder="Photo URL or upload from device"
+                            className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                          />
+                          <label className="inline-flex h-8 shrink-0 items-center rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer">
+                            Upload
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (f) void handleUploadMedia(f, { kind: 'crew', idx });
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -2098,11 +2226,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   >
                     <div className="flex min-w-0 items-center gap-3.5">
                       <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-                        {thumbUrl ? (
+                        {thumbUrl && !failedNarAvatarIds[n.id] ? (
                           <img
                             src={thumbUrl}
                             alt={n.name}
                             referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedNarAvatarIds((prev) => ({ ...prev, [n.id]: true }))
+                            }
                             className="h-full w-full object-cover"
                           />
                         ) : (
