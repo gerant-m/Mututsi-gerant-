@@ -164,6 +164,17 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS admin_activity_logs (
     id TEXT PRIMARY KEY, admin_id TEXT NOT NULL, admin_email TEXT NOT NULL, action TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT, summary TEXT NOT NULL, created_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS narrator_follows (
+    user_id TEXT NOT NULL, narrator_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (user_id, narrator_id)
+  );
+  CREATE TABLE IF NOT EXISTS watch_parties (
+    code TEXT PRIMARY KEY, title_id TEXT NOT NULL, episode_id TEXT, host_name TEXT NOT NULL, host_user_id TEXT,
+    current_seconds REAL NOT NULL DEFAULT 0, is_playing INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS watch_party_messages (
+    id TEXT PRIMARY KEY, party_code TEXT NOT NULL, sender_name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_wp_messages_code ON watch_party_messages(party_code, created_at DESC);
 `);
 
 // Non-destructive column extension for multi-provider cloud media (local | s3 | mediafire)
@@ -209,6 +220,9 @@ export function getSettings(): SiteSettings {
   return {
     ...DEFAULT_SETTINGS,
     ...parsed,
+    topTenTitleIds: Array.isArray(parsed.topTenTitleIds)
+      ? parsed.topTenTitleIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0).slice(0, 10)
+      : [],
     homepageSections:
       Array.isArray(parsed.homepageSections) && parsed.homepageSections.length > 0
         ? parsed.homepageSections
@@ -272,6 +286,15 @@ export function saveSettings(next: Partial<SiteSettings>): SiteSettings {
       typeof next.contactEmail === 'string'
         ? next.contactEmail.trim()
         : current.contactEmail || DEFAULT_SETTINGS.contactEmail,
+    topTenTitleIds: Array.isArray(next.topTenTitleIds)
+      ? Array.from(
+          new Set(
+            next.topTenTitleIds
+              .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+              .map((id) => id.trim())
+          )
+        ).slice(0, 10)
+      : current.topTenTitleIds || [],
   };
   db.prepare(
     'INSERT INTO settings (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data'
@@ -1209,4 +1232,148 @@ export function exportCatalogBackup(): {
     narrators: getAllNarrators(),
     settings: getSettings(),
   };
+}
+
+export function getNarratorFollowerMap(userId?: string | null): {
+  counts: Record<string, number>;
+  followedIds: Set<string>;
+} {
+  const rows = db
+    .prepare('SELECT narrator_id as narratorId, COUNT(*) as cnt FROM narrator_follows GROUP BY narrator_id')
+    .all() as Array<{ narratorId: string; cnt: number }>;
+  const counts: Record<string, number> = {};
+  for (const r of rows) {
+    counts[r.narratorId] = Number(r.cnt) || 0;
+  }
+  const followedIds = new Set<string>();
+  if (userId) {
+    const mine = db
+      .prepare('SELECT narrator_id as narratorId FROM narrator_follows WHERE user_id = ?')
+      .all(userId) as Array<{ narratorId: string }>;
+    for (const r of mine) followedIds.add(r.narratorId);
+  }
+  return { counts, followedIds };
+}
+
+export function toggleNarratorFollow(
+  narratorId: string,
+  userId: string
+): { following: boolean; followersCount: number } {
+  const existing = db
+    .prepare('SELECT 1 FROM narrator_follows WHERE user_id = ? AND narrator_id = ?')
+    .get(userId, narratorId);
+  let following = false;
+  if (existing) {
+    db.prepare('DELETE FROM narrator_follows WHERE user_id = ? AND narrator_id = ?').run(userId, narratorId);
+    following = false;
+  } else {
+    db.prepare(
+      'INSERT OR IGNORE INTO narrator_follows (user_id, narrator_id, created_at) VALUES (?, ?, ?)'
+    ).run(userId, narratorId, new Date().toISOString());
+    following = true;
+  }
+  const cntRow = db
+    .prepare('SELECT COUNT(*) as cnt FROM narrator_follows WHERE narrator_id = ?')
+    .get(narratorId) as { cnt: number } | undefined;
+  return { following, followersCount: Number(cntRow?.cnt) || 0 };
+}
+
+export function createWatchParty(input: {
+  titleId: string;
+  episodeId?: string | null;
+  hostName: string;
+  hostUserId?: string | null;
+  currentSeconds?: number;
+  isPlaying?: boolean;
+}) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.randomBytes(6);
+  let code = '';
+  for (let i = 0; i < 6; i++) code += alphabet[bytes[i] % alphabet.length];
+  const now = new Date().toISOString();
+  const secs = Math.max(0, Number(input.currentSeconds) || 0);
+  const playing = input.isPlaying ? 1 : 0;
+  db.prepare(
+    'INSERT INTO watch_parties (code, title_id, episode_id, host_name, host_user_id, current_seconds, is_playing, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(code, input.titleId, input.episodeId || null, input.hostName.slice(0, 40), input.hostUserId || null, secs, playing, now, now);
+  return {
+    code,
+    titleId: input.titleId,
+    episodeId: input.episodeId || null,
+    hostName: input.hostName.slice(0, 40),
+    hostUserId: input.hostUserId || null,
+    currentSeconds: secs,
+    isPlaying: Boolean(playing),
+    updatedAt: now,
+    createdAt: now,
+    messages: [],
+  };
+}
+
+export function getWatchParty(code: string) {
+  const normalized = code.trim().toUpperCase().slice(0, 12);
+  const row = db
+    .prepare(
+      'SELECT code, title_id as titleId, episode_id as episodeId, host_name as hostName, host_user_id as hostUserId, current_seconds as currentSeconds, is_playing as isPlaying, updated_at as updatedAt, created_at as createdAt FROM watch_parties WHERE code = ?'
+    )
+    .get(normalized) as
+    | {
+        code: string;
+        titleId: string;
+        episodeId: string | null;
+        hostName: string;
+        hostUserId: string | null;
+        currentSeconds: number;
+        isPlaying: number;
+        updatedAt: string;
+        createdAt: string;
+      }
+    | undefined;
+  if (!row) return null;
+  const messages = (
+    db
+      .prepare(
+        'SELECT id, party_code as partyCode, sender_name as senderName, body, created_at as createdAt FROM watch_party_messages WHERE party_code = ? ORDER BY created_at DESC LIMIT 40'
+      )
+      .all(normalized) as Array<{
+      id: string;
+      partyCode: string;
+      senderName: string;
+      body: string;
+      createdAt: string;
+    }>
+  ).reverse();
+  return {
+    ...row,
+    isPlaying: Boolean(row.isPlaying),
+    messages,
+  };
+}
+
+export function updateWatchPartySync(
+  code: string,
+  currentSeconds: number,
+  isPlaying: boolean
+): boolean {
+  const normalized = code.trim().toUpperCase().slice(0, 12);
+  const now = new Date().toISOString();
+  const res = db
+    .prepare('UPDATE watch_parties SET current_seconds = ?, is_playing = ?, updated_at = ? WHERE code = ?')
+    .run(Math.max(0, Number(currentSeconds) || 0), isPlaying ? 1 : 0, now, normalized);
+  return Number(res.changes) > 0;
+}
+
+export function addWatchPartyMessage(code: string, senderName: string, body: string) {
+  const normalized = code.trim().toUpperCase().slice(0, 12);
+  const exists = db.prepare('SELECT 1 FROM watch_parties WHERE code = ?').get(normalized);
+  if (!exists) return null;
+  const id = `wpm_${crypto.randomBytes(6).toString('hex')}`;
+  const now = new Date().toISOString();
+  const safeSender = senderName.trim().slice(0, 40) || 'Guest';
+  const safeBody = body.trim().slice(0, 280);
+  if (!safeBody) return null;
+  db.prepare(
+    'INSERT INTO watch_party_messages (id, party_code, sender_name, body, created_at) VALUES (?, ?, ?, ?, ?)'
+  ).run(id, normalized, safeSender, safeBody, now);
+  return { id, partyCode: normalized, senderName: safeSender, body: safeBody, createdAt: now };
 }

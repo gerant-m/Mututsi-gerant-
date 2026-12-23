@@ -15,9 +15,11 @@ import {
   Settings,
   Shield,
   Trash2,
+  Trophy,
   Upload,
   Users,
 } from 'lucide-react';
+import { AdminTopTenTab } from './AdminTopTenTab';
 import { useUploadManager } from '../context/UploadManagerContext';
 import { apiRequest, getAuthToken, resolveApiUrl } from '../lib/api';
 import type {
@@ -135,7 +137,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   onBackToSite,
   onCatalogMutated,
 }) => {
-  const [tab, setTab] = useState<'catalog' | 'interpreters' | 'uploads' | 'users' | 'settings'>('catalog');
+  const [tab, setTab] = useState<'catalog' | 'topten' | 'interpreters' | 'uploads' | 'users' | 'settings'>('catalog');
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -807,6 +809,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'catalog', label: `Catalog (${data.titles.length})`, icon: Film },
+            { id: 'topten', label: 'Top 10', icon: Trophy },
             { id: 'interpreters', label: `Interpreters (${data.narrators.length})`, icon: Users },
             { id: 'uploads', label: `Media & Cloud (${data.mediaFiles.length})`, icon: Upload },
             { id: 'users', label: `Users & VIP (${data.vipRequests.length})`, icon: Shield },
@@ -920,6 +923,27 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   </select>
                 </div>
               </div>
+
+              {editingTitle.type === 'series' && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Series Status (Ongoing / Completed)
+                  </label>
+                  <select
+                    value={editingTitle.seriesStatus || 'ongoing'}
+                    onChange={(e) =>
+                      setEditingTitle((p) => ({
+                        ...p,
+                        seriesStatus: e.target.value as 'ongoing' | 'completed',
+                      }))
+                    }
+                    className="h-10 w-full sm:w-56 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#E50914] focus:outline-none focus:ring-2 focus:ring-[#E50914]/15"
+                  >
+                    <option value="ongoing">Ongoing (Iracakomeza)</option>
+                    <option value="completed">Completed (Yarangiye)</option>
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
@@ -2900,6 +2924,20 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         })()}
 
         {/* TAB 5: SETTINGS & CATALOG MIGRATION */}
+        {tab === 'topten' && (
+          <AdminTopTenTab
+            titles={data.titles}
+            narrators={data.narrators}
+            settings={data.settings}
+            onSaved={async (msg) => {
+              setStatusMsg(msg);
+              setErrorMsg(null);
+              await Promise.all([loadOverview(), onCatalogMutated()]);
+            }}
+            onError={(msg) => setErrorMsg(msg)}
+          />
+        )}
+
         {tab === 'settings' && settingsDraft && (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             <form

@@ -12,6 +12,7 @@ import {
   RotateCw,
   Volume2,
   VolumeX,
+  Wifi,
 } from 'lucide-react';
 import type { VideoSource } from '../types/cinema';
 import { formatTimeClock } from '../utils/formatters';
@@ -33,8 +34,10 @@ interface VideoPlayerProps {
   initialTimeSeconds?: number;
   restartSignal?: number;
   nextEpisodeLabel?: string;
+  externalSeekSeconds?: number | null;
   onAutoNextEpisode?: () => void;
   onProgress?: (currentSeconds: number, durationSeconds: number) => void;
+  onPlaybackSync?: (currentSeconds: number, isPlaying: boolean) => void;
 }
 
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({
@@ -48,8 +51,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   initialTimeSeconds = 0,
   restartSignal = 0,
   nextEpisodeLabel,
+  externalSeekSeconds = null,
   onAutoNextEpisode,
   onProgress,
+  onPlaybackSync,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -82,6 +87,65 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   );
   const lastTapRef = useRef<{ time: number; x: number } | null>(null);
   const seekFeedbackTimerRef = useRef<number | null>(null);
+  const [dataSaver, setDataSaver] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('kegafilms_data_saver_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [resumeNotice, setResumeNotice] = useState<number | null>(null);
+  const resumeTimerRef = useRef<number | null>(null);
+
+  const pickLowestSourceIndex = useCallback((list: VideoSource[]): number => {
+    if (list.length <= 1) return 0;
+    const rank = (s: VideoSource) => {
+      if (typeof s.sizeMb === 'number' && s.sizeMb > 0) return s.sizeMb;
+      const q = (s.quality || '').toLowerCase();
+      if (q.includes('240')) return 240;
+      if (q.includes('360')) return 360;
+      if (q.includes('480') || q.includes('saver')) return 480;
+      if (q.includes('720')) return 720;
+      if (q.includes('1080') || q.includes('hd')) return 1080;
+      return 900;
+    };
+    let bestIdx = 0;
+    let bestScore = rank(list[0]);
+    for (let i = 1; i < list.length; i++) {
+      const sc = rank(list[i]);
+      if (sc < bestScore) {
+        bestScore = sc;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }, []);
+
+  const toggleDataSaver = useCallback(() => {
+    setDataSaver((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('kegafilms_data_saver_v1', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      if (next && availableSources.length > 1) {
+        setSelectedIndex(pickLowestSourceIndex(availableSources));
+      }
+      return next;
+    });
+  }, [availableSources, pickLowestSourceIndex]);
+
+  useEffect(() => {
+    setSelectedIndex(dataSaver && availableSources.length > 1 ? pickLowestSourceIndex(availableSources) : 0);
+  }, [title, dataSaver, availableSources, pickLowestSourceIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+    };
+  }, []);
 
   const activeSource = availableSources[selectedIndex] || availableSources[0];
   const parsed = useMemo(() => parseVideoUrl(activeSource?.url), [activeSource?.url]);
@@ -127,7 +191,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   }, [isPlaying, isScrubbing, scheduleHideControls]);
 
   useEffect(() => {
-    setSelectedIndex(0);
+    if (externalSeekSeconds === null || !Number.isFinite(externalSeekSeconds) || !videoRef.current) return;
+    const target = Math.max(0, externalSeekSeconds);
+    videoRef.current.currentTime = target;
+    setCurrentTime(target);
+    revealControls();
+  }, [externalSeekSeconds, revealControls]);
+
+  useEffect(() => {
     setPlaybackError(null);
     setIsPlaying(false);
     setCurrentTime(0);
@@ -435,22 +506,32 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             controlsVisible ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <p className="truncate font-display text-xs sm:text-sm font-semibold text-white/95 drop-shadow">
-            {title}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate font-display text-xs sm:text-sm font-semibold text-white/95 drop-shadow">
+              {title}
+            </p>
+            {resumeNotice !== null && (
+              <span className="shrink-0 rounded-md bg-black/75 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 backdrop-blur-md">
+                Komeza: {formatTimeClock(resumeNotice)}
+              </span>
+            )}
+          </div>
         </div>
       )}
       <video
         ref={videoRef}
         poster={resolvePosterImageSrc(posterUrl) || undefined}
         playsInline
-        preload="metadata"
+        preload={dataSaver ? 'none' : 'metadata'}
         onLoadedMetadata={(e) => {
           const v = e.currentTarget;
           const safeDur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
           setDuration(safeDur);
           if (initialTimeSeconds > 2 && safeDur > 0 && initialTimeSeconds < safeDur - 5) {
             v.currentTime = initialTimeSeconds;
+            setResumeNotice(initialTimeSeconds);
+            if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+            resumeTimerRef.current = window.setTimeout(() => setResumeNotice(null), 4500);
           }
         }}
         onTimeUpdate={(e) => {
@@ -460,17 +541,26 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           if (onProgress && Math.floor(v.currentTime) % 10 === 0) {
             onProgress(v.currentTime, v.duration || 0);
           }
+          if (onPlaybackSync && Math.floor(v.currentTime) % 5 === 0) {
+            onPlaybackSync(v.currentTime, !v.paused);
+          }
         }}
         onPlay={() => {
           setIsPlaying(true);
           setAutoNextCountdown(null);
           scheduleHideControls();
+          if (videoRef.current && onPlaybackSync) {
+            onPlaybackSync(videoRef.current.currentTime, true);
+          }
         }}
         onPause={() => {
           setIsPlaying(false);
           setControlsVisible(true);
           if (videoRef.current && onProgress) {
             onProgress(videoRef.current.currentTime, videoRef.current.duration || 0);
+          }
+          if (videoRef.current && onPlaybackSync) {
+            onPlaybackSync(videoRef.current.currentTime, false);
           }
         }}
         onEnded={() => {
@@ -769,11 +859,26 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2">
-              {typeof activeSource?.sizeMb === 'number' && activeSource.sizeMb > 0 && (
-                <span className="hidden md:inline text-[11px] font-medium text-emerald-300 tabular-nums">
-                  {activeSource.sizeMb} MB
+              <button
+                type="button"
+                onClick={toggleDataSaver}
+                title="Data Saver Mode — saves mobile MB"
+                aria-label={dataSaver ? 'Turn off Data Saver' : 'Turn on Data Saver'}
+                className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] sm:text-[11px] font-semibold backdrop-blur-md cursor-pointer transition-colors ${
+                  dataSaver
+                    ? 'bg-emerald-500/25 border border-emerald-400/40 text-emerald-300'
+                    : 'bg-white/10 text-zinc-200 hover:bg-white/20'
+                }`}
+              >
+                <Wifi className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="tabular-nums">
+                  {typeof activeSource?.sizeMb === 'number' && activeSource.sizeMb > 0
+                    ? `${activeSource.sizeMb} MB`
+                    : dataSaver
+                      ? 'Save MB'
+                      : 'HD'}
                 </span>
-              )}
+              </button>
 
               <button
                 type="button"

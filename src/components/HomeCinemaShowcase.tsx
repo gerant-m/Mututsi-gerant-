@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import type { Narrator, TitleItem } from '../types/cinema';
+import type { Narrator, SiteSettings, TitleItem } from '../types/cinema';
 import { DEFAULT_CATEGORIES } from '../utils/formatters';
 import { resolvePosterImageSrc } from '../utils/videoUrl';
 import { TitleCard } from './TitleCard';
@@ -8,6 +8,7 @@ import { TitleCard } from './TitleCard';
 interface HomeCinemaShowcaseProps {
   titles: TitleItem[];
   narrators: Narrator[];
+  settings?: SiteSettings;
   myList: string[];
   progressMap?: Map<string, number>;
   continueWatchingTitles: TitleItem[];
@@ -20,6 +21,7 @@ interface HomeCinemaShowcaseProps {
 export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   titles,
   narrators,
+  settings,
   myList,
   progressMap,
   continueWatchingTitles,
@@ -33,6 +35,7 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
 
   const [trendsTab, setTrendsTab] = useState<'popular' | 'premieres' | 'recent'>('popular');
   const [catalogScope, setCatalogScope] = useState<'all' | 'movie' | 'series'>('all');
+  const [seriesFilter, setSeriesFilter] = useState<'all' | 'completed' | 'ongoing'>('all');
   const [catalogGenre, setCatalogGenre] = useState<string>('All');
   const [catalogSort, setCatalogSort] = useState<'latest' | 'popular' | 'year' | 'alpha'>('latest');
   const [catalogNarratorId, setCatalogNarratorId] = useState<string>('all');
@@ -50,10 +53,18 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   }, [titles]);
 
   const topTenTitles = useMemo(() => {
+    const curatedIds = Array.isArray(settings?.topTenTitleIds)
+      ? settings.topTenTitleIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+      : [];
+    if (curatedIds.length > 0) {
+      const byId = new Map(titles.map((t) => [t.id, t]));
+      const curated = curatedIds.map((id) => byId.get(id)).filter((t): t is TitleItem => Boolean(t));
+      if (curated.length > 0) return curated.slice(0, 10);
+    }
     const score = (t: TitleItem) =>
       (t.views || 0) + (t.likesCount || 0) * 5 + (t.averageRating || 0) * 10;
     return [...titles].sort((a, b) => score(b) - score(a)).slice(0, 10);
-  }, [titles]);
+  }, [titles, settings?.topTenTitleIds]);
 
   const trendsItems = useMemo(() => {
     const list = [...titles];
@@ -80,6 +91,9 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
     const list = titles.filter((item) => {
       if (catalogScope === 'movie' && item.type !== 'movie') return false;
       if (catalogScope === 'series' && item.type !== 'series') return false;
+      if (seriesFilter !== 'all') {
+        if (item.type !== 'series' || item.seriesStatus !== seriesFilter) return false;
+      }
       if (catalogNarratorId !== 'all' && item.narratorId !== catalogNarratorId) return false;
       if (catalogGenre !== 'All') {
         const genres = Array.isArray(item.genres) ? item.genres : [];
@@ -98,7 +112,7 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
       return [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
     }
     return [...list].sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''));
-  }, [titles, catalogScope, catalogGenre, catalogSort, catalogNarratorId]);
+  }, [titles, catalogScope, seriesFilter, catalogGenre, catalogSort, catalogNarratorId]);
 
   const visibleCatalog = catalogItems.slice(0, visibleCount);
   const hasMore = catalogItems.length > visibleCount;
@@ -408,6 +422,28 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
                 A–Z
               </option>
             </select>
+
+            {(catalogScope === 'series' || catalogScope === 'all') && (
+              <select
+                value={seriesFilter}
+                onChange={(e) => {
+                  setSeriesFilter(e.target.value as 'all' | 'completed' | 'ongoing');
+                  setVisibleCount(18);
+                }}
+                aria-label="Filter series status"
+                className="h-8 rounded-lg border border-white/[0.08] bg-[#0E0E12] px-2.5 text-xs text-zinc-300 focus:border-[#DFB76C] focus:outline-none cursor-pointer"
+              >
+                <option value="all" className="bg-[#0E0E12]">
+                  Series zose
+                </option>
+                <option value="completed" className="bg-[#0E0E12]">
+                  Zarangiye (Completed)
+                </option>
+                <option value="ongoing" className="bg-[#0E0E12]">
+                  Ziracyakomeza (Ongoing)
+                </option>
+              </select>
+            )}
           </div>
         </div>
 

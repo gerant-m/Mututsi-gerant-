@@ -72,6 +72,7 @@ export interface TitleItem {
   isPopular?: boolean;
   skipIntroSeconds?: number;
   skipRecapSeconds?: number;
+  seriesStatus?: 'ongoing' | 'completed';
   addedAt: string;
 }
 
@@ -99,6 +100,7 @@ export interface Narrator {
   avatarPreset?: string;
   avatarUrl?: string;
   followersCount?: number;
+  isFollowedByUser?: boolean;
 }
 
 export interface NarratorVotesSummary {
@@ -141,6 +143,7 @@ export interface SiteSettings {
   supportAirtelNumber?: string;
   seoDefaultTitle?: string;
   seoDefaultDescription?: string;
+  topTenTitleIds?: string[];
   homepageSections: HomepageSectionConfig[];
 }
 
@@ -322,4 +325,25 @@ export interface MediaFileRecord {
   uploadStatus?: 'ready' | 'pending' | 'failed';
   availableOnDisk?: boolean;
   createdAt: string;
+}
+
+export interface WatchPartyMessage {
+  id: string;
+  partyCode: string;
+  senderName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface WatchPartyRoom {
+  code: string;
+  titleId: string;
+  episodeId?: string | null;
+  hostName: string;
+  hostUserId?: string | null;
+  currentSeconds: number;
+  isPlaying: boolean;
+  updatedAt: string;
+  createdAt: string;
+  messages?: WatchPartyMessage[];
 }

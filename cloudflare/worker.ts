@@ -14,6 +14,7 @@ import {
 } from './auth.ts';
 import {
   addComment,
+  addWatchPartyMessage,
   attachTitlesEngagement,
   castAwardVote,
   castNarratorVote,
@@ -22,6 +23,7 @@ import {
   createMovieRequest,
   createNotification,
   createSession,
+  createWatchParty,
   deleteComment,
   deleteMediaRecord,
   deleteNarrator,
@@ -35,12 +37,14 @@ import {
   getCommentsForTitle,
   getMediaRecord,
   getMediaRecordByRemoteId,
+  getNarratorFollowerMap,
   getNarratorVotesSummary,
   getSettings,
   getTitleByIdOrSlug,
   getUserByEmail,
   getUserById,
   getUserBySessionToken,
+  getWatchParty,
   incrementTitleView,
   isAdminSetupRequired,
   isMediaRestrictedToVipOrUnpublished,
@@ -63,9 +67,11 @@ import {
   saveUser,
   saveVipRequest,
   toggleMovieRequestVote,
+  toggleNarratorFollow,
   togglePremiereReminder,
   toggleTitleLike,
   updateMediaRecordLinks,
+  updateWatchPartySync,
   upsertNarrator,
   upsertTitle,
 } from './db.ts';
@@ -918,7 +924,7 @@ async function handleApiRequest(
   // ==================== PUBLIC CATALOG & COMMUNITY ====================
   if (path === '/api/catalog' && method === 'GET') {
     const isAdmin = authUser?.role === 'admin';
-    const [rawTitles, narrators, settings, collections, spotlightSelections, redCarpetPosts, premieres] =
+    const [rawTitles, rawNarrators, settings, collections, spotlightSelections, redCarpetPosts, premieres, followerMap] =
       await Promise.all([
         getAllTitles(db, isAdmin),
         getAllNarrators(db),
@@ -927,7 +933,13 @@ async function handleApiRequest(
         listSpotlightSelections(db),
         listRedCarpetPosts(db),
         listPremieres(db, authUser?.id),
+        getNarratorFollowerMap(db, authUser?.id),
       ]);
+    const narrators = rawNarrators.map((n) => ({
+      ...n,
+      followersCount: followerMap.counts[n.id] ?? (n.followersCount || 0),
+      isFollowedByUser: followerMap.followedIds.has(n.id),
+    }));
     const redactedTitles = rawTitles.map((t) => (isAdmin ? t : redactTitleForViewer(t, authUser)));
     const titles = await attachTitlesEngagement(db, redactedTitles, authUser?.id);
     return jsonResponse(
@@ -965,6 +977,87 @@ async function handleApiRequest(
     }
     const narratorVotes = await castNarratorVote(db, narratorId, authUser!.id);
     return jsonResponse({ ok: true, narratorVotes }, 200, corsHeaders);
+  }
+
+  const narFollowMatch = path.match(/^\/api\/narrators\/([^/]+)\/follow$/);
+  if (narFollowMatch && method === 'POST') {
+    const denied = requireAuth();
+    if (denied) return denied;
+    const narratorId = decodeURIComponent(narFollowMatch[1]).trim();
+    const narrators = await getAllNarrators(db);
+    if (!narrators.some((n) => n.id === narratorId)) {
+      return jsonResponse({ error: 'Interpreter not found.' }, 404, corsHeaders);
+    }
+    const result = await toggleNarratorFollow(db, narratorId, authUser!.id);
+    return jsonResponse({ ok: true, ...result }, 200, corsHeaders);
+  }
+
+  // Watch Party rooms (D1-backed synced viewing + live chat)
+  if (path === '/api/watch-parties' && method === 'POST') {
+    if (isRateLimited(request)) {
+      return jsonResponse({ error: 'Too many requests. Please slow down.' }, 429, corsHeaders);
+    }
+    const body = (await readJsonBody<Record<string, unknown>>(request)) || {};
+    const titleId = typeof body.titleId === 'string' ? body.titleId.trim().slice(0, 120) : '';
+    if (!titleId || !(await getTitleByIdOrSlug(db, titleId, false))) {
+      return jsonResponse({ error: 'Title not found.' }, 404, corsHeaders);
+    }
+    const episodeId = typeof body.episodeId === 'string' ? body.episodeId.trim().slice(0, 120) : null;
+    const hostName =
+      authUser?.name ||
+      (typeof body.hostName === 'string' && body.hostName.trim()) ||
+      'Host';
+    const party = await createWatchParty(db, {
+      titleId,
+      episodeId,
+      hostName,
+      hostUserId: authUser?.id || null,
+      currentSeconds: Number(body.currentSeconds) || 0,
+      isPlaying: Boolean(body.isPlaying),
+    });
+    return jsonResponse({ party }, 200, corsHeaders);
+  }
+
+  const wpSyncMatch = path.match(/^\/api\/watch-parties\/([^/]+)\/sync$/);
+  if (wpSyncMatch && method === 'POST') {
+    const code = decodeURIComponent(wpSyncMatch[1]).trim().toUpperCase();
+    const existing = await getWatchParty(db, code);
+    if (!existing) return jsonResponse({ error: 'Watch Party room not found.' }, 404, corsHeaders);
+    if (existing.hostUserId && authUser?.id !== existing.hostUserId && authUser?.role !== 'admin') {
+      return jsonResponse({ error: 'Only the host can sync playback time.' }, 403, corsHeaders);
+    }
+    const body = (await readJsonBody<Record<string, unknown>>(request)) || {};
+    const ok = await updateWatchPartySync(
+      db,
+      code,
+      Number(body.currentSeconds) || 0,
+      Boolean(body.isPlaying)
+    );
+    return jsonResponse({ ok }, 200, corsHeaders);
+  }
+
+  const wpMsgMatch = path.match(/^\/api\/watch-parties\/([^/]+)\/messages$/);
+  if (wpMsgMatch && method === 'POST') {
+    if (isRateLimited(request)) {
+      return jsonResponse({ error: 'Too many messages. Please slow down.' }, 429, corsHeaders);
+    }
+    const code = decodeURIComponent(wpMsgMatch[1]).trim().toUpperCase();
+    const body = (await readJsonBody<Record<string, unknown>>(request)) || {};
+    const senderName =
+      authUser?.name ||
+      (typeof body.senderName === 'string' ? body.senderName.trim() : '') ||
+      'Umushyitsi';
+    const text = typeof body.body === 'string' ? body.body : '';
+    const message = await addWatchPartyMessage(db, code, senderName, text);
+    if (!message) return jsonResponse({ error: 'Could not send message.' }, 400, corsHeaders);
+    return jsonResponse({ message }, 200, corsHeaders);
+  }
+
+  const wpGetMatch = path.match(/^\/api\/watch-parties\/([^/]+)$/);
+  if (wpGetMatch && method === 'GET') {
+    const party = await getWatchParty(db, decodeURIComponent(wpGetMatch[1]));
+    if (!party) return jsonResponse({ error: 'Watch Party room not found or expired.' }, 404, corsHeaders);
+    return jsonResponse({ party }, 200, corsHeaders);
   }
 
   if (path === '/api/resolve-image' && method === 'GET') {
@@ -1518,15 +1611,22 @@ async function handleApiRequest(
       isPopular: Boolean(body.isPopular),
       skipIntroSeconds: Number(body.skipIntroSeconds) || 0,
       skipRecapSeconds: Number(body.skipRecapSeconds) || 0,
+      seriesStatus:
+        body.seriesStatus === 'completed' || body.seriesStatus === 'ongoing'
+          ? body.seriesStatus
+          : undefined,
       addedAt: body.addedAt || new Date().toISOString().slice(0, 10),
     };
 
     const saved = await upsertTitle(db, item);
     if (saved.isPublished) {
+      const narName = saved.narratorId
+        ? (await getAllNarrators(db)).find((n) => n.id === saved.narratorId)?.name
+        : undefined;
       await createNotification(db, {
         titleId: saved.id,
         kind: 'release',
-        title: `New on KEGAFILMS: ${saved.title}`,
+        title: narName ? `Nshya kuri ${narName}: ${saved.title}` : `New on KEGAFILMS: ${saved.title}`,
         message: saved.synopsis.slice(0, 120) || 'Now streaming in Kinyarwanda Agasobanuye.',
       });
     }
@@ -1724,6 +1824,11 @@ async function handleApiRequest(
     if (typeof raw.supportAirtelNumber === 'string') cleanPayload.supportAirtelNumber = raw.supportAirtelNumber.trim().slice(0, 60);
     if (typeof raw.seoDefaultTitle === 'string') cleanPayload.seoDefaultTitle = raw.seoDefaultTitle.trim().slice(0, 160);
     if (typeof raw.seoDefaultDescription === 'string') cleanPayload.seoDefaultDescription = raw.seoDefaultDescription.trim().slice(0, 320);
+    if (Array.isArray(raw.topTenTitleIds)) {
+      cleanPayload.topTenTitleIds = raw.topTenTitleIds
+        .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+        .slice(0, 10);
+    }
     if (Array.isArray(raw.homepageSections)) cleanPayload.homepageSections = raw.homepageSections;
 
     const settings = await saveSettings(db, cleanPayload);

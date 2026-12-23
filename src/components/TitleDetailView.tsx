@@ -28,11 +28,13 @@ import {
   resolvePosterImageSrc,
   sanitizeMediaUrl,
 } from '../utils/videoUrl';
+import { FollowInterpreterButton } from './FollowInterpreterButton';
 import { MomoSupportBar } from './MomoSupportBar';
 import { PosterArtwork } from './PosterArtwork';
 import { TitleCard } from './TitleCard';
 import { TitleCreditsSection } from './TitleCreditsSection';
 import { VideoPlayer } from './VideoPlayer';
+import { WatchPartyPanel } from './WatchPartyPanel';
 
 interface TitleDetailViewProps {
   title: TitleItem;
@@ -93,6 +95,20 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [restartSignal, setRestartSignal] = useState(0);
   const [narratorAvatarFailed, setNarratorAvatarFailed] = useState(false);
+  const [externalSeekSeconds, setExternalSeekSeconds] = useState<number | null>(null);
+  const hostPlaybackRef = useRef<{ seconds: number; isPlaying: boolean }>({
+    seconds: 0,
+    isPlaying: false,
+  });
+  const initialPartyCode = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const code = new URLSearchParams(window.location.search).get('party');
+      return code ? code.trim().toUpperCase() : null;
+    } catch {
+      return null;
+    }
+  }, []);
 
   const onRecordViewRef = useRef(onRecordView);
   onRecordViewRef.current = onRecordView;
@@ -493,8 +509,22 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   onProgress={(curr, dur) =>
                     void onRecordProgress(freshTitle.id, curr, dur, activeEpisode?.id)
                   }
+                  externalSeekSeconds={externalSeekSeconds}
+                  onPlaybackSync={(secs, isPlaying) => {
+                    hostPlaybackRef.current = { seconds: secs, isPlaying };
+                  }}
                 />
               )}
+
+              <WatchPartyPanel
+                titleId={freshTitle.id}
+                titleName={freshTitle.title}
+                episodeId={activeEpisode?.id || null}
+                user={user}
+                initialPartyCode={initialPartyCode}
+                hostPlaybackRef={hostPlaybackRef}
+                onJumpToTime={(secs) => setExternalSeekSeconds(secs + Math.random() * 0.001)}
+              />
 
               {freshTitle.type === 'series' && (prevEpisode || nextEpisode) && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] px-4 py-2.5">
@@ -546,6 +576,17 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                       <span className="font-semibold text-[#D6B46A]">
                         {freshTitle.type === 'series' ? 'TV Series' : 'Movie'}
                       </span>
+                      {freshTitle.type === 'series' && freshTitle.seriesStatus && (
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                            freshTitle.seriesStatus === 'completed'
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-amber-500/20 text-amber-300'
+                          }`}
+                        >
+                          {freshTitle.seriesStatus === 'completed' ? 'Completed' : 'Ongoing'}
+                        </span>
+                      )}
                       <span aria-hidden="true">·</span>
                       <span>{freshTitle.year}</span>
                       {freshTitle.durationMinutes && freshTitle.type === 'movie' && (
@@ -695,46 +736,49 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               {/* Interpreter Card + Star Rating */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-white/[0.07]">
                 {narrator ? (
-                  <button
-                    type="button"
-                    onClick={() => onSelectInterpreter(narrator.id)}
-                    className="inline-flex items-center gap-3 text-left group cursor-pointer"
-                  >
-                    <div
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] font-display text-xs font-bold text-[#D6B46A] overflow-hidden"
-                      style={
-                        !narratorAvatarSrc || narratorAvatarFailed
-                          ? { backgroundColor: narrator.accentColor || '#1C1C22' }
-                          : undefined
-                      }
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onSelectInterpreter(narrator.id)}
+                      className="inline-flex items-center gap-3 text-left group cursor-pointer"
                     >
-                      {narratorAvatarSrc && !narratorAvatarFailed ? (
-                        <img
-                          src={narratorAvatarSrc}
-                          alt={narrator.name}
-                          referrerPolicy="no-referrer"
-                          onError={() => setNarratorAvatarFailed(true)}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span className="text-white">
-                          {(narrator.name || 'KA').slice(0, 2).toUpperCase()}
-                        </span>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[11px] text-zinc-400">Umusobanuzi</p>
-                      <p className="text-sm font-bold text-white group-hover:text-[#D6B46A] transition-colors truncate">
-                        {narrator.name}
-                        {narrator.handle ? (
-                          <span className="ml-1.5 text-xs font-normal text-zinc-400">
-                            {narrator.handle}
+                      <div
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] font-display text-xs font-bold text-[#D6B46A] overflow-hidden"
+                        style={
+                          !narratorAvatarSrc || narratorAvatarFailed
+                            ? { backgroundColor: narrator.accentColor || '#1C1C22' }
+                            : undefined
+                        }
+                      >
+                        {narratorAvatarSrc && !narratorAvatarFailed ? (
+                          <img
+                            src={narratorAvatarSrc}
+                            alt={narrator.name}
+                            referrerPolicy="no-referrer"
+                            onError={() => setNarratorAvatarFailed(true)}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-white">
+                            {(narrator.name || 'KA').slice(0, 2).toUpperCase()}
                           </span>
-                        ) : null}
-                      </p>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-white transition-colors" />
-                  </button>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-zinc-400">Umusobanuzi</p>
+                        <p className="text-sm font-bold text-white group-hover:text-[#D6B46A] transition-colors truncate">
+                          {narrator.name}
+                          {narrator.handle ? (
+                            <span className="ml-1.5 text-xs font-normal text-zinc-400">
+                              {narrator.handle}
+                            </span>
+                          ) : null}
+                        </p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-white transition-colors" />
+                    </button>
+                    <FollowInterpreterButton narrator={narrator} user={user} compact />
+                  </div>
                 ) : (
                   <div />
                 )}
@@ -794,6 +838,17 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 <span className="text-[#D6B46A] font-semibold">
                   {freshTitle.type === 'series' ? 'TV Series' : 'Movie'}
                 </span>
+                {freshTitle.type === 'series' && freshTitle.seriesStatus && (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                      freshTitle.seriesStatus === 'completed'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-amber-500/20 text-amber-300'
+                    }`}
+                  >
+                    {freshTitle.seriesStatus === 'completed' ? 'Completed' : 'Ongoing'}
+                  </span>
+                )}
                 <span aria-hidden="true">·</span>
                 <span>{freshTitle.year}</span>
                 {freshTitle.durationMinutes && freshTitle.type === 'movie' && (

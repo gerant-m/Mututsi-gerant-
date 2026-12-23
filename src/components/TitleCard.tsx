@@ -68,6 +68,18 @@ export const TitleCard: React.FC<TitleCardProps> = ({
 
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
 
+          {title.type === 'series' && title.seriesStatus && (
+            <span
+              className={`absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[9px] font-extrabold tracking-wide uppercase shadow ${
+                title.seriesStatus === 'completed'
+                  ? 'bg-emerald-500/90 text-black'
+                  : 'bg-amber-400/90 text-black'
+              }`}
+            >
+              {title.seriesStatus === 'completed' ? 'Completed' : 'Ongoing'}
+            </span>
+          )}
+
           {title.accessTier === 'vip' && (
             <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-md bg-[#DFB76C] px-1.5 py-0.5 text-[9px] font-extrabold tracking-wide text-black shadow">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" />

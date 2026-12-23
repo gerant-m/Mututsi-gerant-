@@ -115,6 +115,9 @@ function normalizeSettings(raw: SiteSettings | null | undefined): SiteSettings {
   return {
     ...DEFAULT_SETTINGS,
     ...raw,
+    topTenTitleIds: Array.isArray(raw.topTenTitleIds)
+      ? raw.topTenTitleIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0).slice(0, 10)
+      : [],
     homepageSections: Array.isArray(raw.homepageSections) ? raw.homepageSections : [],
   };
 }

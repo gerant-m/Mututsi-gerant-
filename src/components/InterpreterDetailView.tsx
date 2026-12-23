@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import type { Narrator, TitleItem } from '../types/cinema';
+import type { Narrator, PublicUser, TitleItem } from '../types/cinema';
 import { resolvePosterImageSrc } from '../utils/videoUrl';
+import { FollowInterpreterButton } from './FollowInterpreterButton';
 import { TitleCard } from './TitleCard';
 
 interface InterpreterDetailViewProps {
   narrator: Narrator;
   titles: TitleItem[];
   myList: string[];
+  user?: PublicUser | null;
   onBack: () => void;
   onSelectTitle: (title: TitleItem) => void;
   onPlayTitle: (title: TitleItem) => void;
@@ -18,6 +20,7 @@ export const InterpreterDetailView: React.FC<InterpreterDetailViewProps> = ({
   narrator,
   titles,
   myList,
+  user = null,
   onBack,
   onSelectTitle,
   onPlayTitle,
@@ -83,6 +86,9 @@ export const InterpreterDetailView: React.FC<InterpreterDetailViewProps> = ({
             <p className="text-xs text-zinc-400">
               Specialties: {(Array.isArray(narrator.specialtyGenres) ? narrator.specialtyGenres : []).join(' · ')}
             </p>
+            <div className="pt-1">
+              <FollowInterpreterButton narrator={narrator} user={user} />
+            </div>
           </div>
         </section>
 

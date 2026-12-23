@@ -395,10 +395,21 @@ export function App() {
       }
       if (q) {
         const narName = (narrators.find((n) => n.id === item.narratorId)?.name || '').toLowerCase();
-        const matchesTitle = (item.title || '').toLowerCase().includes(q);
-        const matchesNar = narName.includes(q);
-        const matchesGenre = genres.some((g) => g.toLowerCase().includes(q));
-        if (!matchesTitle && !matchesNar && !matchesGenre) return false;
+        const statusText =
+          item.type === 'series'
+            ? item.seriesStatus === 'completed'
+              ? 'completed yarangiye irangiye finished'
+              : item.seriesStatus === 'ongoing'
+                ? 'ongoing iracyakomeza ikomeza'
+                : ''
+            : '';
+        const haystack = `${item.title || ''} ${item.type} ${item.year} ${narName} ${genres.join(' ')} ${statusText}`.toLowerCase();
+        const tokens = q
+          .split(/\s+/)
+          .filter((tok) => tok && !['ya', 'za', 'by', 'mu', 'na', 'wa', 'iri', 'seri', 'series', 'filime', 'film', 'movie'].includes(tok));
+        const effectiveTokens = tokens.length > 0 ? tokens : [q];
+        const matchesAll = effectiveTokens.every((tok) => haystack.includes(tok));
+        if (!matchesAll) return false;
       }
       return true;
     });
@@ -551,6 +562,7 @@ export function App() {
               narrator={inspectedInterpreter}
               titles={titles}
               myList={myListIds}
+              user={user}
               onBack={() => handleNavigate('interpreters')}
               onSelectTitle={(t) => handleOpenTitle(t, false)}
               onPlayTitle={(t) => handleOpenTitle(t, true)}
@@ -737,6 +749,7 @@ export function App() {
                   <HomeCinemaShowcase
                     titles={titles}
                     narrators={narrators}
+                    settings={settings}
                     myList={myListIds}
                     progressMap={progressMap}
                     continueWatchingTitles={continueWatchingTitles}

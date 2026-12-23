@@ -18,6 +18,7 @@ import {
 } from './server/auth.ts';
 import {
   addComment,
+  addWatchPartyMessage,
   attachTitlesEngagement,
   castAwardVote,
   castNarratorVote,
@@ -26,6 +27,7 @@ import {
   createMovieRequest,
   createNotification,
   createSession,
+  createWatchParty,
   db,
   deleteComment,
   deleteMediaRecord,
@@ -39,12 +41,14 @@ import {
   getCommentsForTitle,
   getMediaRecord,
   getMediaRecordByRemoteId,
+  getNarratorFollowerMap,
   getNarratorVotesSummary,
   getSettings,
   getTitleByIdOrSlug,
   getUserByEmail,
   getUserById,
   getUserBySessionToken,
+  getWatchParty,
   incrementTitleView,
   isAdminSetupRequired,
   isMediaRestrictedToVipOrUnpublished,
@@ -66,8 +70,10 @@ import {
   saveUser,
   saveVipRequest,
   toggleMovieRequestVote,
+  toggleNarratorFollow,
   togglePremiereReminder,
   toggleTitleLike,
+  updateWatchPartySync,
   updateMediaRecordLinks,
   UPLOADS_DIR,
   upsertNarrator,
@@ -868,7 +874,12 @@ app.get('/api/catalog', (req: AuthedRequest, res: Response) => {
     isAdmin ? t : redactTitleForViewer(t, req.authUser)
   );
   const titles = attachTitlesEngagement(rawTitles, req.authUser?.id);
-  const narrators = getAllNarrators();
+  const followerMap = getNarratorFollowerMap(req.authUser?.id);
+  const narrators = getAllNarrators().map((n) => ({
+    ...n,
+    followersCount: followerMap.counts[n.id] ?? (n.followersCount || 0),
+    isFollowedByUser: followerMap.followedIds.has(n.id),
+  }));
   const collections = listCollections();
   const spotlightSelections = listSpotlightSelections();
   const redCarpetPosts = listRedCarpetPosts();
@@ -952,6 +963,81 @@ app.post('/api/narrators/:id/vote', requireAuth, (req: AuthedRequest, res: Respo
   }
   const narratorVotes = castNarratorVote(narratorId, req.authUser!.id);
   res.json({ ok: true, narratorVotes });
+});
+
+app.post('/api/narrators/:id/follow', requireAuth, (req: AuthedRequest, res: Response) => {
+  const narratorId = decodeURIComponent(req.params.id || '').trim();
+  const exists = getAllNarrators().some((n) => n.id === narratorId);
+  if (!exists) {
+    res.status(404).json({ error: 'Interpreter not found.' });
+    return;
+  }
+  const result = toggleNarratorFollow(narratorId, req.authUser!.id);
+  res.json({ ok: true, ...result });
+});
+
+// Watch Party rooms (D1/SQLite-backed synced viewing + live chat)
+app.post('/api/watch-parties', (req: AuthedRequest, res: Response) => {
+  const user = authUserOrNull(req);
+  const titleId = typeof req.body?.titleId === 'string' ? req.body.titleId.trim().slice(0, 120) : '';
+  if (!titleId || !getTitleByIdOrSlug(titleId, false)) {
+    res.status(404).json({ error: 'Title not found.' });
+    return;
+  }
+  const episodeId = typeof req.body?.episodeId === 'string' ? req.body.episodeId.trim().slice(0, 120) : null;
+  const hostName =
+    user?.name ||
+    (typeof req.body?.hostName === 'string' && req.body.hostName.trim()) ||
+    'Host';
+  const party = createWatchParty({
+    titleId,
+    episodeId,
+    hostName,
+    hostUserId: user?.id || null,
+    currentSeconds: Number(req.body?.currentSeconds) || 0,
+    isPlaying: Boolean(req.body?.isPlaying),
+  });
+  res.json({ party });
+});
+
+app.get('/api/watch-parties/:code', (req: Request, res: Response) => {
+  const party = getWatchParty(req.params.code || '');
+  if (!party) {
+    res.status(404).json({ error: 'Watch Party room not found or expired.' });
+    return;
+  }
+  res.json({ party });
+});
+
+app.post('/api/watch-parties/:code/sync', (req: AuthedRequest, res: Response) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const existing = getWatchParty(code);
+  if (!existing) {
+    res.status(404).json({ error: 'Watch Party room not found.' });
+    return;
+  }
+  const user = authUserOrNull(req);
+  if (existing.hostUserId && user?.id !== existing.hostUserId && user?.role !== 'admin') {
+    res.status(403).json({ error: 'Only the host can sync playback time.' });
+    return;
+  }
+  const ok = updateWatchPartySync(code, Number(req.body?.currentSeconds) || 0, Boolean(req.body?.isPlaying));
+  res.json({ ok });
+});
+
+app.post('/api/watch-parties/:code/messages', (req: AuthedRequest, res: Response) => {
+  const user = authUserOrNull(req);
+  const senderName =
+    user?.name ||
+    (typeof req.body?.senderName === 'string' ? req.body.senderName.trim() : '') ||
+    'Umushyitsi';
+  const body = typeof req.body?.body === 'string' ? req.body.body : '';
+  const message = addWatchPartyMessage(req.params.code || '', senderName, body);
+  if (!message) {
+    res.status(400).json({ error: 'Could not send message.' });
+    return;
+  }
+  res.json({ message });
 });
 
 app.get('/api/resolve-image', async (req: Request, res: Response) => {
@@ -1426,15 +1512,22 @@ app.post('/api/admin/titles', requireAdmin, async (req: AuthedRequest, res: Resp
     isPopular: Boolean(body.isPopular),
     skipIntroSeconds: Number(body.skipIntroSeconds) || 0,
     skipRecapSeconds: Number(body.skipRecapSeconds) || 0,
+    seriesStatus:
+      body.seriesStatus === 'completed' || body.seriesStatus === 'ongoing'
+        ? body.seriesStatus
+        : undefined,
     addedAt: body.addedAt || new Date().toISOString().slice(0, 10),
   };
 
   const saved = upsertTitle(item);
   if (saved.isPublished) {
+    const narName = saved.narratorId
+      ? getAllNarrators().find((n) => n.id === saved.narratorId)?.name
+      : undefined;
     createNotification({
       titleId: saved.id,
       kind: 'release',
-      title: `New on KEGAFILMS: ${saved.title}`,
+      title: narName ? `Nshya kuri ${narName}: ${saved.title}` : `New on KEGAFILMS: ${saved.title}`,
       message: saved.synopsis.slice(0, 120) || 'Now streaming in Kinyarwanda Agasobanuye.',
     });
   }
@@ -1574,6 +1667,11 @@ app.put('/api/admin/settings', requireAdmin, (req: AuthedRequest, res: Response)
   if (typeof raw.supportAirtelNumber === 'string') cleanPayload.supportAirtelNumber = raw.supportAirtelNumber.trim().slice(0, 60);
   if (typeof raw.seoDefaultTitle === 'string') cleanPayload.seoDefaultTitle = raw.seoDefaultTitle.trim().slice(0, 160);
   if (typeof raw.seoDefaultDescription === 'string') cleanPayload.seoDefaultDescription = raw.seoDefaultDescription.trim().slice(0, 320);
+  if (Array.isArray(raw.topTenTitleIds)) {
+    cleanPayload.topTenTitleIds = raw.topTenTitleIds
+      .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+      .slice(0, 10);
+  }
   if (Array.isArray(raw.homepageSections)) cleanPayload.homepageSections = raw.homepageSections;
 
   const settings = saveSettings(cleanPayload);

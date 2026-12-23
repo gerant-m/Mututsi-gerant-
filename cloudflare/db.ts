@@ -103,12 +103,16 @@ const SCHEMA_STATEMENTS = [
   "CREATE TABLE IF NOT EXISTS movie_requests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, user_name TEXT NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL, year INTEGER, interpreter_hint TEXT, notes TEXT, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, reviewed_at TEXT)",
   'CREATE TABLE IF NOT EXISTS movie_request_votes (request_id TEXT NOT NULL, user_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (request_id, user_id))',
   'CREATE TABLE IF NOT EXISTS admin_activity_logs (id TEXT PRIMARY KEY, admin_id TEXT NOT NULL, admin_email TEXT NOT NULL, action TEXT NOT NULL, target_type TEXT NOT NULL, target_id TEXT, summary TEXT NOT NULL, created_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS narrator_follows (user_id TEXT NOT NULL, narrator_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (user_id, narrator_id))',
+  'CREATE TABLE IF NOT EXISTS watch_parties (code TEXT PRIMARY KEY, title_id TEXT NOT NULL, episode_id TEXT, host_name TEXT NOT NULL, host_user_id TEXT, current_seconds REAL NOT NULL DEFAULT 0, is_playing INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, created_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS watch_party_messages (id TEXT PRIMARY KEY, party_code TEXT NOT NULL, sender_name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS idx_titles_pub_order ON titles(is_published, sort_order, added_at DESC)',
   'CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)',
   'CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)',
   'CREATE INDEX IF NOT EXISTS idx_comments_title_status ON comments(title_id, status, created_at DESC)',
   'CREATE INDEX IF NOT EXISTS idx_media_remote_id ON media_files(remote_id)',
   'CREATE INDEX IF NOT EXISTS idx_title_views_title ON title_views(title_id, viewed_at)',
+  'CREATE INDEX IF NOT EXISTS idx_wp_messages_code ON watch_party_messages(party_code, created_at DESC)',
 ];
 
 const initializedDbs = new WeakSet<D1Database>();
@@ -150,6 +154,9 @@ export async function getSettings(db: D1Database): Promise<SiteSettings> {
   return {
     ...DEFAULT_SETTINGS,
     ...parsed,
+    topTenTitleIds: Array.isArray(parsed.topTenTitleIds)
+      ? parsed.topTenTitleIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0).slice(0, 10)
+      : [],
     homepageSections:
       Array.isArray(parsed.homepageSections) && parsed.homepageSections.length > 0
         ? parsed.homepageSections
@@ -213,6 +220,15 @@ export async function saveSettings(db: D1Database, next: Partial<SiteSettings>):
       typeof next.supportAirtelNumber === 'string'
         ? next.supportAirtelNumber.trim()
         : current.supportAirtelNumber || '',
+    topTenTitleIds: Array.isArray(next.topTenTitleIds)
+      ? Array.from(
+          new Set(
+            next.topTenTitleIds
+              .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+              .map((id) => id.trim())
+          )
+        ).slice(0, 10)
+      : current.topTenTitleIds || [],
     whatsappChannelUrl:
       typeof next.whatsappChannelUrl === 'string'
         ? next.whatsappChannelUrl.trim()
@@ -1391,4 +1407,183 @@ export async function exportCatalogBackup(db: D1Database): Promise<{
     narrators,
     settings,
   };
+}
+
+export async function getNarratorFollowerMap(
+  db: D1Database,
+  userId?: string | null
+): Promise<{ counts: Record<string, number>; followedIds: Set<string> }> {
+  const { results: rows } = await db
+    .prepare('SELECT narrator_id as narratorId, COUNT(*) as cnt FROM narrator_follows GROUP BY narrator_id')
+    .all<{ narratorId: string; cnt: number }>();
+  const counts: Record<string, number> = {};
+  for (const r of rows || []) counts[r.narratorId] = Number(r.cnt) || 0;
+
+  const followedIds = new Set<string>();
+  if (userId) {
+    const { results: mine } = await db
+      .prepare('SELECT narrator_id as narratorId FROM narrator_follows WHERE user_id = ?')
+      .bind(userId)
+      .all<{ narratorId: string }>();
+    for (const r of mine || []) followedIds.add(r.narratorId);
+  }
+  return { counts, followedIds };
+}
+
+export async function toggleNarratorFollow(
+  db: D1Database,
+  narratorId: string,
+  userId: string
+): Promise<{ following: boolean; followersCount: number }> {
+  const existing = await db
+    .prepare('SELECT 1 as ok FROM narrator_follows WHERE user_id = ? AND narrator_id = ?')
+    .bind(userId, narratorId)
+    .first<{ ok: number }>();
+  let following = false;
+  if (existing) {
+    await db
+      .prepare('DELETE FROM narrator_follows WHERE user_id = ? AND narrator_id = ?')
+      .bind(userId, narratorId)
+      .run();
+    following = false;
+  } else {
+    await db
+      .prepare('INSERT OR IGNORE INTO narrator_follows (user_id, narrator_id, created_at) VALUES (?, ?, ?)')
+      .bind(userId, narratorId, new Date().toISOString())
+      .run();
+    following = true;
+  }
+  const cntRow = await db
+    .prepare('SELECT COUNT(*) as cnt FROM narrator_follows WHERE narrator_id = ?')
+    .bind(narratorId)
+    .first<{ cnt: number }>();
+  return { following, followersCount: Number(cntRow?.cnt) || 0 };
+}
+
+export async function createWatchParty(
+  db: D1Database,
+  input: {
+    titleId: string;
+    episodeId?: string | null;
+    hostName: string;
+    hostUserId?: string | null;
+    currentSeconds?: number;
+    isPlaying?: boolean;
+  }
+) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const rand = new Uint8Array(6);
+  crypto.getRandomValues(rand);
+  let code = '';
+  for (let i = 0; i < 6; i++) code += alphabet[rand[i] % alphabet.length];
+  const now = new Date().toISOString();
+  const secs = Math.max(0, Number(input.currentSeconds) || 0);
+  const playing = input.isPlaying ? 1 : 0;
+  await db
+    .prepare(
+      'INSERT INTO watch_parties (code, title_id, episode_id, host_name, host_user_id, current_seconds, is_playing, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    )
+    .bind(
+      code,
+      input.titleId,
+      input.episodeId || null,
+      input.hostName.slice(0, 40),
+      input.hostUserId || null,
+      secs,
+      playing,
+      now,
+      now
+    )
+    .run();
+  return {
+    code,
+    titleId: input.titleId,
+    episodeId: input.episodeId || null,
+    hostName: input.hostName.slice(0, 40),
+    hostUserId: input.hostUserId || null,
+    currentSeconds: secs,
+    isPlaying: Boolean(playing),
+    updatedAt: now,
+    createdAt: now,
+    messages: [],
+  };
+}
+
+export async function getWatchParty(db: D1Database, code: string) {
+  const normalized = code.trim().toUpperCase().slice(0, 12);
+  const row = await db
+    .prepare(
+      'SELECT code, title_id as titleId, episode_id as episodeId, host_name as hostName, host_user_id as hostUserId, current_seconds as currentSeconds, is_playing as isPlaying, updated_at as updatedAt, created_at as createdAt FROM watch_parties WHERE code = ?'
+    )
+    .bind(normalized)
+    .first<{
+      code: string;
+      titleId: string;
+      episodeId: string | null;
+      hostName: string;
+      hostUserId: string | null;
+      currentSeconds: number;
+      isPlaying: number;
+      updatedAt: string;
+      createdAt: string;
+    }>();
+  if (!row) return null;
+  const { results: msgs } = await db
+    .prepare(
+      'SELECT id, party_code as partyCode, sender_name as senderName, body, created_at as createdAt FROM watch_party_messages WHERE party_code = ? ORDER BY created_at DESC LIMIT 40'
+    )
+    .bind(normalized)
+    .all<{
+      id: string;
+      partyCode: string;
+      senderName: string;
+      body: string;
+      createdAt: string;
+    }>();
+  return {
+    ...row,
+    isPlaying: Boolean(row.isPlaying),
+    messages: (msgs || []).reverse(),
+  };
+}
+
+export async function updateWatchPartySync(
+  db: D1Database,
+  code: string,
+  currentSeconds: number,
+  isPlaying: boolean
+): Promise<boolean> {
+  const normalized = code.trim().toUpperCase().slice(0, 12);
+  const now = new Date().toISOString();
+  const res = await db
+    .prepare('UPDATE watch_parties SET current_seconds = ?, is_playing = ?, updated_at = ? WHERE code = ?')
+    .bind(Math.max(0, Number(currentSeconds) || 0), isPlaying ? 1 : 0, now, normalized)
+    .run();
+  return Boolean(res.meta?.changes && res.meta.changes > 0);
+}
+
+export async function addWatchPartyMessage(
+  db: D1Database,
+  code: string,
+  senderName: string,
+  body: string
+) {
+  const normalized = code.trim().toUpperCase().slice(0, 12);
+  const exists = await db
+    .prepare('SELECT 1 as ok FROM watch_parties WHERE code = ?')
+    .bind(normalized)
+    .first<{ ok: number }>();
+  if (!exists) return null;
+  const id = `wpm_${randomHex(6)}`;
+  const now = new Date().toISOString();
+  const safeSender = senderName.trim().slice(0, 40) || 'Guest';
+  const safeBody = body.trim().slice(0, 280);
+  if (!safeBody) return null;
+  await db
+    .prepare(
+      'INSERT INTO watch_party_messages (id, party_code, sender_name, body, created_at) VALUES (?, ?, ?, ?, ?)'
+    )
+    .bind(id, normalized, safeSender, safeBody, now)
+    .run();
+  return { id, partyCode: normalized, senderName: safeSender, body: safeBody, createdAt: now };
 }
