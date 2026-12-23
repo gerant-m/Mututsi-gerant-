@@ -221,7 +221,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
         <div className="flex items-center gap-2">
           <Radio className={`h-4 w-4 ${room ? 'text-[#22C55E] animate-pulse' : 'text-[#22C3E6]'}`} />
           <h3 className="font-display text-sm font-bold text-white">
-            Watch Party {room ? `· Room ${room.code}` : '— Reba hamwe n’inshuti'}
+            Watch Party {room ? `· Room ${room.code}` : '— Watch Together'}
           </h3>
         </div>
         <button
@@ -247,7 +247,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
               type="text"
               value={guestName}
               onChange={(e) => setGuestName(e.target.value)}
-              placeholder="Izina ryawe (urugero: Kevin)"
+              placeholder="Your name (e.g. Kevin)"
               maxLength={40}
               className="h-9 w-full rounded-lg border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-indigo-400 focus:outline-none"
             />
@@ -260,7 +260,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#22C3E6] px-4 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] disabled:opacity-60 cursor-pointer"
             >
               <Users className="h-3.5 w-3.5" />
-              <span>{busy ? 'Opening...' : 'Fungura Room Nshya'}</span>
+              <span>{busy ? 'Opening...' : 'Create Room'}</span>
             </button>
 
             <form onSubmit={(e) => void handleJoinRoom(e)} className="flex items-center gap-1.5 flex-1 min-w-[180px]">
@@ -268,7 +268,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
                 type="text"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="Injiza Code (nka ABC123)"
+                placeholder="Enter Code (e.g. ABC123)"
                 maxLength={10}
                 className="h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-2.5 font-mono text-xs uppercase text-white placeholder:text-zinc-500 focus:border-indigo-400 focus:outline-none"
               />
@@ -277,7 +277,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
                 disabled={busy}
                 className="h-9 rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-semibold text-white hover:bg-white/10 cursor-pointer"
               >
-                Injira
+                Join
               </button>
             </form>
           </div>
@@ -303,7 +303,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
                   onClick={() => onJumpToTime(room.currentSeconds || 0)}
                   className="h-7 rounded-md bg-emerald-500/20 border border-emerald-400/30 px-2.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30 cursor-pointer"
                 >
-                  Sync na Host
+                  Sync with Host
                 </button>
               )}
               <button
@@ -327,7 +327,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
                 onClick={handleLeave}
                 className="h-7 rounded-md px-2 text-[11px] font-medium text-zinc-400 hover:text-white cursor-pointer"
               >
-                Sohoka
+                Leave
               </button>
             </div>
           </div>
@@ -337,7 +337,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
             {messages.length === 0 ? (
               <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 py-2">
                 <MessageSquare className="h-3.5 w-3.5" />
-                <span>Nta butumwa burajyamo. Tangira kuganira n’inshuti zawe!</span>
+                <span>No messages yet. Start chatting with your friends!</span>
               </p>
             ) : (
               messages.map((m) => (
@@ -355,7 +355,7 @@ export const WatchPartyPanel: React.FC<WatchPartyPanelProps> = ({
               type="text"
               value={chatText}
               onChange={(e) => setChatText(e.target.value)}
-              placeholder="Andika ubutumwa..."
+              placeholder="Write a message..."
               maxLength={280}
               className="h-9 min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-indigo-400 focus:outline-none"
             />

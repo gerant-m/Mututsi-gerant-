@@ -687,7 +687,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       {!playbackError && autoNextCountdown !== null && onAutoNextEpisode && (
         <div className="absolute right-4 bottom-20 z-30 w-[min(320px,calc(100%-2rem))] rounded-xl border border-[#22C3E6]/35 bg-[#101826]/95 p-4 shadow-2xl backdrop-blur-md space-y-2.5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F5C518]">
-            Episode ikurikira mu masegonda {autoNextCountdown}...
+            Next episode in {autoNextCountdown}s...
           </p>
           {nextEpisodeLabel && (
             <p className="text-xs sm:text-sm font-bold text-white truncate">{nextEpisodeLabel}</p>
@@ -702,14 +702,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#22C3E6] px-3 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>Reba Ubu</span>
+              <span>Play Now</span>
             </button>
             <button
               type="button"
               onClick={() => setAutoNextCountdown(null)}
               className="h-8 rounded-lg border border-white/15 bg-white/[0.06] px-3 text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
             >
-              Hagarika
+              Cancel
             </button>
           </div>
         </div>

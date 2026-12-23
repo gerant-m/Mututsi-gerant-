@@ -306,18 +306,18 @@ export const UploadManagerProvider: React.FC<{ children: React.ReactNode }> = ({
         showToast(
           'success',
           sent
-            ? 'Phone notifications zafunguwe! Reba hejuru ya telefone.'
-            : 'Alerts zafunguwe! Fungura kuri Chrome live site kugira ngo zize hejuru ya telefone.'
+            ? 'Phone notifications enabled! Check your notification shade.'
+            : 'Alerts enabled! Open the live site in Chrome to receive phone notifications.'
         );
       } else if (result === 'denied') {
         showToast(
           'error',
-          'Notifications zafunzwe na browser. Zifungure muri Chrome Settings → Site Settings → Notifications.'
+          'Notifications are blocked by your browser. Enable them in Chrome Settings → Site Settings → Notifications.'
         );
       } else {
         showToast(
           'info',
-          'Niba uri muri preview, fungura live website muri Chrome kugira ngo wemere notifications.'
+          'If you are in preview mode, open the live website in Chrome to allow notifications.'
         );
       }
       return result;

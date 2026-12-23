@@ -265,7 +265,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
     watchMode && activeEpisode ? ` — Episode ${activeEpisode.episodeNumber}` : '';
   const narShareSuffix = narrator ? ` (Agasobanuye na ${narrator.name})` : '';
   const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(
-    `Reba "${freshTitle.title}"${epShareSuffix} (${freshTitle.year})${narShareSuffix} kuri KEGAFILMS: ${sharePageUrl}`
+    `Watch "${freshTitle.title}"${epShareSuffix} (${freshTitle.year})${narShareSuffix} on KEGAFILMS: ${sharePageUrl}`
   )}`;
 
   const resumeEntry = (watchHistory.length > 0 ? watchHistory : user?.watchHistory || []).find(
@@ -478,7 +478,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#141C2A] px-4 text-xs sm:text-sm font-medium text-slate-200 hover:border-[#22C3E6]/50 hover:text-white cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Subira Inyuma</span>
+              <span>Back</span>
             </button>
           </div>
         )}
@@ -497,14 +497,14 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     VIP Membership Required
                   </h2>
                   <p className="mt-2 max-w-md text-sm text-slate-300">
-                    Iyi filime / episode igenewe abanyamuryango ba KEGAFILMS VIP. Fungura VIP urebe muri HD.
+                    This title / episode is reserved for KEGAFILMS VIP members. Unlock VIP to stream in HD.
                   </p>
                   <button
                     type="button"
                     onClick={onOpenVipUpgrade}
                     className="mt-5 h-11 rounded-lg bg-[#F5C518] px-6 text-sm font-extrabold text-[#090E16] hover:bg-[#ffd23f] cursor-pointer"
                   >
-                    Gura VIP Nonaha
+                    Get VIP Now
                   </button>
                 </div>
               ) : (
@@ -605,7 +605,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                             : 'bg-[#F97316] text-white'
                         }`}
                       >
-                        {freshTitle.seriesStatus === 'completed' ? 'YARANGIYE' : 'IRAKOMEZA'}
+                        {freshTitle.seriesStatus === 'completed' ? 'COMPLETED' : 'ONGOING'}
                       </span>
                     )}
 
@@ -640,7 +640,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#1A2436] px-4 text-xs sm:text-sm font-semibold text-slate-100 hover:border-[#22C55E]/50 hover:bg-[#212E45] transition-colors"
                   >
                     <Share2 className="h-4 w-4 text-slate-300" />
-                    <span>Share (Saba)</span>
+                    <span>Share</span>
                   </a>
 
                   <button
@@ -715,7 +715,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                         onClick={() => openEpisodeWatchPage(nextEpisode, selectedSeasonIdx)}
                         className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#22C3E6]/15 border border-[#22C3E6]/45 px-3 text-xs font-bold text-[#7DE4F8] hover:bg-[#22C3E6] hover:text-[#090E16] transition-colors cursor-pointer"
                       >
-                        <span>Ikurikira: Ep {nextEpisode.episodeNumber}</span>
+                        <span>Next: Ep {nextEpisode.episodeNumber}</span>
                         <ChevronRight className="h-3.5 w-3.5" />
                       </button>
                     )}
@@ -726,7 +726,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               {/* RIGHT COLUMN: GUKURAMO / DOWNLOAD (Data Saver) Card — Exact Mockup 2 */}
               <div className="lg:col-span-5 rounded-xl border border-white/[0.08] bg-[#141C2A] p-4 sm:p-5 space-y-3">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  GUKURAMO / DOWNLOAD <span className="text-slate-400 font-semibold">(Data Saver)</span>
+                  DOWNLOAD <span className="text-slate-400 font-semibold">(Data Saver)</span>
                 </p>
 
                 {!isLocked && downloadTiers.low ? (
@@ -764,11 +764,11 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                     className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#F5C518] px-4 text-xs sm:text-sm font-extrabold text-[#090E16] hover:bg-[#ffd23f] cursor-pointer"
                   >
                     <Lock className="h-4 w-4" />
-                    <span>Gura VIP uguremo</span>
+                    <span>Get VIP to Download</span>
                   </button>
                 ) : (
                   <p className="rounded-lg border border-white/[0.06] bg-[#0D131D]/60 p-3 text-xs text-slate-400">
-                    Link yo gukuramo iyi filime ntirashyirwaho.
+                    No download link available yet.
                   </p>
                 )}
               </div>
@@ -781,10 +781,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
               {/* LEFT: Ibice Bikurikirana (Related Parts / Sequels) */}
               <div className="lg:col-span-7 space-y-3">
                 <h2 className="font-display text-base sm:text-lg font-bold text-white">
-                  Ibice Bikurikirana{' '}
-                  <span className="font-normal text-slate-400 text-xs sm:text-sm">
-                    (Related Parts / Sequels)
-                  </span>
+                  Related Parts &amp; Sequels
                 </h2>
 
                 <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1 snap-x">
@@ -836,7 +833,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   <>
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="font-display text-sm sm:text-base font-bold text-white">
-                        Ibice bye Series <span className="font-normal text-slate-400 text-xs">(Episodes)</span>
+                        Episodes
                       </h2>
                       {seasons.length > 1 && (
                         <div className="flex items-center gap-1">
@@ -899,11 +896,11 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 ) : (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span className="font-bold text-white uppercase tracking-wider">Tanga Inyenyeri</span>
+                      <span className="font-bold text-white uppercase tracking-wider">Rate This Title</span>
                       <span className="tabular-nums text-[#F5C518] font-semibold">
                         {(freshTitle.ratingCount ?? 0) > 0
                           ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
-                          : 'Nta nyenyeri'}
+                          : 'No ratings yet'}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -978,7 +975,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                         : 'bg-[#F97316] text-white'
                     }`}
                   >
-                    {freshTitle.seriesStatus === 'completed' ? 'Yarangiye' : 'Irakomeza'}
+                    {freshTitle.seriesStatus === 'completed' ? 'Completed' : 'Ongoing'}
                   </span>
                 )}
                 <span aria-hidden="true">·</span>
@@ -1020,7 +1017,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   className="inline-flex items-center gap-3 rounded-xl border border-[#F5C518]/35 bg-[#141C2A] px-4 py-2.5 text-left hover:border-[#F5C518]/65 transition-colors cursor-pointer"
                 >
                   <div>
-                    <p className="text-xs text-slate-400">Umusobanuzi</p>
+                    <p className="text-xs text-slate-400">Interpreter</p>
                     <p className="font-display text-sm font-bold text-white">
                       {narrator.name} <span className="font-normal text-slate-400">{narrator.handle}</span>
                     </p>
@@ -1041,8 +1038,8 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   <Play className="h-4 w-4 fill-current" />
                   <span>
                     {freshTitle.type === 'series' && activeEpisode
-                      ? `Reba S${currentSeason?.seasonNumber || 1} E${activeEpisode.episodeNumber}`
-                      : 'Reba Nonaha'}
+                      ? `Watch S${currentSeason?.seasonNumber || 1} E${activeEpisode.episodeNumber}`
+                      : 'Watch Now'}
                   </span>
                 </button>
 
@@ -1100,13 +1097,13 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                   <Heart
                     className={`h-4 w-4 ${freshTitle.userLiked ? 'fill-[#22C3E6] text-[#22C3E6]' : ''}`}
                   />
-                  <span>Kunda ({freshTitle.likesCount ?? 0})</span>
+                  <span>Like ({freshTitle.likesCount ?? 0})</span>
                 </button>
               </div>
 
               {/* 1-5 Star Rating Bar */}
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <span className="text-xs font-medium text-slate-400">Tanga Inyenyeri:</span>
+                <span className="text-xs font-medium text-slate-400">Rate:</span>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => {
                     const active =
@@ -1132,8 +1129,8 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 <span className="text-xs text-slate-400 tabular-nums">
                   {(freshTitle.ratingCount ?? 0) > 0
                     ? `${(freshTitle.averageRating || 0).toFixed(1)} / 5 (${freshTitle.ratingCount})`
-                    : 'Nta nyenyeri ziratangwa'}
-                  {freshTitle.userRating ? ` · Watoye ${freshTitle.userRating}/5` : ''}
+                    : 'No ratings yet'}
+                  {freshTitle.userRating ? ` · Your rating: ${freshTitle.userRating}/5` : ''}
                 </span>
               </div>
             </div>
@@ -1154,10 +1151,10 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
-                  Ibice bye Series <span className="font-normal text-slate-400 text-sm">(Episodes)</span>
+                  Episodes
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Hitamo season na episode ushaka kureba ako kanya.
+                  Choose a season and episode to watch instantly.
                 </p>
               </div>
 
@@ -1288,7 +1285,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                 type="text"
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Tanga igitekerezo cyangwa ubaze kuri iyi film / episode..."
+                placeholder="Share your thoughts or ask about this title..."
                 className="h-11 flex-1 rounded-lg border border-white/10 bg-[#141C2A] px-4 text-sm text-white placeholder-slate-400 focus:border-[#22C3E6] focus:outline-none"
               />
               <button
@@ -1303,7 +1300,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#141C2A] px-4 py-3">
               <p className="text-xs sm:text-sm text-slate-300">
-                Injira muri konti yawe ya MY KEGA kugira ngo utange igitekerezo kuri iyi film.
+                Sign in to your account to post a comment on this title.
               </p>
               <button
                 type="button"
@@ -1319,7 +1316,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
           <div className="space-y-3">
             {topLevelComments.length === 0 ? (
               <p className="rounded-xl border border-white/[0.08] bg-[#141C2A] p-5 text-xs sm:text-sm text-slate-400">
-                Nta gitekerezo kirandikwa kuri iyi film. Ba uwa mbere!
+                No comments yet. Be the first to comment!
               </p>
             ) : (
               topLevelComments.map((c) => {
@@ -1362,11 +1359,11 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                         className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-[#22C3E6] cursor-pointer"
                       >
                         <Reply className="h-3.5 w-3.5" />
-                        <span>Subiza</span>
+                        <span>Reply</span>
                       </button>
                       {replies.length > 0 && (
                         <span className="text-[11px] text-slate-500 tabular-nums">
-                          {replies.length} {replies.length === 1 ? 'igisubizo' : 'ibisubizo'}
+                          {replies.length} {replies.length === 1 ? 'reply' : 'replies'}
                         </span>
                       )}
                     </div>
@@ -1380,7 +1377,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                           type="text"
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
-                          placeholder={`Subiza ${c.userName}...`}
+                          placeholder={`Reply to ${c.userName}...`}
                           className="h-9 flex-1 rounded-lg border border-white/10 bg-[#090E16] px-3 text-xs text-white placeholder-slate-500 focus:border-[#22C3E6] focus:outline-none"
                         />
                         <div className="flex items-center gap-2">
@@ -1390,7 +1387,7 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
                             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#22C3E6] px-3.5 text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] disabled:opacity-50 cursor-pointer"
                           >
                             <Send className="h-3 w-3" />
-                            <span>Ohereza</span>
+                            <span>Send</span>
                           </button>
                           <button
                             type="button"

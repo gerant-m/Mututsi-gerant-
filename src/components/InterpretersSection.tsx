@@ -26,10 +26,10 @@ export const InterpretersSection: React.FC<InterpretersSectionProps> = ({
       <div className="mb-5 flex items-end justify-between gap-4">
         <div>
           <h2 className="font-display text-lg sm:text-2xl font-bold tracking-tight text-white">
-            Abasobanuzi · Featured Interpreters
+            Featured Interpreters
           </h2>
-          <p className="mt-0.5 text-xs sm:text-sm text-zinc-400">
-            Explore curated Agasobanuye movie & series collections by voice talent.
+          <p className="mt-0.5 text-xs sm:text-sm text-slate-400">
+            Explore curated movie &amp; series collections by voice talent.
           </p>
         </div>
       </div>

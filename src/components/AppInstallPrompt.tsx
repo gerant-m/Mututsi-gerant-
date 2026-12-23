@@ -47,10 +47,10 @@ export const AppInstallPrompt: React.FC = () => {
           </div>
           <div className="min-w-0 flex-1">
             <p className="font-display text-sm font-bold text-white">
-              Reba utabangamiwe kuri App
+              Watch Faster with the App
             </p>
-            <p className="text-xs text-zinc-400 leading-snug">
-              Shyira KEGAFILMS kuri telefone cyangwa TV yawe urebe HD vuba.
+            <p className="text-xs text-slate-400 leading-snug">
+              Install KEGAFILMS on your phone or TV for quick HD streaming.
             </p>
           </div>
           <button
@@ -82,9 +82,9 @@ export const AppInstallPrompt: React.FC = () => {
           <button
             type="button"
             onClick={handleDismiss}
-            className="h-9 rounded-lg border border-white/10 bg-white/[0.06] text-xs font-semibold text-zinc-200 hover:bg-white/10 transition-colors cursor-pointer"
+            className="h-9 rounded-lg border border-white/10 bg-white/[0.06] text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors cursor-pointer"
           >
-            Oya
+            Not Now
           </button>
         </div>
       </aside>
@@ -105,15 +105,15 @@ export const AppInstallPrompt: React.FC = () => {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <ol className="space-y-2 text-sm text-zinc-300 list-decimal list-inside">
+            <ol className="space-y-2 text-sm text-slate-300 list-decimal list-inside">
               <li>
-                Kanda <strong className="text-white">Share</strong> hasi muri Safari.
+                Tap <strong className="text-white">Share</strong> at the bottom of Safari.
               </li>
               <li>
-                Hitamo <strong className="text-white">Add to Home Screen</strong>.
+                Select <strong className="text-white">Add to Home Screen</strong>.
               </li>
               <li>
-                Kanda <strong className="text-white">Add</strong> — app ihita ijya kuri screen yawe.
+                Tap <strong className="text-white">Add</strong> — the app will appear on your home screen.
               </li>
             </ol>
             <button
@@ -124,7 +124,7 @@ export const AppInstallPrompt: React.FC = () => {
               }}
               className="h-10 w-full rounded-lg bg-[#22C3E6] text-xs font-extrabold text-[#090E16] hover:bg-[#3ad1f2] cursor-pointer"
             >
-              Sawa, Ndabibonye
+              Got It
             </button>
           </div>
         </div>

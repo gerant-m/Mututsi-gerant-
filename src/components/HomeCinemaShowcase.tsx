@@ -1,13 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Info, Play, Plus, Shuffle } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Film, Info, Play, X } from 'lucide-react';
 import type { Narrator, SiteSettings, TitleItem } from '../types/cinema';
-import { DEFAULT_CATEGORIES } from '../utils/formatters';
 import { resolvePosterImageSrc } from '../utils/videoUrl';
+import { PosterArtwork } from './PosterArtwork';
 import { TitleCard } from './TitleCard';
 
 interface HomeCinemaShowcaseProps {
   titles: TitleItem[];
-  featuredTitles: TitleItem[];
   narrators: Narrator[];
   settings?: SiteSettings;
   myList: string[];
@@ -17,13 +16,165 @@ interface HomeCinemaShowcaseProps {
   onPlayTitle: (title: TitleItem) => void;
   onToggleMyList: (titleId: string) => void;
   onSelectInterpreter: (narratorId: string) => void;
+  onViewMoreRecent?: () => void;
+  onViewMoreSeries?: () => void;
+  onViewMoreGenre?: (genre: string) => void;
 }
 
-type TopFilterScope = 'all' | 'watchlist' | 'series' | 'agasobanuye';
+const PREFERRED_GENRE_ORDER = [
+  'Action',
+  'Romance',
+  'Horror',
+  'Indian',
+  'Drama',
+  'Comedy',
+  'Sci-Fi',
+  'Thriller',
+  'Crime',
+  'Adventure',
+  'Animation',
+  'Fantasy',
+  'Mystery',
+  'Korean',
+  'War',
+];
+
+function getTrailerEmbedInfo(rawUrl?: string): { kind: 'youtube' | 'video'; src: string } | null {
+  const url = (rawUrl || '').trim();
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (host.includes('youtu.be')) {
+      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (id) return { kind: 'youtube', src: `https://www.youtube.com/embed/${id}?autoplay=1&rel=0` };
+    }
+    if (host.includes('youtube.com')) {
+      const v = parsed.searchParams.get('v');
+      if (v) return { kind: 'youtube', src: `https://www.youtube.com/embed/${v}?autoplay=1&rel=0` };
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      const embedIdx = parts.indexOf('embed');
+      if (embedIdx >= 0 && parts[embedIdx + 1]) {
+        return { kind: 'youtube', src: `https://www.youtube.com/embed/${parts[embedIdx + 1]}?autoplay=1&rel=0` };
+      }
+      const shortsIdx = parts.indexOf('shorts');
+      if (shortsIdx >= 0 && parts[shortsIdx + 1]) {
+        return { kind: 'youtube', src: `https://www.youtube.com/embed/${parts[shortsIdx + 1]}?autoplay=1&rel=0` };
+      }
+    }
+    return { kind: 'video', src: parsed.toString() };
+  } catch {
+    return null;
+  }
+}
+
+interface PosterRailSectionProps {
+  title: string;
+  items: TitleItem[];
+  narrators: Narrator[];
+  myList: string[];
+  progressMap?: Map<string, number>;
+  onSelectTitle: (title: TitleItem) => void;
+  onPlayTitle: (title: TitleItem) => void;
+  onToggleMyList: (titleId: string) => void;
+  onViewMore?: () => void;
+  underlineWidthClass?: string;
+}
+
+const PosterRailSection: React.FC<PosterRailSectionProps> = ({
+  title,
+  items,
+  narrators,
+  myList,
+  progressMap,
+  onSelectTitle,
+  onPlayTitle,
+  onToggleMyList,
+  onViewMore,
+  underlineWidthClass = 'w-14',
+}) => {
+  const railRef = useRef<HTMLDivElement>(null);
+
+  if (items.length === 0) return null;
+
+  const scrollRail = (dir: 'left' | 'right') => {
+    const el = railRef.current;
+    if (!el) return;
+    const offset = Math.max(260, el.clientWidth * 0.78);
+    el.scrollBy({ left: dir === 'left' ? -offset : offset, behavior: 'smooth' });
+  };
+
+  return (
+    <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <h2 className="relative pb-1.5 font-display text-lg sm:text-xl font-extrabold tracking-tight text-white">
+          {title}
+          <span
+            className={`absolute left-0 bottom-0 h-[2.5px] ${underlineWidthClass} rounded-full bg-[#22C3E6]`}
+          />
+        </h2>
+
+        {onViewMore && (
+          <button
+            type="button"
+            onClick={onViewMore}
+            className="inline-flex shrink-0 items-center gap-1 pb-1 text-xs sm:text-sm font-semibold text-[#22C3E6] hover:text-[#6ae0f9] transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <span>View More</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      <div className="relative group/rail">
+        <button
+          type="button"
+          onClick={() => scrollRail('left')}
+          aria-label={`Scroll ${title} left`}
+          className="hidden md:flex absolute -left-3 top-[38%] z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/rail:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+
+        <div
+          ref={railRef}
+          className="no-scrollbar flex gap-3 sm:gap-4 overflow-x-auto pb-1 snap-x"
+        >
+          {items.map((item) => (
+            <div
+              key={item.id}
+              className="w-[126px] sm:w-[158px] lg:w-[182px] shrink-0 snap-start"
+            >
+              <TitleCard
+                title={item}
+                variant="trending"
+                narrator={narrators.find((n) => n.id === item.narratorId)}
+                inMyList={myList.includes(item.id)}
+                progressPercent={progressMap?.get(item.id)}
+                onSelect={onSelectTitle}
+                onPlay={onPlayTitle}
+                onToggleMyList={onToggleMyList}
+              />
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => scrollRail('right')}
+          aria-label={`Scroll ${title} right`}
+          className="hidden md:flex absolute -right-3 top-[38%] z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/rail:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+    </section>
+  );
+};
 
 export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   titles,
-  featuredTitles,
   narrators,
   settings,
   myList,
@@ -33,61 +184,84 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
   onPlayTitle,
   onToggleMyList,
   onSelectInterpreter,
+  onViewMoreRecent,
+  onViewMoreSeries,
+  onViewMoreGenre,
 }) => {
-  const trendsRailRef = useRef<HTMLDivElement>(null);
-  const topTenRailRef = useRef<HTMLDivElement>(null);
+  const interpretersRailRef = useRef<HTMLDivElement>(null);
+  const touchStartXRef = useRef<number | null>(null);
 
-  const [topFilter, setTopFilter] = useState<TopFilterScope>('all');
-  const [spotlightIdx, setSpotlightIdx] = useState(0);
-  const [trendsTab, setTrendsTab] = useState<'popular' | 'premieres' | 'recent'>('popular');
-  const [catalogScope, setCatalogScope] = useState<'all' | 'movie' | 'series'>('all');
-  const [seriesFilter, setSeriesFilter] = useState<'all' | 'completed' | 'ongoing'>('all');
-  const [catalogGenre, setCatalogGenre] = useState<string>('All');
-  const [catalogSort, setCatalogSort] = useState<'latest' | 'popular' | 'year' | 'alpha'>('latest');
-  const [catalogNarratorId, setCatalogNarratorId] = useState<string>('all');
-  const [visibleCount, setVisibleCount] = useState<number>(18);
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [trailerTitle, setTrailerTitle] = useState<TitleItem | null>(null);
+  const [failedHeroAvatarIds, setFailedHeroAvatarIds] = useState<Record<string, boolean>>({});
   const [failedAvatarIds, setFailedAvatarIds] = useState<Record<string, boolean>>({});
 
-  const heroPool = useMemo(
-    () => (featuredTitles.length > 0 ? featuredTitles : titles.slice(0, 6)),
-    [featuredTitles, titles]
-  );
-  const safeHeroIdx = heroPool.length > 0 ? spotlightIdx % heroPool.length : 0;
-  const activeHero = heroPool[safeHeroIdx] || null;
-  const activeHeroBackdrop = activeHero
-    ? resolvePosterImageSrc(activeHero.backdropUrl || activeHero.posterUrl)
-    : '';
-
-  const handleSurpriseMe = () => {
-    if (titles.length === 0) return;
-    const pick = titles[Math.floor(Math.random() * titles.length)];
-    if (pick) onSelectTitle(pick);
-  };
-
-  const applyTopFilter = (scope: TopFilterScope) => {
-    setTopFilter(scope);
-    if (scope === 'series') {
-      setCatalogScope('series');
-    } else if (scope === 'all' || scope === 'agasobanuye') {
-      setCatalogScope('all');
-    }
-    setVisibleCount(18);
-  };
-
-  const genreOptions = useMemo(() => {
-    return Array.from(
-      new Set([
-        ...DEFAULT_CATEGORIES,
-        ...titles.flatMap((t) => (Array.isArray(t.genres) ? t.genres : [])),
-      ])
+  // =================================================================
+  // HERO DECK
+  // =================================================================
+  const featuredDeck = useMemo(() => {
+    if (titles.length === 0) return [];
+    const prioritized = [...titles].sort(
+      (a, b) =>
+        Number(Boolean(b.isSpotlight)) - Number(Boolean(a.isSpotlight)) ||
+        Number(Boolean(b.isTrending)) - Number(Boolean(a.isTrending)) ||
+        (b.addedAt || '').localeCompare(a.addedAt || '')
     );
+    return prioritized.slice(0, Math.min(7, prioritized.length));
   }, [titles]);
 
-  const scopedBaseTitles = useMemo(() => {
-    if (topFilter === 'watchlist') return titles.filter((t) => myList.includes(t.id));
-    if (topFilter === 'series') return titles.filter((t) => t.type === 'series');
-    return titles;
-  }, [titles, topFilter, myList]);
+  const deckLen = featuredDeck.length;
+  const activeHeroIdx = deckLen > 0 ? ((heroIdx % deckLen) + deckLen) % deckLen : 0;
+  const activeHero = deckLen > 0 ? featuredDeck[activeHeroIdx] : null;
+  const prevHero = deckLen > 1 ? featuredDeck[(activeHeroIdx - 1 + deckLen) % deckLen] : null;
+  const nextHero = deckLen > 1 ? featuredDeck[(activeHeroIdx + 1) % deckLen] : null;
+
+  const activeHeroNarrator = activeHero?.narratorId
+    ? narrators.find((n) => n.id === activeHero.narratorId) || null
+    : null;
+  const activeHeroNarratorAvatar = activeHeroNarrator
+    ? resolvePosterImageSrc(activeHeroNarrator.avatarUrl)
+    : '';
+  const activeHeroBackdrop = activeHero
+    ? resolvePosterImageSrc(activeHero.posterUrl || activeHero.backdropUrl)
+    : '';
+  const activeHeroGenre =
+    activeHero && Array.isArray(activeHero.genres) && activeHero.genres[0]
+      ? activeHero.genres[0]
+      : null;
+  const activeTrailerInfo = activeHero ? getTrailerEmbedInfo(activeHero.trailerUrl) : null;
+  const modalTrailerInfo = trailerTitle ? getTrailerEmbedInfo(trailerTitle.trailerUrl) : null;
+
+  const stepHero = (delta: number) => {
+    if (deckLen <= 1) return;
+    setHeroIdx((prev) => (prev + delta + deckLen) % deckLen);
+  };
+
+  // =================================================================
+  // SECTION RAILS (Exact order matching user's 4 screenshots!)
+  // 1. Trending
+  // 2. Recent
+  // 3. Top 10 Movies Everyone Is Watching This Week
+  // 4. Series
+  // 5. Interpreters (large circles + cyan "N movies" pill)
+  // 6. Genre rails (Action, Romance, Horror, Indian, + any others)
+  // =================================================================
+  const trendingTitles = useMemo(() => {
+    return [...titles]
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.isTrending)) - Number(Boolean(a.isTrending)) ||
+          (b.views || 0) - (a.views || 0) ||
+          (b.addedAt || '').localeCompare(a.addedAt || '')
+      )
+      .slice(0, 14);
+  }, [titles]);
+
+  const recentTitles = useMemo(() => {
+    return [...titles]
+      .sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''))
+      .slice(0, 14);
+  }, [titles]);
 
   const topTenTitles = useMemo(() => {
     const curatedIds = Array.isArray(settings?.topTenTitleIds)
@@ -103,402 +277,333 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
     return [...titles].sort((a, b) => score(b) - score(a)).slice(0, 10);
   }, [titles, settings?.topTenTitleIds]);
 
-  const trendsItems = useMemo(() => {
-    const list = [...scopedBaseTitles];
-    if (trendsTab === 'popular') {
-      list.sort(
-        (a, b) =>
-          Number(Boolean(b.isTrending)) - Number(Boolean(a.isTrending)) ||
-          (b.views || 0) - (a.views || 0)
-      );
-    } else if (trendsTab === 'premieres') {
-      list.sort(
-        (a, b) =>
-          Number(Boolean(b.isSpotlight)) - Number(Boolean(a.isSpotlight)) ||
-          (b.year || 0) - (a.year || 0) ||
-          (b.addedAt || '').localeCompare(a.addedAt || '')
-      );
-    } else {
-      list.sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''));
-    }
-    return list.slice(0, 14);
-  }, [scopedBaseTitles, trendsTab]);
+  const seriesTitles = useMemo(() => {
+    return titles
+      .filter((t) => t.type === 'series')
+      .sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''))
+      .slice(0, 14);
+  }, [titles]);
 
-  const catalogItems = useMemo(() => {
-    const list = scopedBaseTitles.filter((item) => {
-      if (catalogScope === 'movie' && item.type !== 'movie') return false;
-      if (catalogScope === 'series' && item.type !== 'series') return false;
-      if (seriesFilter !== 'all') {
-        if (item.type !== 'series' || item.seriesStatus !== seriesFilter) return false;
+  const interpretersWithCounts = useMemo(() => {
+    const countMap = new Map<string, number>();
+    for (const item of titles) {
+      if (!item.narratorId) continue;
+      countMap.set(item.narratorId, (countMap.get(item.narratorId) || 0) + 1);
+    }
+    return narrators
+      .map((narrator) => ({
+        narrator,
+        movieCount: countMap.get(narrator.id) || 0,
+      }))
+      .sort((a, b) => b.movieCount - a.movieCount);
+  }, [narrators, titles]);
+
+  const genreRails = useMemo(() => {
+    const buckets = new Map<string, { label: string; items: TitleItem[] }>();
+    for (const item of titles) {
+      const rawGenres = Array.isArray(item.genres) ? item.genres : [];
+      for (const g of rawGenres) {
+        const clean = typeof g === 'string' ? g.trim() : '';
+        if (!clean || clean.toLowerCase() === 'all') continue;
+        const key = clean.toLowerCase();
+        const existing = buckets.get(key);
+        if (existing) {
+          if (!existing.items.some((x) => x.id === item.id)) {
+            existing.items.push(item);
+          }
+        } else {
+          buckets.set(key, { label: clean, items: [item] });
+        }
       }
-      if (catalogNarratorId !== 'all' && item.narratorId !== catalogNarratorId) return false;
-      if (catalogGenre !== 'All') {
-        const genres = Array.isArray(item.genres) ? item.genres : [];
-        if (!genres.some((g) => typeof g === 'string' && g.toLowerCase() === catalogGenre.toLowerCase())) return false;
-      }
-      return true;
-    });
-
-    if (catalogSort === 'popular') {
-      return [...list].sort((a, b) => (b.views || 0) - (a.views || 0));
     }
-    if (catalogSort === 'year') {
-      return [...list].sort((a, b) => (b.year || 0) - (a.year || 0));
-    }
-    if (catalogSort === 'alpha') {
-      return [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
-    }
-    return [...list].sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''));
-  }, [scopedBaseTitles, catalogScope, seriesFilter, catalogGenre, catalogSort, catalogNarratorId]);
 
-  const visibleCatalog = catalogItems.slice(0, visibleCount);
-  const hasMore = catalogItems.length > visibleCount;
+    const preferredIdx = (label: string) => {
+      const idx = PREFERRED_GENRE_ORDER.findIndex(
+        (p) => p.toLowerCase() === label.toLowerCase()
+      );
+      return idx === -1 ? 999 : idx;
+    };
 
-  const scrollRail = (ref: React.RefObject<HTMLDivElement | null>, dir: 'left' | 'right') => {
-    const el = ref.current;
+    return Array.from(buckets.values())
+      .filter((b) => b.items.length > 0)
+      .sort(
+        (a, b) =>
+          preferredIdx(a.label) - preferredIdx(b.label) ||
+          b.items.length - a.items.length ||
+          a.label.localeCompare(b.label)
+      )
+      .map((b) => ({
+        label: b.label,
+        items: [...b.items]
+          .sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''))
+          .slice(0, 14),
+      }));
+  }, [titles]);
+
+  const scrollInterpreters = (dir: 'left' | 'right') => {
+    const el = interpretersRailRef.current;
     if (!el) return;
-    const offset = Math.max(260, el.clientWidth * 0.78);
+    const offset = Math.max(240, el.clientWidth * 0.72);
     el.scrollBy({ left: dir === 'left' ? -offset : offset, behavior: 'smooth' });
   };
 
   return (
-    <div className="pt-[72px] sm:pt-20 pb-8 space-y-6 sm:space-y-8 bg-[#0D131D]">
+    <div className="pb-4 bg-[#0D131D]">
       {/* =================================================================
-          1. ABASOBANUZI (INTERPRETERS) — RIGHT BELOW NAVBAR (Exact Mockup 1)
+          1. FANNED-POSTER FEATURED HERO (Navy / Electric Cyan / Warm Gold)
          ================================================================= */}
-      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white">
-            Abasobanuzi{' '}
-            <span className="font-normal text-slate-400 text-sm">(Interpreters)</span>
-          </h1>
-
-          {/* Top-right compact filter pills matching Mockup 1 */}
-          <div className="hidden sm:flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#141C2A]/80 p-1">
-            {[
-              { id: 'all' as const, label: 'All Movies' },
-              { id: 'watchlist' as const, label: 'My Watchlist' },
-              { id: 'series' as const, label: 'Series' },
-              { id: 'agasobanuye' as const, label: 'Agasobanuye' },
-            ].map((pill) => {
-              const active = topFilter === pill.id;
-              return (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => applyTopFilter(pill.id)}
-                  className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                    active
-                      ? 'bg-[#223047] text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {narrators.length > 0 && (
-          <div className="no-scrollbar flex items-start gap-4 sm:gap-7 lg:gap-9 overflow-x-auto px-1 py-2">
-            {narrators.map((nar, idx) => {
-              const avatar = resolvePosterImageSrc(nar.avatarUrl);
-              const isGoldRing = idx === 0 || idx === 3;
-              return (
-                <button
-                  key={nar.id}
-                  type="button"
-                  onClick={() => onSelectInterpreter(nar.id)}
-                  className="group flex w-[74px] sm:w-[114px] lg:w-[130px] shrink-0 flex-col items-center gap-2 sm:gap-2.5 text-center cursor-pointer"
-                >
-                  <div
-                    className={`h-[68px] w-[68px] sm:h-[108px] sm:w-[108px] lg:h-[124px] lg:w-[124px] overflow-hidden rounded-full bg-[#141C2A] transition-transform duration-200 group-hover:scale-[1.05] ${
-                      isGoldRing ? 'kega-ring-gold' : 'kega-ring-cyan'
-                    }`}
-                  >
-                    {avatar && !failedAvatarIds[nar.id] ? (
-                      <img
-                        src={avatar}
-                        alt={nar.name}
-                        referrerPolicy="no-referrer"
-                        onError={() =>
-                          setFailedAvatarIds((prev) => ({ ...prev, [nar.id]: true }))
-                        }
-                        className="h-full w-full object-cover object-top"
-                      />
-                    ) : (
-                      <div
-                        className="flex h-full w-full items-center justify-center font-display text-lg sm:text-2xl font-extrabold text-white"
-                        style={{ backgroundColor: nar.accentColor || '#1A2436' }}
-                      >
-                        {(nar.name || 'KA').slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                  </div>
-                  <p
-                    className={`w-full text-xs sm:text-sm font-semibold transition-colors truncate ${
-                      isGoldRing
-                        ? 'text-white group-hover:text-[#F5C518]'
-                        : 'text-slate-100 group-hover:text-[#22C3E6]'
-                    }`}
-                  >
-                    {nar.name}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* =================================================================
-          2. COMPACT FEATURED + SURPRISE ME STRIP (Exact Mockup 1 Desktop & Mobile!)
-         ================================================================= */}
-      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-        {/* Mobile full-width gold Surprise Me button matching iPhone mockup */}
-        <button
-          type="button"
-          onClick={handleSurpriseMe}
-          className="flex sm:hidden h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F5C518] px-5 text-sm font-extrabold text-[#090E16] shadow-[0_8px_22px_rgba(245,197,24,0.28)] active:scale-[0.99] transition-transform cursor-pointer"
+      {activeHero && (
+        <section
+          aria-label="Featured Movie"
+          onTouchStart={(e) => {
+            touchStartXRef.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartXRef.current === null || deckLen <= 1) return;
+            const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+            const delta = endX - touchStartXRef.current;
+            touchStartXRef.current = null;
+            if (Math.abs(delta) > 42) {
+              stepHero(delta < 0 ? 1 : -1);
+            }
+          }}
+          className="relative overflow-hidden pt-16 sm:pt-20 pb-8 sm:pb-12"
         >
-          <Shuffle className="h-4 w-4" aria-hidden="true" />
-          <span>Surprise Me (Mpitiramo)</span>
-        </button>
-
-        {/* Desktop compact cinematic banner strip matching Monitor mockup */}
-        <div className="group/banner relative hidden sm:flex min-h-[128px] lg:min-h-[148px] items-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#131C2B]">
-          {activeHeroBackdrop ? (
-            <div className="pointer-events-none absolute inset-0">
+          {/* Dynamic Ambient Poster Blur fading into Midnight Navy #0D131D */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            {activeHeroBackdrop && (
               <img
+                key={activeHero.id}
                 src={activeHeroBackdrop}
-                alt={activeHero?.title || 'Featured'}
+                alt=""
+                aria-hidden="true"
                 referrerPolicy="no-referrer"
-                className="h-full w-full object-cover object-center opacity-55 transition-opacity duration-500"
+                className="h-full w-full scale-125 object-cover object-center opacity-45 blur-3xl transition-all duration-700"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0D131D] via-[#0D131D]/85 to-[#0D131D]/20" />
-            </div>
-          ) : (
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_80%_50%,rgba(245,197,24,0.16),transparent_55%),radial-gradient(circle_at_15%_50%,rgba(34,195,230,0.12),transparent_48%)]" />
-          )}
+            )}
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_26%,rgba(34,195,230,0.16),transparent_55%),radial-gradient(circle_at_80%_20%,rgba(245,197,24,0.12),transparent_45%)]" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0D131D]/55 via-[#0D131D]/45 to-[#0D131D]" />
+            <div className="hidden lg:block absolute inset-0 bg-gradient-to-r from-[#0D131D]/90 via-[#0D131D]/35 to-[#0D131D]/65" />
+          </div>
 
-          <div className="relative z-10 flex w-full items-center justify-between gap-6 px-6 lg:px-8 py-5">
-            <div className="min-w-0 max-w-2xl space-y-3">
-              <h2 className="font-display text-2xl lg:text-3xl font-extrabold tracking-tight text-white truncate">
-                {activeHero ? activeHero.title : 'KEGAFILMS Cinema'}{' '}
-                <span className="font-bold text-[#F5C518] text-lg lg:text-xl">(Mpitiramo)</span>
-              </h2>
+          <div className="relative z-10 mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+            <div className="flex flex-col lg:flex-row-reverse lg:items-center lg:justify-between gap-6 lg:gap-12 pt-3 sm:pt-5">
+              {/* Fanned 3-Poster Card Deck */}
+              <div className="flex flex-col items-center lg:w-[46%] shrink-0">
+                <div className="relative flex h-[270px] sm:h-[320px] lg:h-[365px] w-full max-w-[360px] sm:max-w-[440px] items-center justify-center">
+                  {/* Left Peek Poster */}
+                  {prevHero && (
+                    <button
+                      type="button"
+                      onClick={() => stepHero(-1)}
+                      aria-label={`Show previous: ${prevHero.title}`}
+                      className="absolute left-1/2 top-1/2 z-10 aspect-[2/3] h-[205px] sm:h-[245px] lg:h-[278px] -translate-x-[102%] -translate-y-1/2 -rotate-[8deg] overflow-hidden rounded-xl border border-white/15 bg-[#141C2A] opacity-70 shadow-xl transition-all duration-300 hover:opacity-95 hover:-rotate-[5deg] cursor-pointer"
+                    >
+                      <PosterArtwork
+                        src={prevHero.posterUrl || prevHero.backdropUrl}
+                        title={prevHero.title}
+                        artStyle={prevHero.posterArtStyle}
+                        imgClassName="h-full w-full object-cover"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-[#090E16]/35" />
+                    </button>
+                  )}
 
-              <div className="flex flex-wrap items-center gap-3">
-                {activeHero && (
+                  {/* Right Peek Poster */}
+                  {nextHero && nextHero.id !== prevHero?.id && (
+                    <button
+                      type="button"
+                      onClick={() => stepHero(1)}
+                      aria-label={`Show next: ${nextHero.title}`}
+                      className="absolute left-1/2 top-1/2 z-10 aspect-[2/3] h-[205px] sm:h-[245px] lg:h-[278px] translate-x-[2%] -translate-y-1/2 rotate-[8deg] overflow-hidden rounded-xl border border-white/15 bg-[#141C2A] opacity-70 shadow-xl transition-all duration-300 hover:opacity-95 hover:rotate-[5deg] cursor-pointer"
+                    >
+                      <PosterArtwork
+                        src={nextHero.posterUrl || nextHero.backdropUrl}
+                        title={nextHero.title}
+                        artStyle={nextHero.posterArtStyle}
+                        imgClassName="h-full w-full object-cover"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-[#090E16]/35" />
+                    </button>
+                  )}
+
+                  {/* Active Center Poster */}
+                  <button
+                    type="button"
+                    onClick={() => onSelectTitle(activeHero)}
+                    aria-label={`Open ${activeHero.title}`}
+                    className="group relative z-20 aspect-[2/3] h-[248px] sm:h-[296px] lg:h-[336px] overflow-hidden rounded-2xl border border-white/25 bg-[#141C2A] shadow-[0_24px_55px_rgba(0,0,0,0.68),0_0_32px_rgba(34,195,230,0.16)] transition-transform duration-300 hover:scale-[1.03] cursor-pointer"
+                  >
+                    <PosterArtwork
+                      src={activeHero.posterUrl || activeHero.backdropUrl}
+                      title={activeHero.title}
+                      artStyle={activeHero.posterArtStyle}
+                      imgClassName="h-full w-full object-cover"
+                    />
+                  </button>
+                </div>
+
+                {/* Subtle Carousel Dots */}
+                {deckLen > 1 && (
+                  <div className="mt-2 flex items-center gap-1.5" aria-label="Featured slides">
+                    {featuredDeck.map((item, idx) => {
+                      const active = idx === activeHeroIdx;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setHeroIdx(idx)}
+                          aria-label={`Go to ${item.title}`}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            active
+                              ? 'w-5 bg-[#22C3E6]'
+                              : 'w-1.5 bg-white/30 hover:bg-white/60'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Left/Bottom Metadata Block */}
+              <div className="lg:w-[54%] max-w-2xl space-y-3.5 text-left">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-[#22C3E6] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#090E16] shadow">
+                    FEATURED
+                  </span>
+                  {activeHeroGenre && (
+                    <span className="rounded border border-white/15 bg-white/[0.08] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-100 backdrop-blur-sm">
+                      {activeHeroGenre}
+                    </span>
+                  )}
+                  {activeHero.accessTier === 'vip' && (
+                    <span className="rounded bg-[#F5C518] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#090E16]">
+                      VIP
+                    </span>
+                  )}
+                </div>
+
+                <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-[1.08] drop-shadow">
+                  {activeHero.title}
+                </h1>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-medium text-slate-300">
+                  <span>{activeHero.type === 'series' ? 'Series' : 'Movie'}</span>
+                  {activeHero.year ? (
+                    <>
+                      <span className="text-slate-500">·</span>
+                      <span className="tabular-nums">{activeHero.year}</span>
+                    </>
+                  ) : null}
+                  {activeHero.type === 'series' && activeHero.seriesStatus && (
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                        activeHero.seriesStatus === 'completed'
+                          ? 'bg-[#22C55E] text-[#052e16]'
+                          : 'bg-[#F97316] text-white'
+                      }`}
+                    >
+                      {activeHero.seriesStatus === 'completed' ? 'Completed' : 'Ongoing'}
+                    </span>
+                  )}
+                </div>
+
+                {/* Circular Interpreter Avatar Pill */}
+                {activeHeroNarrator && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectInterpreter(activeHeroNarrator.id)}
+                    className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-[#141C2A]/75 pl-1 pr-4 py-1 text-left backdrop-blur-md transition-colors hover:border-[#F5C518]/60 hover:bg-[#1A2436] cursor-pointer"
+                  >
+                    <div
+                      className="h-7 w-7 shrink-0 overflow-hidden rounded-full ring-2 ring-[#F5C518] bg-[#1B263B] flex items-center justify-center"
+                      style={
+                        !activeHeroNarratorAvatar || failedHeroAvatarIds[activeHeroNarrator.id]
+                          ? { backgroundColor: activeHeroNarrator.accentColor || '#1A2436' }
+                          : undefined
+                      }
+                    >
+                      {activeHeroNarratorAvatar && !failedHeroAvatarIds[activeHeroNarrator.id] ? (
+                        <img
+                          src={activeHeroNarratorAvatar}
+                          alt={activeHeroNarrator.name}
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedHeroAvatarIds((prev) => ({
+                              ...prev,
+                              [activeHeroNarrator.id]: true,
+                            }))
+                          }
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : (
+                        <span className="text-[10px] font-extrabold text-white">
+                          {(activeHeroNarrator.name || 'KA').slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs sm:text-[13px] font-semibold text-white">
+                      {activeHeroNarrator.name}
+                    </span>
+                  </button>
+                )}
+
+                {activeHero.synopsis && (
+                  <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed line-clamp-3 max-w-xl">
+                    {activeHero.synopsis}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-3 pt-1.5">
                   <button
                     type="button"
                     onClick={() => onPlayTitle(activeHero)}
-                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#22C3E6] px-6 text-sm font-extrabold text-[#090E16] shadow-[0_6px_20px_rgba(34,195,230,0.32)] hover:bg-[#3ad1f2] transition-colors cursor-pointer"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#22C3E6] px-6 text-sm font-extrabold text-[#090E16] shadow-[0_8px_24px_rgba(34,195,230,0.34)] hover:bg-[#3ad1f2] active:scale-[0.99] transition-all cursor-pointer"
                   >
                     <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                     <span>Watch Now</span>
                   </button>
-                )}
 
-                <button
-                  type="button"
-                  onClick={handleSurpriseMe}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#F5C518] px-5 text-sm font-extrabold text-[#090E16] shadow-[0_6px_20px_rgba(245,197,24,0.28)] hover:bg-[#ffd23f] transition-colors cursor-pointer"
-                >
-                  <Shuffle className="h-4 w-4" aria-hidden="true" />
-                  <span>Surprise Me (Mpitiramo)</span>
-                </button>
-
-                {activeHero && (
-                  <button
-                    type="button"
-                    onClick={() => onSelectTitle(activeHero)}
-                    aria-label="Title info"
-                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-[#0D131D]/65 px-3.5 text-xs font-semibold text-slate-200 backdrop-blur-sm hover:border-[#22C3E6]/50 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <Info className="h-4 w-4" aria-hidden="true" />
-                    <span>Amakuru</span>
-                  </button>
-                )}
+                  {activeTrailerInfo ? (
+                    <button
+                      type="button"
+                      onClick={() => setTrailerTitle(activeHero)}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/[0.06] px-5 text-sm font-semibold text-white backdrop-blur-sm hover:border-[#22C3E6]/60 hover:bg-white/[0.12] transition-colors cursor-pointer"
+                    >
+                      <span>Trailer</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onSelectTitle(activeHero)}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/[0.06] px-5 text-sm font-semibold text-white backdrop-blur-sm hover:border-[#22C3E6]/60 hover:bg-white/[0.12] transition-colors cursor-pointer"
+                    >
+                      <Info className="h-4 w-4" aria-hidden="true" />
+                      <span>Details</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-
-            {heroPool.length > 1 && (
-              <div className="flex items-center gap-2 shrink-0 opacity-0 group-hover/banner:opacity-100 transition-opacity">
-                <button
-                  type="button"
-                  onClick={() => setSpotlightIdx((i) => (i - 1 + heroPool.length) % heroPool.length)}
-                  aria-label="Previous spotlight"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#090E16]/75 text-white hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSpotlightIdx((i) => (i + 1) % heroPool.length)}
-                  aria-label="Next spotlight"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#090E16]/75 text-white hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* =================================================================
-          3. CONTINUE WATCHING (Komeza aho wari ugeze) — Exact Mockup 1
-         ================================================================= */}
-      {continueWatchingTitles.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-          <h2 className="mb-3 font-display text-base sm:text-xl font-bold tracking-tight text-white">
-            Continue Watching{' '}
-            <span className="font-normal text-slate-400 text-xs sm:text-sm">
-              (Komeza aho wari ugeze)
-            </span>
-          </h2>
-          <div className="no-scrollbar flex gap-3 sm:gap-3.5 overflow-x-auto pb-1 snap-x">
-            {continueWatchingTitles.map((item) => (
-              <div key={item.id} className="w-[200px] sm:w-[235px] lg:w-[248px] shrink-0 snap-start">
-                <TitleCard
-                  title={item}
-                  variant="continue"
-                  narrator={narrators.find((n) => n.id === item.narratorId)}
-                  inMyList={myList.includes(item.id)}
-                  progressPercent={progressMap?.get(item.id)}
-                  onSelect={onSelectTitle}
-                  onPlay={onPlayTitle}
-                  onToggleMyList={onToggleMyList}
-                />
-              </div>
-            ))}
           </div>
         </section>
       )}
 
-      {/* =================================================================
-          4. TRENDING & NEW (Filime Nshya) — Exact Mockup 1 Landscape Cards
-         ================================================================= */}
-      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-base sm:text-xl font-bold tracking-tight text-white">
-            Trending &amp; New{' '}
-            <span className="font-normal text-slate-400 text-xs sm:text-sm">(Filime Nshya)</span>
-          </h2>
-
-          <div className="flex items-center gap-4 text-xs sm:text-sm">
-            {[
-              { id: 'popular' as const, label: 'Izikunzwe' },
-              { id: 'premieres' as const, label: 'Premieres' },
-              { id: 'recent' as const, label: 'Nshya' },
-            ].map((tab) => {
-              const active = trendsTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setTrendsTab(tab.id)}
-                  className={`relative pb-1 font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                    active ? 'text-[#22C3E6]' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                  {active && (
-                    <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#22C3E6]" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {trendsItems.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.08] bg-[#141C2A] p-8 text-center text-sm text-slate-400">
-            {topFilter === 'watchlist'
-              ? 'Nta filime urabika muri My Watchlist. Kanda bookmark kuri filime ukunda!'
-              : 'Nta filime ziraboneka.'}
-          </div>
-        ) : (
-          <div className="relative group/rail">
-            <button
-              type="button"
-              onClick={() => scrollRail(trendsRailRef, 'left')}
-              aria-label="Scroll left"
-              className="hidden md:flex absolute -left-3 top-1/2 z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/rail:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-
-            <div
-              ref={trendsRailRef}
-              className="no-scrollbar flex gap-3.5 sm:gap-4 overflow-x-auto pb-1 snap-x"
-            >
-              {trendsItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="w-[240px] sm:w-[270px] lg:w-[285px] shrink-0 snap-start"
-                >
-                  <TitleCard
-                    title={item}
-                    variant="landscape"
-                    showDataSaverBadge
-                    narrator={narrators.find((n) => n.id === item.narratorId)}
-                    inMyList={myList.includes(item.id)}
-                    progressPercent={progressMap?.get(item.id)}
-                    onSelect={onSelectTitle}
-                    onPlay={onPlayTitle}
-                    onToggleMyList={onToggleMyList}
-                  />
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => scrollRail(trendsRailRef, 'right')}
-              aria-label="Scroll right"
-              className="hidden md:flex absolute -right-3 top-1/2 z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/rail:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* =================================================================
-          5. TOP 10 MU RWANDA (Admin Curated — Preserved below Mockup Fold)
-         ================================================================= */}
-      {topTenTitles.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 pt-2">
-          <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-white/[0.08] pb-2.5">
-            <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white">
-              Top 10 mu Rwanda
+      <div className={`space-y-9 sm:space-y-11 ${activeHero ? 'pt-2' : 'pt-[72px] sm:pt-20'}`}>
+        {/* Continue Watching (only visible when user has watch progress) */}
+        {continueWatchingTitles.length > 0 && (
+          <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+            <h2 className="relative mb-4 inline-block pb-1.5 font-display text-lg sm:text-xl font-extrabold tracking-tight text-white">
+              Continue Watching
+              <span className="absolute left-0 bottom-0 h-[2.5px] w-16 rounded-full bg-[#22C3E6]" />
             </h2>
-            <span className="text-[11px] sm:text-xs font-semibold text-[#F5C518]">Izirebwa cyane</span>
-          </div>
-
-          <div className="relative group/top10">
-            <button
-              type="button"
-              onClick={() => scrollRail(topTenRailRef, 'left')}
-              aria-label="Scroll Top 10 left"
-              className="hidden md:flex absolute -left-3 top-[39%] z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/top10:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-
-            <div
-              ref={topTenRailRef}
-              className="no-scrollbar flex gap-4 sm:gap-6 overflow-x-auto pb-1 snap-x"
-            >
-              {topTenTitles.map((item, idx) => (
-                <div key={item.id} className="shrink-0 snap-start">
+            <div className="no-scrollbar flex gap-3 sm:gap-3.5 overflow-x-auto pb-1 snap-x">
+              {continueWatchingTitles.map((item) => (
+                <div key={item.id} className="w-[205px] sm:w-[238px] lg:w-[252px] shrink-0 snap-start">
                   <TitleCard
                     title={item}
-                    rank={idx + 1}
-                    showDataSaverBadge
+                    variant="continue"
                     narrator={narrators.find((n) => n.id === item.narratorId)}
                     inMyList={myList.includes(item.id)}
                     progressPercent={progressMap?.get(item.id)}
@@ -509,170 +614,210 @@ export const HomeCinemaShowcase: React.FC<HomeCinemaShowcaseProps> = ({
                 </div>
               ))}
             </div>
+          </section>
+        )}
 
-            <button
-              type="button"
-              onClick={() => scrollRail(topTenRailRef, 'right')}
-              aria-label="Scroll Top 10 right"
-              className="hidden md:flex absolute -right-3 top-[39%] z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/top10:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </section>
-      )}
+        {/* 2. TRENDING */}
+        <PosterRailSection
+          title="Trending"
+          items={trendingTitles}
+          narrators={narrators}
+          myList={myList}
+          progressMap={progressMap}
+          onSelectTitle={onSelectTitle}
+          onPlayTitle={onPlayTitle}
+          onToggleMyList={onToggleMyList}
+          underlineWidthClass="w-16"
+        />
 
-      {/* =================================================================
-          6. EXPLORE FULL CATALOG (All filters preserved below!)
-         ================================================================= */}
-      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 space-y-5 pt-2">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-3">
-          <div className="flex items-center gap-6 text-xs sm:text-sm">
-            {[
-              { id: 'all' as const, label: 'Zose' },
-              { id: 'movie' as const, label: 'Filime' },
-              { id: 'series' as const, label: 'Series' },
-            ].map((tab) => {
-              const active = catalogScope === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setCatalogScope(tab.id);
-                    setVisibleCount(18);
-                  }}
-                  className={`relative pb-1 font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                    active ? 'text-[#22C3E6]' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                  {active && (
-                    <span className="absolute inset-x-0 -bottom-[13px] h-[2px] rounded-full bg-[#22C3E6]" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        {/* 3. RECENT */}
+        <PosterRailSection
+          title="Recent"
+          items={recentTitles}
+          narrators={narrators}
+          myList={myList}
+          progressMap={progressMap}
+          onSelectTitle={onSelectTitle}
+          onPlayTitle={onPlayTitle}
+          onToggleMyList={onToggleMyList}
+          onViewMore={onViewMoreRecent}
+          underlineWidthClass="w-14"
+        />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={catalogGenre}
-              onChange={(e) => {
-                setCatalogGenre(e.target.value);
-                setVisibleCount(18);
-              }}
-              aria-label="Filter by genre"
-              className="h-8 rounded-lg border border-white/10 bg-[#141C2A] px-2.5 text-xs text-slate-200 focus:border-[#22C3E6] focus:outline-none cursor-pointer"
-            >
-              {genreOptions.map((cat) => (
-                <option key={cat} value={cat} className="bg-[#141C2A]">
-                  {cat === 'All' ? 'Ubwoko bwose' : cat}
-                </option>
-              ))}
-            </select>
+        {/* 4. TOP 10 MOVIES EVERYONE IS WATCHING THIS WEEK */}
+        <PosterRailSection
+          title="Top 10 Movies Everyone Is Watching This Week"
+          items={topTenTitles}
+          narrators={narrators}
+          myList={myList}
+          progressMap={progressMap}
+          onSelectTitle={onSelectTitle}
+          onPlayTitle={onPlayTitle}
+          onToggleMyList={onToggleMyList}
+          underlineWidthClass="w-20"
+        />
 
-            <select
-              value={catalogNarratorId}
-              onChange={(e) => {
-                setCatalogNarratorId(e.target.value);
-                setVisibleCount(18);
-              }}
-              aria-label="Filter by interpreter"
-              className="h-8 rounded-lg border border-white/10 bg-[#141C2A] px-2.5 text-xs text-slate-200 focus:border-[#22C3E6] focus:outline-none cursor-pointer"
-            >
-              <option value="all" className="bg-[#141C2A]">
-                Abasobanuzi bose
-              </option>
-              {narrators.map((n) => (
-                <option key={n.id} value={n.id} className="bg-[#141C2A]">
-                  {n.name}
-                </option>
-              ))}
-            </select>
+        {/* 5. SERIES (Shows gold SEASON badge & Episodes count pill) */}
+        <PosterRailSection
+          title="Series"
+          items={seriesTitles}
+          narrators={narrators}
+          myList={myList}
+          progressMap={progressMap}
+          onSelectTitle={onSelectTitle}
+          onPlayTitle={onPlayTitle}
+          onToggleMyList={onToggleMyList}
+          onViewMore={onViewMoreSeries}
+          underlineWidthClass="w-12"
+        />
 
-            <select
-              value={catalogSort}
-              onChange={(e) =>
-                setCatalogSort(e.target.value as 'latest' | 'popular' | 'year' | 'alpha')
-              }
-              aria-label="Sort catalog"
-              className="h-8 rounded-lg border border-white/10 bg-[#141C2A] px-2.5 text-xs text-slate-200 focus:border-[#22C3E6] focus:outline-none cursor-pointer"
-            >
-              <option value="latest" className="bg-[#141C2A]">
-                Nshya
-              </option>
-              <option value="popular" className="bg-[#141C2A]">
-                Izirebwa cyane
-              </option>
-              <option value="year" className="bg-[#141C2A]">
-                Umwaka
-              </option>
-              <option value="alpha" className="bg-[#141C2A]">
-                A–Z
-              </option>
-            </select>
+        {/* 6. INTERPRETERS — Large circular portraits + Electric Cyan "N movies" pill */}
+        {interpretersWithCounts.length > 0 && (
+          <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+            <div className="mb-5 flex items-end justify-between gap-3">
+              <h2 className="relative pb-1.5 font-display text-lg sm:text-xl font-extrabold tracking-tight text-white">
+                Interpreters
+                <span className="absolute left-0 bottom-0 h-[2.5px] w-16 rounded-full bg-[#22C3E6]" />
+              </h2>
+            </div>
 
-            {(catalogScope === 'series' || catalogScope === 'all') && (
-              <select
-                value={seriesFilter}
-                onChange={(e) => {
-                  setSeriesFilter(e.target.value as 'all' | 'completed' | 'ongoing');
-                  setVisibleCount(18);
-                }}
-                aria-label="Filter series status"
-                className="h-8 rounded-lg border border-white/10 bg-[#141C2A] px-2.5 text-xs text-slate-200 focus:border-[#22C3E6] focus:outline-none cursor-pointer"
+            <div className="relative group/interp">
+              <button
+                type="button"
+                onClick={() => scrollInterpreters('left')}
+                aria-label="Scroll Interpreters left"
+                className="hidden md:flex absolute -left-3 top-[38%] z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/interp:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
               >
-                <option value="all" className="bg-[#141C2A]">
-                  Series zose
-                </option>
-                <option value="completed" className="bg-[#141C2A]">
-                  Zarangiye (Completed)
-                </option>
-                <option value="ongoing" className="bg-[#141C2A]">
-                  Ziracyakomeza (Ongoing)
-                </option>
-              </select>
-            )}
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              <div
+                ref={interpretersRailRef}
+                className="no-scrollbar flex items-start gap-5 sm:gap-7 lg:gap-9 overflow-x-auto px-1 pb-2 snap-x"
+              >
+                {interpretersWithCounts.map(({ narrator: nar, movieCount }) => {
+                  const avatar = resolvePosterImageSrc(nar.avatarUrl);
+                  return (
+                    <button
+                      key={nar.id}
+                      type="button"
+                      onClick={() => onSelectInterpreter(nar.id)}
+                      className="group flex w-[96px] sm:w-[116px] lg:w-[128px] shrink-0 snap-start flex-col items-center gap-2.5 text-center cursor-pointer"
+                    >
+                      <div className="h-[92px] w-[92px] sm:h-[112px] sm:w-[112px] lg:h-[124px] lg:w-[124px] overflow-hidden rounded-full bg-[#141C2A] ring-2 ring-white/25 transition-all duration-200 group-hover:scale-[1.04] group-hover:ring-[#22C3E6] group-hover:shadow-[0_0_24px_rgba(34,195,230,0.3)]">
+                        {avatar && !failedAvatarIds[nar.id] ? (
+                          <img
+                            src={avatar}
+                            alt={nar.name}
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedAvatarIds((prev) => ({ ...prev, [nar.id]: true }))
+                            }
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-full w-full items-center justify-center font-display text-2xl font-extrabold text-white"
+                            style={{ backgroundColor: nar.accentColor || '#1A2436' }}
+                          >
+                            {(nar.name || 'KA').slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+
+                      <p className="w-full text-xs sm:text-sm font-bold text-white leading-tight line-clamp-2 group-hover:text-[#22C3E6] transition-colors">
+                        {nar.name}
+                      </p>
+
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#22C3E6] px-2.5 py-0.5 text-[10px] sm:text-[10.5px] font-extrabold text-[#090E16] tabular-nums shadow">
+                        <Film className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          {movieCount.toLocaleString()} {movieCount === 1 ? 'movie' : 'movies'}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => scrollInterpreters('right')}
+                aria-label="Scroll Interpreters right"
+                className="hidden md:flex absolute -right-3 top-[38%] z-20 h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#090E16]/85 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/interp:opacity-100 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* 7. GENRE RAILS (Action, Romance, Horror, Indian, + any other populated genres) */}
+        {genreRails.map((rail) => (
+          <PosterRailSection
+            key={rail.label}
+            title={rail.label}
+            items={rail.items}
+            narrators={narrators}
+            myList={myList}
+            progressMap={progressMap}
+            onSelectTitle={onSelectTitle}
+            onPlayTitle={onPlayTitle}
+            onToggleMyList={onToggleMyList}
+            onViewMore={onViewMoreGenre ? () => onViewMoreGenre(rail.label) : undefined}
+            underlineWidthClass="w-12"
+          />
+        ))}
+      </div>
+
+      {/* Real In-App Trailer Modal (only opens when title has trailerUrl) */}
+      {trailerTitle && modalTrailerInfo && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${trailerTitle.title} trailer`}
+          onClick={() => setTrailerTitle(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#090E16]/88 p-4 backdrop-blur-md"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-[#141C2A] shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3">
+              <h3 className="font-display text-sm sm:text-base font-bold text-white truncate">
+                {trailerTitle.title} — Trailer
+              </h3>
+              <button
+                type="button"
+                onClick={() => setTrailerTitle(null)}
+                aria-label="Close trailer"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.08] text-slate-200 hover:bg-[#22C3E6] hover:text-[#090E16] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="aspect-video w-full bg-black">
+              {modalTrailerInfo.kind === 'youtube' ? (
+                <iframe
+                  src={modalTrailerInfo.src}
+                  title={`${trailerTitle.title} trailer`}
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                  className="h-full w-full border-0"
+                />
+              ) : (
+                <video
+                  src={modalTrailerInfo.src}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="h-full w-full object-contain"
+                />
+              )}
+            </div>
           </div>
         </div>
-
-        {visibleCatalog.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.08] bg-[#141C2A] p-10 text-center space-y-1.5">
-            <p className="font-display text-base font-semibold text-white">Nta filime ibonetse</p>
-            <p className="text-xs text-slate-400">Gerageza guhindura ubwoko cyangwa umusobanuzi.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:gap-5">
-            {visibleCatalog.map((item) => (
-              <TitleCard
-                key={item.id}
-                title={item}
-                showDataSaverBadge
-                narrator={narrators.find((n) => n.id === item.narratorId)}
-                inMyList={myList.includes(item.id)}
-                progressPercent={progressMap?.get(item.id)}
-                onSelect={onSelectTitle}
-                onPlay={onPlayTitle}
-                onToggleMyList={onToggleMyList}
-              />
-            ))}
-          </div>
-        )}
-
-        {hasMore && (
-          <div className="flex justify-center pt-3">
-            <button
-              type="button"
-              onClick={() => setVisibleCount((c) => c + 18)}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#22C3E6]/40 bg-[#141C2A] px-6 text-xs font-semibold text-[#22C3E6] hover:bg-[#22C3E6] hover:text-[#090E16] transition-colors cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Reba izindi</span>
-            </button>
-          </div>
-        )}
-      </section>
+      )}
     </div>
   );
 };

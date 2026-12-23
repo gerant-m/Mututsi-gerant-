@@ -235,7 +235,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
       await onAuthenticated(res.user);
       setPaymentRef('');
       setVipNotes('');
-      setVipMessage('Ubusabe bwa VIP bwoherejwe! Admin agiye gusuzuma ubwishyu bwawe vuba.');
+      setVipMessage('VIP request submitted! An admin will verify your payment shortly.');
     } catch (err) {
       setVipIsError(true);
       setVipMessage(err instanceof Error ? err.message : 'Unable to submit VIP request.');
@@ -255,10 +255,10 @@ export const AccountView: React.FC<AccountViewProps> = ({
           KEGAFILMS Account
         </p>
         <h2 className="font-display text-2xl font-bold text-white" style={{ textWrap: 'balance' }}>
-          Injira kuri konti yawe
+          Sign in to your account
         </h2>
-        <p className="text-xs text-zinc-400">
-          Bika My List, Komeza Kureba, VIP Access, na Admin Studio.
+        <p className="text-xs text-slate-400">
+          Sync your Watchlist, Continue Watching, VIP Access, and Admin Studio.
         </p>
       </div>
 
@@ -527,7 +527,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Subira aho wari uri</span>
+              <span>Go Back</span>
             </button>
           )}
           {renderAuthCard(false)}
@@ -596,7 +596,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Subira ahabanza</span>
+              <span>Back to Home</span>
             </button>
             {!user && (
               <button
@@ -734,16 +734,16 @@ export const AccountView: React.FC<AccountViewProps> = ({
                   {user?.vipStatus === 'active'
                     ? 'Your VIP Access is Active'
                     : user?.vipStatus === 'pending'
-                      ? 'Ubusabe bwa VIP Burimo Gusuzumwa'
-                      : 'Reba Filime Zose za VIP Nta Mipaka'}
+                      ? 'Your VIP Request is Under Review'
+                      : 'Stream All VIP Titles Without Limits'}
                 </h2>
 
-                <p className="max-w-xl text-sm sm:text-base text-zinc-300 leading-relaxed">
+                <p className="max-w-xl text-sm sm:text-base text-slate-300 leading-relaxed">
                   {settings?.vipNoticeText ||
-                    'Fungura filime nshya za Agasobanuye, seasons zose za series, na streaming yihuta ya 1080p HD / 480p Data Saver kuri telephone cyangwa mudasobwa.'}
+                    'Unlock new movie premieres, full series seasons, and fast 1080p HD / 480p Data Saver streaming on phone or desktop.'}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                   <span className="tabular-nums">{vipTitles.length} VIP titles in catalog</span>
                   <span aria-hidden="true">·</span>
                   <span>1080p HD &amp; 480p Data Saver</span>
@@ -759,7 +759,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                       className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#F5C518] px-6 text-sm font-extrabold text-[#090E16] transition-colors hover:bg-[#ffd23f] whitespace-nowrap cursor-pointer"
                     >
                       <Play className="h-4 w-4 fill-current" />
-                      <span>Reba Filime za VIP</span>
+                      <span>Browse VIP Titles</span>
                     </button>
                   ) : (
                     <button
@@ -767,7 +767,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                       onClick={scrollToCheckout}
                       className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#F5C518] px-6 text-sm font-extrabold text-[#090E16] transition-colors hover:bg-[#ffd23f] whitespace-nowrap cursor-pointer"
                     >
-                      <span>Hitamo Plan ya VIP</span>
+                      <span>Choose a VIP Plan</span>
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   )}
@@ -832,7 +832,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                     <div>
                       <p className="text-zinc-500">Price</p>
                       <p className="mt-0.5 font-semibold text-[#DFB76C] tabular-nums">
-                        {selectedPrice || 'Baza kuri WhatsApp'}
+                        {selectedPrice || 'Ask on WhatsApp'}
                       </p>
                     </div>
                     <div>
@@ -849,10 +849,10 @@ export const AccountView: React.FC<AccountViewProps> = ({
           <div className="space-y-4">
             <div className="space-y-1">
               <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
-                Hitamo Plan Ikwerekeye
+                Choose the Plan That Fits You
               </h3>
-              <p className="text-xs sm:text-sm text-zinc-400">
-                Nta mafaranga y&apos;inyongera — wishyura gusa igihe ushaka ukoresheje MTN MoMo.
+              <p className="text-xs sm:text-sm text-slate-400">
+                No hidden fees — pay only when you choose using MTN MoMo.
               </p>
             </div>
 
@@ -910,7 +910,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                   <div>
                     <h4 className="font-display text-xl font-bold text-white">VIP Monthly</h4>
                     <p className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
-                      {settings?.vipMonthlyPrice || 'Baza WhatsApp'}
+                      {settings?.vipMonthlyPrice || 'Ask WhatsApp'}
                       {settings?.vipMonthlyPrice && (
                         <span className="text-xs font-normal text-slate-400"> / 30 days</span>
                       )}
@@ -938,7 +938,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                       : 'border border-white/15 bg-white/[0.04] text-white group-hover:bg-white/[0.09]'
                   }`}
                 >
-                  {vipPlan === 'monthly' ? 'Plan Yatoranyijwe' : 'Hitamo Monthly'}
+                  {vipPlan === 'monthly' ? 'Selected Plan' : 'Choose Monthly'}
                 </span>
               </button>
 
@@ -965,7 +965,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                   <div>
                     <h4 className="font-display text-xl font-bold text-white">VIP Annual</h4>
                     <p className="mt-1 font-display text-2xl font-extrabold text-[#DFB76C] tabular-nums">
-                      {settings?.vipAnnualPrice || 'Baza WhatsApp'}
+                      {settings?.vipAnnualPrice || 'Ask WhatsApp'}
                       {settings?.vipAnnualPrice && (
                         <span className="text-xs font-normal text-zinc-400"> / 365 days</span>
                       )}
@@ -993,7 +993,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                       : 'border border-[#DFB76C]/40 bg-[#DFB76C]/10 text-[#DFB76C] group-hover:bg-[#DFB76C]/20'
                   }`}
                 >
-                  {vipPlan === 'annual' ? 'Plan Yatoranyijwe' : 'Hitamo Annual'}
+                  {vipPlan === 'annual' ? 'Selected Plan' : 'Choose Annual'}
                 </span>
               </button>
             </div>
@@ -1068,21 +1068,21 @@ export const AccountView: React.FC<AccountViewProps> = ({
                     MTN MoMo Activation
                   </p>
                   <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
-                    Uko wishyura {vipPlan === 'annual' ? 'VIP Annual' : 'VIP Monthly'}
+                    How to pay for {vipPlan === 'annual' ? 'VIP Annual' : 'VIP Monthly'}
                   </h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
-                    1. Hitamo plan hejuru · 2. Wishyure kuri MoMo · 3. Ohereza Transaction ID hano.
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    1. Choose a plan above · 2. Pay with MoMo · 3. Submit your Transaction ID here.
                   </p>
                 </div>
 
                 {(settings?.vipMomoCode || settings?.vipMomoName) ? (
                   <div className="rounded-xl border border-[#DFB76C]/30 bg-[#070709] p-5 space-y-4">
                     <div className="space-y-1">
-                      <p className="text-xs text-zinc-400">MTN MoMo Code / Phone</p>
+                      <p className="text-xs text-slate-400">MTN MoMo Code / Phone</p>
                       <p className="font-mono text-2xl font-bold text-white tracking-wide tabular-nums select-all">
                         {settings.vipMomoCode || '—'}
                       </p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-slate-400">
                         {settings.vipMomoName ? `Names: ${settings.vipMomoName}` : ''}
                         {settings.vipMomoName && selectedPrice ? ' · ' : ''}
                         {selectedPrice ? (
@@ -1101,7 +1101,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                             className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#DFB76C] px-4 text-xs font-bold text-black transition-colors hover:bg-[#c9a156] whitespace-nowrap"
                           >
                             <PhoneCall className="h-3.5 w-3.5" />
-                            <span>Wishyure MoMo Ako Kanya</span>
+                            <span>Pay with MoMo Now</span>
                           </a>
                         )}
                         <button
@@ -1132,9 +1132,9 @@ export const AccountView: React.FC<AccountViewProps> = ({
                     )}
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-white/[0.08] bg-[#070709] p-5 text-xs text-zinc-300 leading-relaxed">
-                    Kugira ngo ubone nimero ya MTN MoMo cyangwa ubwishyu bwa VIP, kanda{' '}
-                    <strong>WhatsApp Support</strong> hejuru.
+                  <div className="rounded-xl border border-white/[0.08] bg-[#070709] p-5 text-xs text-slate-300 leading-relaxed">
+                    To get the MTN MoMo number or VIP payment details, tap{' '}
+                    <strong>WhatsApp Support</strong> below.
                   </div>
                 )}
 
@@ -1145,7 +1145,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                     rel="noopener noreferrer"
                     className="inline-flex h-10 items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
                   >
-                    Ohereza Ubwishyu kuri WhatsApp Support
+                    Send Payment Proof on WhatsApp Support
                   </a>
                 )}
               </div>
@@ -1154,7 +1154,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
               <div className="lg:col-span-6">
                 {user ? (
                   <form onSubmit={(e) => void submitVipRequest(e)} className="space-y-4">
-                    <div className="flex items-center justify-between gap-2 text-xs text-zinc-400 border-b border-white/[0.07] pb-3">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-400 border-b border-white/[0.07] pb-3">
                       <span>Plan selected</span>
                       <span className="font-semibold text-white">
                         {vipPlan === 'annual' ? 'VIP Annual (365 days)' : 'VIP Monthly (30 days)'}
@@ -1163,7 +1163,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block text-xs text-zinc-400">
+                      <label className="mb-1.5 block text-xs text-slate-400">
                         MoMo Transaction ID / Payment Reference
                       </label>
                       <input
@@ -1171,20 +1171,20 @@ export const AccountView: React.FC<AccountViewProps> = ({
                         required
                         value={paymentRef}
                         onChange={(e) => setPaymentRef(e.target.value)}
-                        placeholder="Ex: 1234567890 cyangwa amazina wishyuyeho"
+                        placeholder="Ex: 1234567890 or payer name"
                         className="h-11 w-full rounded-lg border border-white/10 bg-[#070709] px-3.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#DFB76C] focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block text-xs text-zinc-400">
+                      <label className="mb-1.5 block text-xs text-slate-400">
                         Phone Number / Notes (optional)
                       </label>
                       <input
                         type="text"
                         value={vipNotes}
                         onChange={(e) => setVipNotes(e.target.value)}
-                        placeholder="078... cyangwa icyo ushaka kongeraho"
+                        placeholder="078... or any additional note"
                         className="h-11 w-full rounded-lg border border-white/10 bg-[#070709] px-3.5 text-sm text-white placeholder:text-zinc-600 focus:border-[#DFB76C] focus:outline-none"
                       />
                     </div>
@@ -1206,7 +1206,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                       disabled={busy}
                       className="h-12 w-full rounded-lg bg-[#22C3E6] text-sm font-extrabold text-[#090E16] transition-colors hover:bg-[#3ad1f2] disabled:opacity-50 cursor-pointer"
                     >
-                      {busy ? 'Birimo koherezwa...' : 'Ohereza Ubusabe bwa VIP'}
+                      {busy ? 'Submitting...' : 'Submit VIP Request'}
                     </button>
                   </form>
                 ) : showAuthModalOnVip ? (
@@ -1214,11 +1214,11 @@ export const AccountView: React.FC<AccountViewProps> = ({
                 ) : (
                   <div className="flex h-full flex-col justify-center rounded-xl border border-white/[0.08] bg-[#090E16] p-6 space-y-4">
                     <h4 className="font-display text-xl font-bold text-white">
-                      Injira mbere yo kohereza ubusabe bwa VIP
+                      Sign in before submitting a VIP request
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                      Kora konti cyangwa winjire kugira ngo VIP yawe ihuzwe na konti yawe, ukajya
-                      uyireba kuri device yose.
+                      Create an account or sign in so your VIP access syncs automatically across all
+                      your devices.
                     </p>
                     <button
                       type="button"

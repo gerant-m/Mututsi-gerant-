@@ -12,7 +12,6 @@ import { BuyMeCoffeeView } from './components/BuyMeCoffeeView';
 import { CommunityView } from './components/CommunityView';
 import { InterpreterDetailView } from './components/InterpreterDetailView';
 import { InterpretersSection } from './components/InterpretersSection';
-import { MomoSupportBar } from './components/MomoSupportBar';
 import { Navbar, type AppView } from './components/Navbar';
 import { NewReleaseBanner } from './components/NewReleaseBanner';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -274,9 +273,9 @@ export function App() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     if (selectedTitle) {
-      document.title = `${selectedTitle.title} (${selectedTitle.year}) · Agasobanuye — KEGAFILMS.NET`;
+      document.title = `${selectedTitle.title} (${selectedTitle.year}) — KEGAFILMS.NET`;
     } else if (inspectedInterpreter) {
-      document.title = `${inspectedInterpreter.name} · Abasobanuzi — KEGAFILMS.NET`;
+      document.title = `${inspectedInterpreter.name} · Interpreters — KEGAFILMS.NET`;
     } else if (activeView === 'about') {
       document.title = 'About Us — KEGAFILMS.NET';
     } else if (activeView === 'privacy') {
@@ -284,7 +283,7 @@ export function App() {
     } else if (activeView === 'terms') {
       document.title = 'Terms & Conditions — KEGAFILMS.NET';
     } else {
-      document.title = settings?.seoDefaultTitle || 'KEGAFILMS — The Home of Agasobanuye';
+      document.title = settings?.seoDefaultTitle || 'KEGAFILMS — Movies & Series Streaming';
     }
   }, [selectedTitle, inspectedInterpreter, activeView, settings?.seoDefaultTitle]);
 
@@ -427,11 +426,6 @@ export function App() {
     selectedCategory !== 'All' ||
     selectedNarratorId !== 'all';
 
-  const featuredTitles = useMemo(
-    () => titles.filter((t) => t.isSpotlight || t.isTrending).slice(0, 6),
-    [titles]
-  );
-
   const myListIds = Array.isArray(user?.myList) ? user.myList : [];
 
   return (
@@ -484,7 +478,7 @@ export function App() {
                 <div className="flex items-center gap-3">
                   <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#22C3E6] border-t-transparent" />
                   <span className="text-xs font-medium tracking-wider text-slate-400 uppercase">
-                    Birimo gufunguka...
+                    Loading...
                   </span>
                 </div>
                 <div className="h-52 sm:h-64 w-full rounded-2xl kega-shimmer" />
@@ -501,23 +495,25 @@ export function App() {
           ) : loading && titles.length === 0 ? (
             <div className="min-h-[75vh] bg-[#0D131D] pt-20 pb-12" aria-busy="true" aria-label="Loading catalog">
               <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 space-y-7">
-                <div className="h-5 w-44 rounded-md kega-shimmer" />
-                <div className="flex items-center gap-5 sm:gap-8 overflow-hidden">
-                  {Array.from({ length: 7 }).map((_, idx) => (
-                    <div key={idx} className="flex flex-col items-center gap-2 shrink-0">
-                      <div className="h-[68px] w-[68px] sm:h-[108px] sm:w-[108px] rounded-full kega-shimmer" />
-                      <div className="h-3 w-14 rounded kega-shimmer" />
-                    </div>
-                  ))}
-                </div>
-                <div className="h-12 sm:h-32 w-full rounded-xl kega-shimmer" />
                 <div className="space-y-3">
-                  <div className="h-5 w-52 rounded-md kega-shimmer" />
+                  <div className="h-6 w-48 rounded-md kega-shimmer" />
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {Array.from({ length: 4 }).map((_, idx) => (
                       <div key={idx} className="aspect-[16/10] w-full rounded-lg kega-shimmer" />
                     ))}
                   </div>
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  <div className="h-14 w-full rounded-xl kega-shimmer" />
+                  <div className="h-14 w-full rounded-xl kega-shimmer" />
+                </div>
+                <div className="flex items-center gap-5 sm:gap-8 overflow-hidden">
+                  {Array.from({ length: 7 }).map((_, idx) => (
+                    <div key={idx} className="flex flex-col items-center gap-2 shrink-0">
+                      <div className="h-[68px] w-[68px] sm:h-[102px] sm:w-[102px] rounded-full kega-shimmer" />
+                      <div className="h-3 w-14 rounded kega-shimmer" />
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -724,7 +720,6 @@ export function App() {
                 <>
                   <HomeCinemaShowcase
                     titles={titles}
-                    featuredTitles={featuredTitles}
                     narrators={narrators}
                     settings={settings}
                     myList={myListIds}
@@ -734,6 +729,22 @@ export function App() {
                     onPlayTitle={(t) => handleOpenTitle(t, true)}
                     onToggleMyList={(id) => void handleToggleMyList(id)}
                     onSelectInterpreter={(id) => handleOpenInterpreter(id)}
+                    onViewMoreRecent={() => {
+                      setSelectedCategory('All');
+                      setSelectedNarratorId('all');
+                      setSortBy('latest');
+                      handleNavigate('movies');
+                    }}
+                    onViewMoreSeries={() => {
+                      setSelectedCategory('All');
+                      setSelectedNarratorId('all');
+                      handleNavigate('series');
+                    }}
+                    onViewMoreGenre={(genre) => {
+                      setSelectedCategory(genre);
+                      setSelectedNarratorId('all');
+                      handleNavigate('movies');
+                    }}
                   />
 
                   <ComingSoonRail
@@ -749,14 +760,9 @@ export function App() {
                     onWatch={(t, epId) => handleOpenTitle(t, true, epId || null)}
                   />
 
-                  <WhatsAppChannelBar settings={settings} />
-
-                  <MomoSupportBar
-                    settings={settings}
-                    onOpenSupport={() => handleNavigate('coffee')}
-                  />
-
                   <AdBanner settings={settings} />
+
+                  <WhatsAppChannelBar settings={settings} />
                 </>
               )}
             </>

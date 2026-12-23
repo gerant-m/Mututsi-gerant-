@@ -31,7 +31,7 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#141C2A] px-4 text-xs sm:text-sm font-medium text-slate-200 hover:bg-[#1A2436] hover:text-white cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Subira kuri Website</span>
+            <span>Back to Website</span>
           </button>
 
           <div className="flex flex-wrap gap-2">
@@ -69,24 +69,22 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
                   About {siteName}
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-                  The Home of Kinyarwanda Agasobanuye Cinema
+                  Streaming Movies, Series &amp; Curated Interpreters
                 </h1>
               </header>
               <p>
-                <strong className="text-white">{siteName}</strong> ni urubuga rw&apos;imyidagaduro
-                ruhuza abakunzi ba filime n&apos;ama-series yasobanuwe mu Kinyarwanda (Agasobanuye)
-                n&apos;abasobanuzi bakunzwe mu Rwanda nka Rocky Kimomo, Junior Giti, Sankara,
-                Savimbi, PK, Gaheza n&apos;abandi.
+                <strong className="text-white">{siteName}</strong> is an entertainment streaming
+                platform connecting movie and series fans with top voice interpreters, fast
+                playback, and organized episode libraries.
               </p>
               <p>
-                Intego yacu ni ugutanga uburyo bwihuse, bufite ishusho nziza (HD &amp; Data Saver),
-                bworohereza buri wese kureba cyangwa guhitamo abasobanuzi akunda kuri telefone,
-                mudasobwa cyangwa Smart TV.
+                Our goal is to deliver a smooth experience with HD &amp; Data Saver quality options
+                across phones, laptops, and Smart TVs.
               </p>
               <div className="rounded-xl border border-white/[0.08] bg-[#090E16] p-4 space-y-1.5 text-xs sm:text-sm">
-                <p className="font-semibold text-white">Twandikire / Contact Support</p>
+                <p className="font-semibold text-white">Contact Support</p>
                 <p className="text-slate-400">Email: {contactEmail}</p>
-                <p className="text-slate-400">Telefone / WhatsApp: {contactPhone}</p>
+                <p className="text-slate-400">Phone / WhatsApp: {contactPhone}</p>
               </div>
             </>
           )}
@@ -98,22 +96,20 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
                   Privacy Policy
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-                  Politiki y&apos;Ibanga no Kurinda Amakuru
+                  Privacy Policy &amp; Data Protection
                 </h1>
               </header>
               <p>
-                Kuri <strong className="text-white">{siteName}</strong>, dufata ibanga ry&apos;amakuru
-                yawe nk&apos;ikintu cy&apos;ingenzi. Iyi politiki isobanura amakuru dukusanya n&apos;uko
-                akoreshwa.
+                At <strong className="text-white">{siteName}</strong>, we take your privacy
+                seriously. This policy explains what information we collect and how we use it.
               </p>
               <section className="space-y-2">
                 <h2 className="font-display text-base font-bold text-white">
-                  1. Amakuru ya Konti yawe
+                  1. Your Account Information
                 </h2>
                 <p>
-                  Iyo wiyandikishije kuri MY KEGA, tubika izina ryawe, email yawe, n&apos;urutonde
-                  rwa filime wahisemo (My List &amp; Continue Watching) kugira ngo ubashe gukomereza
-                  aho wagarukiye ku gikoresho cyose.
+                  When you sign up, we store your name, email address, watchlist, and continue
+                  watching progress so you can resume seamlessly across devices.
                 </p>
               </section>
               <section className="space-y-2">
@@ -121,13 +117,13 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
                   2. Cookies &amp; Google AdSense
                 </h2>
                 <p>
-                  Urubuga rwacu rukoresha cookies z&apos;ibanze kugira ngo rukomeze kumenya ko
-                  winjiye muri konti yawe. Nanone dukoresha <strong className="text-white">Google AdSense</strong>{' '}
-                  n&apos;abafatanyabikorwa bayo bashobora gukoresha cookies (harimo DoubleClick / Google
-                  Advertising cookies) mu kwerekana matangazo ajyanye n&apos;ibyo ukunda.
+                  We use essential cookies to keep you signed in. We also work with{' '}
+                  <strong className="text-white">Google AdSense</strong> and its partners, which may
+                  use cookies (including DoubleClick / Google Advertising cookies) to display
+                  relevant ads.
                 </p>
                 <p>
-                  Ushobora guhagarika matangazo yihariye igihe cyose unyuze kuri{' '}
+                  You can opt out of personalized advertising anytime via{' '}
                   <a
                     href="https://adssettings.google.com"
                     target="_blank"
@@ -136,7 +132,7 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
                   >
                     Google Ads Settings
                   </a>{' '}
-                  cyangwa{' '}
+                  or{' '}
                   <a
                     href="https://www.aboutads.info/choices/"
                     target="_blank"
@@ -150,11 +146,11 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
               </section>
               <section className="space-y-2">
                 <h2 className="font-display text-base font-bold text-white">
-                  3. Kubaza cyangwa Gusiba Amakuru
+                  3. Questions &amp; Data Deletion
                 </h2>
                 <p>
-                  Ukeneye ibisobanuro cyangwa gusaba gusiba konti yawe, twandikire kuri{' '}
-                  <span className="text-white">{contactEmail}</span> cyangwa kuri{' '}
+                  To ask questions or request account deletion, contact us at{' '}
+                  <span className="text-white">{contactEmail}</span> or{' '}
                   <span className="text-white">{contactPhone}</span>.
                 </p>
               </section>
@@ -168,43 +164,41 @@ export const PolicyInfoView: React.FC<PolicyInfoViewProps> = ({
                   Terms &amp; Conditions
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-                  Amategeko n&apos;Amabwiriza yo Gukoresha {siteName}
+                  Terms of Use for {siteName}
                 </h1>
               </header>
               <section className="space-y-2">
-                <h2 className="font-display text-base font-bold text-white">1. Imikoreshereze</h2>
+                <h2 className="font-display text-base font-bold text-white">1. Acceptable Use</h2>
                 <p>
-                  {siteName} igenewe kureba imyidagaduro ku giti cyawe gusa. Ntibyemewe gukoresha
-                  urubuga mu buryo buhungabanya umutekano warwo cyangwa abandi bakoresha.
+                  {siteName} is intended for personal entertainment only. Do not misuse the platform
+                  or compromise the security of the service or other viewers.
                 </p>
               </section>
               <section className="space-y-2">
                 <h2 className="font-display text-base font-bold text-white">
-                  2. Konti &amp; VIP Membership
+                  2. Accounts &amp; VIP Membership
                 </h2>
                 <p>
-                  Ubusabe bwa VIP bwemezwa nyuma yo kugenzura kode y&apos;ubwishyu (MTN MoMo). Konti
-                  ya VIP igenewe nyirayo gusa kandi imara igihe cy&apos;ukwezi cyangwa umwaka
-                  ukurikije ifatabuguzi wahisemo.
+                  VIP requests are activated after verifying your payment reference. VIP access is
+                  for the account holder only and remains active for the duration of the chosen plan.
                 </p>
               </section>
               <section className="space-y-2">
                 <h2 className="font-display text-base font-bold text-white">
-                  3. Ibitekerezo &amp; Amatora
+                  3. Comments &amp; Voting
                 </h2>
                 <p>
-                  Abakoresha bagomba kwandika ibitekerezo byubaha abandi mu mwanya w&apos;ibiganiro.
-                  Ubuyobozi bufite uburenganzira bwo gusiba ibitekerezo biteye nabi cyangwa bihonyora
-                  amategeko.
+                  Viewers must keep comments respectful. Administrators reserve the right to remove
+                  abusive or unlawful content.
                 </p>
               </section>
               <section className="space-y-2">
                 <h2 className="font-display text-base font-bold text-white">
-                  4. Uburenganzira &amp; Twandikire
+                  4. Rights &amp; Contact
                 </h2>
                 <p>
-                  Ku bijyanye n&apos;uburenganzira bw&apos;ibihangano cyangwa ubufasha ubwo ari
-                  bwose, mwatwandikira kuri <span className="text-white">{contactEmail}</span> cyangwa{' '}
+                  For copyright inquiries or general support, email us at{' '}
+                  <span className="text-white">{contactEmail}</span> or reach{' '}
                   <span className="text-white">{contactPhone}</span>.
                 </p>
               </section>

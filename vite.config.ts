@@ -18,8 +18,8 @@ export default defineConfig(() => {
           name: 'KEGAFILMS — The Home of Agasobanuye',
           short_name: 'KEGAFILMS',
           description: 'Movies & Series in Kinyarwanda (Agasobanuye)',
-          theme_color: '#080808',
-          background_color: '#080808',
+          theme_color: '#0D131D',
+          background_color: '#0D131D',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',
@@ -66,6 +66,7 @@ export default defineConfig(() => {
     },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',
+      ...(process.env.DISABLE_HMR === 'true' ? { ws: false as const } : {}),
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

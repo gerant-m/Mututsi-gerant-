@@ -59,7 +59,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   supportMomoName: '',
   supportAirtelNumber: '',
   whatsappChannelUrl: '',
-  whatsappChannelText: 'Kurikira WhatsApp Channel yacu umenye filime nshya zikimara kugera ku rubuga',
+  whatsappChannelText: 'Follow our WhatsApp Channel for instant updates on new movie releases',
   youtubeUrl: '',
   tiktokUrl: '',
   contactPhone: '+250 794 186 614',

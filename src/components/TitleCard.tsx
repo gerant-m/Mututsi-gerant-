@@ -9,11 +9,34 @@ interface TitleCardProps {
   rank?: number;
   progressPercent?: number;
   inMyList?: boolean;
-  variant?: 'poster' | 'landscape' | 'continue';
+  variant?: 'poster' | 'landscape' | 'continue' | 'trending';
   showDataSaverBadge?: boolean;
   onSelect: (title: TitleItem) => void;
   onPlay: (title: TitleItem) => void;
   onToggleMyList?: (titleId: string) => void;
+}
+
+function formatRelativeTime(isoDate?: string): string {
+  if (!isoDate) return '';
+  const ts = new Date(isoDate).getTime();
+  if (Number.isNaN(ts)) return '';
+  const diffMs = Date.now() - ts;
+  if (diffMs < 0) return 'New';
+  const diffMin = Math.floor(diffMs / 60_000);
+  if (diffMin < 60) return diffMin <= 1 ? 'Just now' : `${diffMin}m ago`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return '1 day ago';
+  if (diffDays < 7) return `${diffDays} days ago`;
+  const diffWeeks = Math.floor(diffDays / 7);
+  if (diffWeeks === 1) return '1 week ago';
+  if (diffWeeks < 5) return `${diffWeeks} weeks ago`;
+  const diffMonths = Math.floor(diffDays / 30);
+  if (diffMonths <= 1) return '1 mo ago';
+  if (diffMonths < 12) return `${diffMonths} mos ago`;
+  const diffYears = Math.floor(diffDays / 365);
+  return diffYears <= 1 ? '1 yr ago' : `${diffYears} yrs ago`;
 }
 
 export const TitleCard: React.FC<TitleCardProps> = ({
@@ -69,6 +92,112 @@ export const TitleCard: React.FC<TitleCardProps> = ({
     const totalEps = seasons.reduce((sum, s) => sum + (s.episodes?.length || 0), 0);
     return totalEps > 0 ? `Ep ${totalEps}` : null;
   })();
+
+  const totalEpisodesCount = (() => {
+    if (title.type !== 'series') return 0;
+    return (title.seasons || []).reduce((sum, s) => sum + (s.episodes?.length || 0), 0);
+  })();
+
+  // ==============================================================
+  // VARIANT: TRENDING POSTER (Matches user screenshot in Navy/Cyan/Gold)
+  // ==============================================================
+  if (variant === 'trending') {
+    const primaryGenre = Array.isArray(title.genres) && title.genres[0] ? title.genres[0] : null;
+    const relativeAdded = formatRelativeTime(title.addedAt);
+    const isSeries = title.type === 'series';
+    const moviePartsCount = !isSeries && Array.isArray(title.videoSources) ? title.videoSources.length : 0;
+    const insidePillLabel = isSeries
+      ? totalEpisodesCount > 0
+        ? `${totalEpisodesCount} ${totalEpisodesCount === 1 ? 'Episode' : 'Episodes'}`
+        : null
+      : moviePartsCount > 1
+        ? `${moviePartsCount} Parts`
+        : lowestSizeMb
+          ? `${lowestSizeMb} MB`
+          : null;
+
+    return (
+      <article className="group flex flex-col w-full shrink-0">
+        <div
+          onClick={() => onSelect(title)}
+          className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-[#141C2A] ring-1 ring-white/[0.1] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:ring-[#22C3E6]/70 group-hover:shadow-[0_12px_28px_rgba(34,195,230,0.18)] cursor-pointer"
+        >
+          <PosterArtwork
+            src={title.posterUrl || title.backdropUrl}
+            title={title.title}
+            artStyle={title.posterArtStyle}
+            subtitle={narrator?.name}
+            imgClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+          />
+
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090E16]/85 via-transparent to-[#090E16]/25" />
+
+          {/* Top-left Cyan genre badge (replaces red in screenshot!) */}
+          {primaryGenre && (
+            <span className="absolute top-2 left-2 z-10 max-w-[56%] truncate rounded bg-[#22C3E6] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#090E16] shadow">
+              {primaryGenre}
+            </span>
+          )}
+
+          {/* Top-right SEASON (gold) and/or VIP badge */}
+          {(isSeries || title.accessTier === 'vip') && (
+            <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
+              {isSeries && (
+                <span className="rounded bg-[#F5C518] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#090E16] shadow">
+                  SEASON
+                </span>
+              )}
+              {title.accessTier === 'vip' && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-[#090E16]/85 border border-[#F5C518]/70 px-1.5 py-0.5 text-[8.5px] font-extrabold tracking-wide text-[#F5C518] shadow backdrop-blur-sm">
+                  <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                  VIP
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Bottom-center dark pill matching "2 Parts" / "8 Episodes" in screenshots */}
+          {insidePillLabel && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-2.5 z-10 flex justify-center px-2">
+              <span className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-[#090E16]/82 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm shadow">
+                <Download className="h-2.5 w-2.5 text-[#22C3E6]" aria-hidden="true" />
+                {insidePillLabel}
+              </span>
+            </div>
+          )}
+
+          {typeof progressPercent === 'number' && progressPercent > 0 && (
+            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15">
+              <div
+                className="h-full bg-[#22C3E6]"
+                style={{ width: `${Math.min(100, Math.max(4, progressPercent))}%` }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Clean 2-line caption matching screenshot */}
+        <div className="mt-2 space-y-0.5 px-0.5">
+          <button
+            type="button"
+            onClick={() => onSelect(title)}
+            className="w-full text-left font-display text-[13px] sm:text-sm font-bold text-white leading-snug line-clamp-2 group-hover:text-[#22C3E6] transition-colors cursor-pointer"
+          >
+            {title.title}
+          </button>
+
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span className="truncate">{narrator ? narrator.name : title.year}</span>
+            {relativeAdded && (
+              <span className="shrink-0 whitespace-nowrap text-[10px] text-slate-500">
+                {relativeAdded}
+              </span>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  }
 
   // ==============================================================
   // VARIANT: CONTINUE WATCHING (Compact 16:9 card matching Mockup 1)
@@ -325,7 +454,7 @@ export const TitleCard: React.FC<TitleCardProps> = ({
               className="flex h-8 items-center gap-1 rounded-full bg-[#22C3E6] px-3 text-[11px] font-extrabold text-[#090E16] shadow-lg hover:bg-[#3ad1f2] cursor-pointer"
             >
               <Play className="h-3 w-3 fill-current" />
-              <span>Reba</span>
+              <span>Watch</span>
             </button>
 
             {onToggleMyList && (

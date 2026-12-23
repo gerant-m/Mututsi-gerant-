@@ -58,7 +58,7 @@ export const Footer: React.FC<FooterProps> = ({
               The Home of Agasobanuye
             </p>
             <p className="max-w-sm text-sm text-slate-400 leading-relaxed">
-              {settings?.tagline || 'Movies & Series in Kinyarwanda'} — Reba Agasobanuye aho waba uri hose ku buntu no muri VIP. Abasobanuzi: Rocky Kimomo, Junior Giti, Sankara, Savimbi, PK, Gaheza n&apos;abandi.
+              {settings?.tagline || 'Movies & Series Streaming'} — Watch free &amp; VIP movies, series, and curated interpreter collections anywhere on mobile, desktop, or smart TV.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <PWAInstallButton compact />
@@ -80,13 +80,10 @@ export const Footer: React.FC<FooterProps> = ({
                 Terms &amp; Conditions
               </button>
               <button type="button" onClick={() => onNavigate('interpreters')} className="hover:text-[#22C3E6] cursor-pointer">
-                Abasobanuzi Profiles
+                Interpreter Profiles
               </button>
               <button type="button" onClick={() => onNavigate('community')} className="hover:text-[#22C3E6] cursor-pointer">
                 Community &amp; Requests
-              </button>
-              <button type="button" onClick={() => onNavigate('coffee')} className="text-[#F5C518] hover:text-amber-300 cursor-pointer">
-                Buy Me a Coffee
               </button>
             </div>
           </div>

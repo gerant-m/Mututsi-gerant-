@@ -181,7 +181,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className={`${searchOpen ? 'hidden sm:inline-flex' : 'hidden sm:inline-flex'} h-8 sm:h-9 items-center gap-1.5 rounded-md bg-[#F5C518] px-3 sm:px-3.5 text-xs font-extrabold text-[#090E16] hover:bg-[#ffd23f] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_4px_14px_rgba(245,197,24,0.22)]`}
               >
                 <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{user?.vipStatus === 'active' ? 'VIP Active' : 'Gura VIP'}</span>
+                <span>{user?.vipStatus === 'active' ? 'VIP Active' : 'Get VIP'}</span>
               </button>
             )}
 
@@ -216,7 +216,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="search"
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder="Shakisha..."
+                  placeholder="Search..."
                   autoFocus
                   className="w-36 sm:w-48 bg-transparent text-sm text-white placeholder-slate-400 focus:outline-none"
                 />
@@ -306,7 +306,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       className="flex w-full items-center gap-2 rounded-lg bg-[#F5C518]/15 px-3.5 py-2 text-left text-sm font-bold text-[#F5C518] hover:bg-[#F5C518]/25 transition-colors cursor-pointer sm:hidden"
                     >
                       <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{user?.vipStatus === 'active' ? 'VIP Active' : 'Gura VIP'}</span>
+                      <span>{user?.vipStatus === 'active' ? 'VIP Active' : 'Get VIP'}</span>
                     </button>
                     <button
                       type="button"
@@ -372,10 +372,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         aria-label="Mobile navigation"
       >
         {[
-          { id: 'home' as AppView, label: 'Ahabanza', icon: Home },
-          { id: 'movies' as AppView, label: 'Filime', icon: Film },
+          { id: 'home' as AppView, label: 'Home', icon: Home },
+          { id: 'movies' as AppView, label: 'Movies', icon: Film },
           { id: 'series' as AppView, label: 'Series', icon: Tv },
-          { id: 'interpreters' as AppView, label: 'Abasobanuzi', icon: Mic },
+          { id: 'interpreters' as AppView, label: 'Interpreters', icon: Mic },
           { id: 'community' as AppView, label: 'Community', icon: Users },
         ].map((item) => {
           const active = activeView === item.id;

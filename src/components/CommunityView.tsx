@@ -146,11 +146,11 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             Movie Requests, Premieres & KEGA Voices
           </h1>
           <p className="max-w-2xl text-sm text-slate-400">
-            Request your next Agasobanuye film, vote on community picks, set premiere reminders, and follow KEGA Voices news.
+            Request your next movie or series, vote on community picks, set premiere reminders, and follow KEGA Voices news.
           </p>
         </header>
 
-        {/* Tora Umusobanuzi w'Ukwezi */}
+        {/* Vote Interpreter of the Month */}
         {narratorLeaderboard.list.length > 0 && (
           <section className="space-y-5 rounded-2xl border border-[#F5C518]/25 bg-[#141C2A] p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -158,15 +158,15 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 <div className="flex items-center gap-2 text-[#F5C518]">
                   <Mic className="h-4 w-4" aria-hidden="true" />
                   <span className="text-xs font-semibold uppercase tracking-wider">
-                    Amatora y&apos;Ukwezi {narratorVotes?.monthKey ? `(${narratorVotes.monthKey})` : ''}
+                    Monthly Poll {narratorVotes?.monthKey ? `(${narratorVotes.monthKey})` : ''}
                   </span>
                 </div>
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
-                  Tora Umusobanuzi w&apos;Ukwezi
+                  Vote Interpreter of the Month
                 </h2>
               </div>
               <span className="text-xs font-medium text-slate-400 tabular-nums">
-                Amajwi yose: {narratorLeaderboard.totalVotes}
+                Total votes: {narratorLeaderboard.totalVotes}
               </span>
             </div>
 

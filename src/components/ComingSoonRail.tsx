@@ -14,17 +14,17 @@ interface ComingSoonRailProps {
 
 function formatPremiereCountdown(dateStr: string): string {
   const target = new Date(dateStr);
-  if (Number.isNaN(target.getTime())) return dateStr || 'Vuba';
+  if (Number.isNaN(target.getTime())) return dateStr || 'Soon';
 
   const now = new Date();
   const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const startTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
   const diffDays = Math.round((startTarget - startToday) / 86_400_000);
 
-  if (diffDays === 0) return 'Uyu munsi';
-  if (diffDays === 1) return 'Ejo';
-  if (diffDays > 1 && diffDays <= 7) return `Mu minsi ${diffDays}`;
-  if (diffDays < 0) return 'Yasohotse';
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Tomorrow';
+  if (diffDays > 1 && diffDays <= 7) return `In ${diffDays} days`;
+  if (diffDays < 0) return 'Released';
   return target.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
@@ -73,10 +73,10 @@ export const ComingSoonRail: React.FC<ComingSoonRailProps> = ({
         <div className="flex items-center gap-2">
           <Calendar className="h-4 w-4 text-[#F5C518]" aria-hidden="true" />
           <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white">
-            Biri Hafi Gusohoka
+            Coming Soon
           </h2>
         </div>
-        <span className="text-[11px] sm:text-xs text-slate-400">Gahunda y&apos;izi minsi</span>
+        <span className="text-[11px] sm:text-xs text-slate-400">Upcoming schedule</span>
       </div>
 
       <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-1 snap-x">
@@ -116,7 +116,7 @@ export const ComingSoonRail: React.FC<ComingSoonRailProps> = ({
                   {item.title}
                 </h3>
                 <p className="text-[11px] text-slate-400 truncate">
-                  {item.type === 'series' ? 'Series' : 'Filime'}
+                  {item.type === 'series' ? 'Series' : 'Movie'}
                   {narrator ? ` · ${narrator.name}` : ''}
                 </p>
                 <button
@@ -130,7 +130,7 @@ export const ComingSoonRail: React.FC<ComingSoonRailProps> = ({
                   }`}
                 >
                   {reminded ? <Check className="h-3 w-3" /> : <Bell className="h-3 w-3" />}
-                  <span>{reminded ? 'Biteguwe' : 'Nyibutsa'}</span>
+                  <span>{reminded ? 'Reminded' : 'Remind Me'}</span>
                 </button>
               </div>
             </article>

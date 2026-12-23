@@ -142,11 +142,11 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
           setPaymentStatus('completed');
         } else if (upper === 'FAILED' || upper === 'REJECTED') {
           stopPolling();
-          setFailureReason(res?.failureReason || 'Kwishyura ntibyakunze. Ongera ugerageze.');
+          setFailureReason(res?.failureReason || 'Payment failed. Please try again.');
           setPaymentStatus('failed');
         } else if (attempts >= 30) {
           stopPolling();
-          setFailureReason('Ntiturabona igisubizo cya Mobile Money. Reba SMS kuri telefone yawe.');
+          setFailureReason('No response from Mobile Money yet. Please check your phone SMS.');
           setPaymentStatus('failed');
         }
       } catch {
@@ -168,13 +168,13 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
     setFailureReason(null);
 
     if (effectiveAmount < 100 || effectiveAmount > 500000) {
-      setErrorMsg('Andika amafaranga ari hagati ya 100 RWF na 500,000 RWF.');
+      setErrorMsg('Enter an amount between 100 RWF and 500,000 RWF.');
       return;
     }
 
     if (!pawapayConfigured) {
       if (!activeRecipient) {
-        setErrorMsg('Nimero ya Mobile Money ntirashyirwamo muri Admin Studio.');
+        setErrorMsg('Mobile Money number has not been configured in Admin Studio yet.');
         return;
       }
       setPaymentStatus('ussd');
@@ -183,7 +183,7 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
 
     const msisdn = normalizeRwandaMsisdn(phoneNumber);
     if (!msisdn) {
-      setErrorMsg('Andika nimero ya telefone yo mu Rwanda yemewe (urugero: 078xxxxxxx).');
+      setErrorMsg('Enter a valid Rwanda mobile number (e.g. 078xxxxxxx).');
       return;
     }
 
@@ -205,7 +205,7 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
       startPolling(res.depositId);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Habaye ikibazo mu gutangira kwishyura.'
+        err instanceof Error ? err.message : 'Something went wrong while starting payment.'
       );
     } finally {
       setSubmitting(false);
@@ -232,7 +232,7 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
           className="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/30 cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Subira kuri {settings.siteName || 'KEGAFILMS'}</span>
+          <span>Back to {settings.siteName || 'KEGAFILMS'}</span>
         </button>
       </div>
 
@@ -408,7 +408,7 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
                   )}
                   {provider === 'AIRTEL' && !recipientAirtel && (
                     <p className="text-[11px] text-amber-700 pt-0.5">
-                      Nimero ya Airtel ntirashyirwamo — koresha MTN MoMo iri hejuru.
+                      Airtel number not configured yet — please use MTN MoMo above.
                     </p>
                   )}
                 </div>
@@ -557,7 +557,7 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
                   className="h-12 w-full rounded-xl bg-gradient-to-r from-[#FF9952] to-[#F27C38] px-4 text-sm font-bold text-white shadow-[0_10px_24px_rgba(242,124,56,0.35)] transition-all hover:brightness-105 flex items-center justify-center gap-2"
                 >
                   <PhoneCall className="h-4 w-4" aria-hidden="true" />
-                  <span>Ohereza {effectiveAmount.toLocaleString()} RWF (Dial)</span>
+                  <span>Send {effectiveAmount.toLocaleString()} RWF (Dial)</span>
                 </a>
               )}
 
@@ -569,12 +569,12 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
                 {copiedKey === 'number' ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                    <span className="text-emerald-600">Nimero yakopowe!</span>
+                    <span className="text-emerald-600">Number copied!</span>
                   </>
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Copy Nimero</span>
+                    <span>Copy Number</span>
                   </>
                 )}
               </button>
@@ -584,7 +584,7 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
                 onClick={resetForm}
                 className="h-9 w-full text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
               >
-                ← Hindura amafaranga cyangwa provider
+                ← Change amount or provider
               </button>
             </div>
           </div>
@@ -598,15 +598,15 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
             </div>
             <div className="space-y-1">
               <h2 className="font-display text-lg font-bold text-slate-900">
-                Reba kuri telefone yawe
+                Check your phone
               </h2>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Twohereje ubutumwa bwo kwishyura{' '}
+                We sent a payment prompt for{' '}
                 <span className="font-bold text-slate-800">
                   {effectiveAmount.toLocaleString()} RWF
                 </span>{' '}
-                kuri <span className="font-mono font-semibold text-slate-800">{phoneNumber}</span>.
-                Shyiramo PIN yawe ya {provider} wemeze.
+                to <span className="font-mono font-semibold text-slate-800">{phoneNumber}</span>.
+                Enter your {provider} PIN to confirm.
               </p>
             </div>
             {depositId && (
@@ -617,7 +617,7 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
               onClick={resetForm}
               className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
             >
-              Hagarika / Subira inyuma
+              Cancel / Go Back
             </button>
           </div>
         )}
@@ -630,14 +630,14 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
             </div>
             <div className="space-y-1">
               <h2 className="font-display text-xl font-extrabold text-slate-900">
-                Murakoze cyane!
+                Thank you so much!
               </h2>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Inkunga yawe ya{' '}
+                Your support of{' '}
                 <span className="font-bold text-slate-900">
                   {effectiveAmount.toLocaleString()} RWF
                 </span>{' '}
-                yakiriwe neza kuri {settings.siteName || 'KEGAFILMS'}.
+                has been received by {settings.siteName || 'KEGAFILMS'}.
               </p>
             </div>
             <button
@@ -645,7 +645,7 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
               onClick={onBack}
               className="h-11 w-full rounded-xl bg-gradient-to-r from-[#FF9952] to-[#F27C38] px-4 text-sm font-bold text-white cursor-pointer hover:brightness-105"
             >
-              Subira kureba filime
+              Back to Watching
             </button>
           </div>
         )}
@@ -658,10 +658,10 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
             </div>
             <div className="space-y-1">
               <h2 className="font-display text-lg font-bold text-slate-900">
-                Kwishyura ntibyakunze
+                Payment Unsuccessful
               </h2>
               <p className="text-xs text-slate-500 leading-relaxed">
-                {failureReason || 'Ongera ugerageze nyuma y’akanya.'}
+                {failureReason || 'Please try again in a moment.'}
               </p>
             </div>
             <button
@@ -669,7 +669,7 @@ export const BuyMeCoffeeView: React.FC<BuyMeCoffeeViewProps> = ({ settings, onBa
               onClick={resetForm}
               className="h-11 w-full rounded-xl bg-gradient-to-r from-[#FF9952] to-[#F27C38] px-4 text-sm font-bold text-white cursor-pointer hover:brightness-105"
             >
-              Ongera ugerageze
+              Try Again
             </button>
           </div>
         )}

@@ -68,7 +68,7 @@ export const InterpreterDetailView: React.FC<InterpreterDetailViewProps> = ({
 
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-              <span className="font-semibold text-[#F5C518]">Abasobanuzi Profile</span>
+              <span className="font-semibold text-[#F5C518]">Interpreter Profile</span>
               <span aria-hidden="true">·</span>
               <span>{narrator.handle}</span>
               <span aria-hidden="true">·</span>
