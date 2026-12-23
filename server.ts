@@ -1742,6 +1742,33 @@ app.post('/api/admin/upload/init', requireAdmin, (req: AuthedRequest, res: Respo
   res.json({ ok: true, uploadId });
 });
 
+app.get('/api/admin/upload/status', requireAdmin, (req: AuthedRequest, res: Response) => {
+  const uploadId = String(req.query?.uploadId || '').trim();
+  const dir = resolveSafeStagingDir(uploadId);
+  if (!dir || !fs.existsSync(dir)) {
+    res.json({ ok: true, exists: false, uploadedChunks: [] });
+    return;
+  }
+  const files = fs.readdirSync(dir);
+  const uploadedChunks = files
+    .map((f) => {
+      const m = /^chunk_(\d+)\.part$/.exec(f);
+      return m ? Number(m[1]) : -1;
+    })
+    .filter((n) => Number.isInteger(n) && n >= 0)
+    .sort((a, b) => a - b);
+  res.json({ ok: true, exists: true, uploadedChunks });
+});
+
+app.post('/api/admin/upload/abort', requireAdmin, (req: AuthedRequest, res: Response) => {
+  const uploadId = String(req.body?.uploadId || '').trim();
+  const dir = resolveSafeStagingDir(uploadId);
+  if (dir && fs.existsSync(dir)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  res.json({ ok: true });
+});
+
 app.post('/api/admin/upload/complete', requireAdmin, (req: AuthedRequest, res: Response) => {
   const uploadId = String(req.body?.uploadId || '');
   const totalChunks = Number(req.body?.totalChunks || 0);

@@ -2010,6 +2010,58 @@ async function handleApiRequest(
     return jsonResponse({ ok: true, uploadId }, 200, corsHeaders);
   }
 
+  if (path === '/api/admin/upload/status' && method === 'GET') {
+    const denied = requireAdmin();
+    if (denied) return denied;
+    const uploadId = String(url.searchParams.get('uploadId') || '').trim();
+    if (!/^[a-zA-Z0-9_-]{6,64}$/.test(uploadId)) {
+      return jsonResponse({ error: 'Invalid upload ID.' }, 400, corsHeaders);
+    }
+    const metaRow = await db
+      .prepare('SELECT value FROM meta WHERE key = ?')
+      .bind(`r2_up:${uploadId}`)
+      .first<{ value: string }>();
+    if (!metaRow) {
+      return jsonResponse({ ok: true, exists: false, uploadedChunks: [] }, 200, corsHeaders);
+    }
+    const partRows = await db
+      .prepare('SELECT key FROM meta WHERE key LIKE ? ORDER BY key ASC')
+      .bind(`r2_part:${uploadId}:%`)
+      .all<{ key: string }>();
+    const uploadedChunks = partRows.results
+      .map((r) => Number(r.key.split(':').pop()))
+      .filter((n) => Number.isInteger(n) && n >= 0);
+    return jsonResponse({ ok: true, exists: true, uploadedChunks }, 200, corsHeaders);
+  }
+
+  if (path === '/api/admin/upload/abort' && method === 'POST') {
+    const denied = requireAdmin();
+    if (denied) return denied;
+    const body = await readJsonBody<{ uploadId?: string }>(request);
+    const uploadId = String(body?.uploadId || '').trim();
+    if (!/^[a-zA-Z0-9_-]{6,64}$/.test(uploadId)) {
+      return jsonResponse({ error: 'Invalid upload ID.' }, 400, corsHeaders);
+    }
+    const metaRow = await db
+      .prepare('SELECT value FROM meta WHERE key = ?')
+      .bind(`r2_up:${uploadId}`)
+      .first<{ value: string }>();
+    if (metaRow && env.MEDIA_BUCKET) {
+      try {
+        const state = JSON.parse(metaRow.value) as UploadSessionState;
+        const mpu = env.MEDIA_BUCKET.resumeMultipartUpload(state.r2Key, state.r2UploadId);
+        await mpu.abort();
+      } catch {
+        // ignore if already aborted/completed
+      }
+    }
+    await db.batch([
+      db.prepare('DELETE FROM meta WHERE key = ?').bind(`r2_up:${uploadId}`),
+      db.prepare('DELETE FROM meta WHERE key LIKE ?').bind(`r2_part:${uploadId}:%`),
+    ]);
+    return jsonResponse({ ok: true }, 200, corsHeaders);
+  }
+
   if (path === '/api/admin/upload/chunk' && method === 'POST') {
     const denied = requireAdmin();
     if (denied) return denied;
