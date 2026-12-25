@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { sendRegistrationEmails } from './cloudflare/email.ts';
 import {
   clearSessionCookie,
   extractSessionToken,
@@ -687,6 +688,37 @@ app.post('/api/auth/register', rateLimitAuth, (req: AuthedRequest, res: Response
   saveUser(newUser);
   const rawToken = generateOpaqueToken();
   createSession(newUser.id, rawToken);
+
+  try {
+    const siteSettings = getSettings();
+    const hostHeader = req.get('host');
+    const siteOrigin = hostHeader ? `${req.protocol}://${hostHeader}` : 'https://kegafilms.net';
+    void sendRegistrationEmails(
+      {
+        RESEND_API_KEY: process.env.RESEND_API_KEY,
+        EMAIL_FROM: process.env.EMAIL_FROM,
+        ADMIN_NOTIFICATION_EMAIL: process.env.ADMIN_NOTIFICATION_EMAIL,
+      },
+      {
+        userName: newUser.name,
+        userEmail: newUser.email,
+        userId: newUser.id,
+        registeredAt: newUser.createdAt,
+        siteOrigin,
+        siteName: siteSettings?.siteName || 'KEGAFILMS',
+        contactEmail: siteSettings?.contactEmail,
+      }
+    )
+      .then((result) => {
+        if (result.configured && result.errors.length > 0) {
+          console.error('[KEGAFILMS email]', result.errors.join(' | '));
+        }
+      })
+      .catch(() => undefined);
+  } catch {
+    // non-fatal
+  }
+
   setSessionCookie(res, rawToken);
   res.json({ user: toSafeUser(newUser), token: rawToken });
 });

@@ -112,4 +112,12 @@ export interface WorkerEnv {
   PAWAPAY_ENV?: string;
   ANDROID_PACKAGE_NAME?: string;
   ANDROID_SHA256_FINGERPRINT?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  ADMIN_NOTIFICATION_EMAIL?: string;
 }
+
+export interface WorkerExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+

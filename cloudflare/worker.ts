@@ -83,7 +83,8 @@ import {
   listMediaFireRemoteFiles,
   uploadBytesToMediaFire,
 } from './mediafire.ts';
-import type { D1Database, R2Bucket, WorkerEnv } from './types.ts';
+import { sendRegistrationEmails } from './email.ts';
+import type { D1Database, R2Bucket, WorkerEnv, WorkerExecutionContext } from './types.ts';
 import type { Narrator, StoredUser, TitleItem } from '../src/types/cinema.ts';
 
 const DEFAULT_ADS_TXT = 'google.com, pub-7019914801167413, DIRECT, f08c47fec0942fa0';
@@ -359,7 +360,8 @@ function sanitizePublicActionUrl(raw: string): string {
 async function handleApiRequest(
   request: Request,
   env: WorkerEnv,
-  url: URL
+  url: URL,
+  ctx?: WorkerExecutionContext
 ): Promise<Response> {
   const method = request.method.toUpperCase();
   const path = url.pathname;
@@ -706,6 +708,33 @@ async function handleApiRequest(
     await saveUser(db, newUser);
     const rawToken = generateOpaqueToken();
     await createSession(db, newUser.id, rawToken);
+
+    const sendEmailsTask = (async () => {
+      try {
+        const siteSettings = await getSettings(db);
+        const result = await sendRegistrationEmails(env, {
+          userName: newUser.name,
+          userEmail: newUser.email,
+          userId: newUser.id,
+          registeredAt: newUser.createdAt,
+          siteOrigin: url.origin,
+          siteName: siteSettings?.siteName || 'KEGAFILMS',
+          contactEmail: siteSettings?.contactEmail,
+        });
+        if (result.configured && result.errors.length > 0) {
+          console.error('[KEGAFILMS email]', result.errors.join(' | '));
+        }
+      } catch (err) {
+        console.error('[KEGAFILMS email] Unexpected error:', err instanceof Error ? err.message : String(err));
+      }
+    })();
+
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(sendEmailsTask);
+    } else {
+      void sendEmailsTask;
+    }
+
     const headers = new Headers(corsHeaders);
     headers.append('Set-Cookie', buildSessionCookieHeader(rawToken));
     return jsonResponse({ user: toSafeUser(newUser), token: rawToken }, 200, headers);
@@ -2492,14 +2521,18 @@ function resolveSharePosterUrl(raw: string | undefined, origin: string): string 
 }
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: WorkerEnv,
+    ctx?: WorkerExecutionContext
+  ): Promise<Response> {
     const url = new URL(request.url);
     const isApiRoute = url.pathname === '/api' || url.pathname.startsWith('/api/');
     const isAdsTxt = url.pathname === '/ads.txt';
 
     if (isApiRoute || isAdsTxt) {
       try {
-        return await handleApiRequest(request, env, url);
+        return await handleApiRequest(request, env, url, ctx);
       } catch (err) {
         return jsonResponse(
           {
