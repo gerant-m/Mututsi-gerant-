@@ -45,7 +45,7 @@ export const CategoryBrowseBar: React.FC<CategoryBrowseBarProps> = ({
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-6 space-y-6">
+    <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 pt-4 pb-2 space-y-4">
       {/* Filter Controls Row */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">

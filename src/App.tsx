@@ -647,7 +647,6 @@ export function App() {
                 onSelectNarratorId={setSelectedNarratorId}
                 sortBy={sortBy}
                 onSortChange={setSortBy}
-                showVisualCards
               />
 
               <section className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-4">

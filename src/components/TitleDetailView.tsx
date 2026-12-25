@@ -275,13 +275,16 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
 
   const relatedTitles = useMemo(() => {
     const baseGenres = Array.isArray(freshTitle.genres) ? freshTitle.genres : [];
-    return allTitles
-      .filter(
-        (t) =>
-          t.id !== freshTitle.id &&
-          (t.narratorId === freshTitle.narratorId ||
-            (Array.isArray(t.genres) ? t.genres : []).some((g) => baseGenres.includes(g)))
-      )
+    const candidates = allTitles.filter((t) => t.id !== freshTitle.id);
+    const score = (t: TitleItem) => {
+      let s = 0;
+      if (t.type === freshTitle.type) s += 10;
+      if (t.narratorId && t.narratorId === freshTitle.narratorId) s += 5;
+      if ((Array.isArray(t.genres) ? t.genres : []).some((g) => baseGenres.includes(g))) s += 3;
+      return s;
+    };
+    return [...candidates]
+      .sort((a, b) => score(b) - score(a) || (b.addedAt || '').localeCompare(a.addedAt || ''))
       .slice(0, 6);
   }, [allTitles, freshTitle]);
 
@@ -1137,9 +1140,6 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
           </section>
         )}
 
-        {/* Structured Movie Info (Year, Runtime, Director, Cast) + Cast & Crew Portraits */}
-        <TitleCreditsSection title={freshTitle} narrator={narrator} />
-
         {/* MTN MoMo Support / Buy Me a Coffee Card */}
         {settings && onOpenSupport && (
           <MomoSupportBar settings={settings} onOpenSupport={onOpenSupport} compact />
@@ -1269,6 +1269,33 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
             )}
           </section>
         )}
+
+        {/* Other Series & Movies (shown right below what is playing!) */}
+        {relatedTitles.length > 0 && (
+          <section className="space-y-4 border-t border-white/[0.08] pt-8">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+              {freshTitle.type === 'series' ? 'Other Series & Related' : 'Related on KEGAFILMS'}
+            </h2>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {relatedTitles.map((rel) => (
+                <TitleCard
+                  key={rel.id}
+                  title={rel}
+                  narrator={narrators.find((n) => n.id === rel.narratorId)}
+                  inMyList={Boolean(user?.myList?.includes(rel.id))}
+                  onSelect={onSelectTitle}
+                  onPlay={onPlayTitle}
+                  onToggleMyList={onToggleMyList}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Structured Movie Info (Year, Date Added, Runtime, Director, Cast) + Cast & Crew Portraits */}
+        <div className="border-t border-white/[0.08] pt-8">
+          <TitleCreditsSection title={freshTitle} narrator={narrator} />
+        </div>
 
         {/* Discussion / Comments */}
         <section className="space-y-4 border-t border-white/[0.08] pt-8">
@@ -1434,26 +1461,6 @@ export const TitleDetailView: React.FC<TitleDetailViewProps> = ({
             )}
           </div>
         </section>
-
-        {/* Related Movies & Series */}
-        {relatedTitles.length > 0 && (
-          <section className="space-y-4 border-t border-white/[0.08] pt-8">
-            <h2 className="font-display text-2xl font-bold text-white">Related on KEGAFILMS</h2>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {relatedTitles.map((rel) => (
-                <TitleCard
-                  key={rel.id}
-                  title={rel}
-                  narrator={narrators.find((n) => n.id === rel.narratorId)}
-                  inMyList={Boolean(user?.myList?.includes(rel.id))}
-                  onSelect={onSelectTitle}
-                  onPlay={onPlayTitle}
-                  onToggleMyList={onToggleMyList}
-                />
-              ))}
-            </div>
-          </section>
-        )}
       </div>
     </div>
   );

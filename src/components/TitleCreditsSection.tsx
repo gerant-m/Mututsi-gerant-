@@ -66,7 +66,7 @@ export const TitleCreditsSection: React.FC<TitleCreditsSectionProps> = ({ title,
             {narrator ? <span className="text-slate-400 font-semibold"> — {narrator.name}</span> : null}
           </h2>
           {narrator && (
-            <p className="text-xs sm:text-sm text-slate-400">Agasobanuye by {narrator.name}</p>
+            <p className="text-xs sm:text-sm text-slate-400">Interpreted by {narrator.name}</p>
           )}
         </div>
 
@@ -89,6 +89,24 @@ export const TitleCreditsSection: React.FC<TitleCreditsSectionProps> = ({ title,
               <p className="mt-1 text-sm font-bold text-white tabular-nums">{title.year}</p>
             </div>
           </div>
+
+          {title.addedAt && !Number.isNaN(new Date(title.addedAt).getTime()) && (
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-500/20 font-display text-xs font-bold text-[#22C3E6]">
+                R
+              </span>
+              <div>
+                <p className="text-[11px] text-zinc-400 leading-none">Date Added</p>
+                <p className="mt-1 text-sm font-bold text-white tabular-nums">
+                  {new Date(title.addedAt).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </p>
+              </div>
+            </div>
+          )}
 
           {(title.durationMinutes || 0) > 0 && (
             <div className="flex items-center gap-3.5">
