@@ -4,7 +4,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { sendRegistrationEmails } from './cloudflare/email.ts';
+import { sendRegistrationEmails, sendTestEmail } from './cloudflare/email.ts';
 import {
   clearSessionCookie,
   extractSessionToken,
@@ -1756,6 +1756,25 @@ app.post('/api/admin/vip-requests/:id/resolve', requireAdmin, (req: AuthedReques
     saveUser(user);
   }
   res.json({ ok: true, request: target });
+});
+
+app.post('/api/admin/email/test', requireAdmin, async (req: AuthedRequest, res: Response) => {
+  const siteSettings = getSettings();
+  const hostHeader = req.get('host');
+  const siteOrigin = hostHeader ? `${req.protocol}://${hostHeader}` : 'https://kegafilms.net';
+  const result = await sendTestEmail(
+    {
+      RESEND_API_KEY: process.env.RESEND_API_KEY,
+      EMAIL_FROM: process.env.EMAIL_FROM,
+      ADMIN_NOTIFICATION_EMAIL: process.env.ADMIN_NOTIFICATION_EMAIL,
+    },
+    {
+      siteName: siteSettings?.siteName || 'KEGAFILMS',
+      contactEmail: siteSettings?.contactEmail,
+      siteOrigin,
+    }
+  );
+  res.status(result.ok ? 200 : 400).json(result);
 });
 
 app.post('/api/admin/upload/init', requireAdmin, (req: AuthedRequest, res: Response) => {

@@ -164,6 +164,8 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   // Settings & Migration State
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings | null>(null);
   const [importJsonText, setImportJsonText] = useState('');
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [emailTestMsg, setEmailTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Global Background Upload Manager State (persists across tabs/pages)
   const {
@@ -3044,6 +3046,55 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   />
                 </div>
               </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-bold text-slate-900">Signup Email Alerts Test (Resend)</p>
+                  <p className="text-[11px] text-slate-600">
+                    Test whether your Cloudflare <span className="font-mono">RESEND_API_KEY</span> and admin email are working live.
+                  </p>
+                  {emailTestMsg && (
+                    <p
+                      className={`text-[11px] font-medium pt-1 break-words ${
+                        emailTestMsg.ok ? 'text-emerald-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {emailTestMsg.text}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={testingEmail}
+                  onClick={async () => {
+                    setTestingEmail(true);
+                    setEmailTestMsg(null);
+                    try {
+                      const res = await apiRequest<{
+                        ok: boolean;
+                        sentTo?: string;
+                        from?: string;
+                        error?: string;
+                      }>('/api/admin/email/test', { method: 'POST' });
+                      setEmailTestMsg({
+                        ok: true,
+                        text: `Sent! Check ${res.sentTo} (and Spam folder). From: ${res.from}`,
+                      });
+                    } catch (err) {
+                      setEmailTestMsg({
+                        ok: false,
+                        text: err instanceof Error ? err.message : 'Test email failed.',
+                      });
+                    } finally {
+                      setTestingEmail(false);
+                    }
+                  }}
+                  className="h-9 shrink-0 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                >
+                  {testingEmail ? 'Testing...' : 'Send Test Email'}
+                </button>
+              </div>
+
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div>
                   <p className="text-xs font-bold text-slate-900 uppercase">

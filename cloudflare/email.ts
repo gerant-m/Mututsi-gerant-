@@ -21,7 +21,26 @@ export interface EmailSendResult {
   errors: string[];
 }
 
+export interface TestEmailResult {
+  ok: boolean;
+  configured: boolean;
+  sentTo?: string;
+  from?: string;
+  error?: string;
+}
+
 const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function cleanEnvValue(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
 
 function escapeHtml(raw: string): string {
   return String(raw)
@@ -48,6 +67,19 @@ function formatReadableDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toUTCString();
+}
+
+function resolveSender(env: EmailEnvConfig, brandName: string): string {
+  const rawFrom = cleanEnvValue(env.EMAIL_FROM);
+  return rawFrom || `${brandName} <onboarding@resend.dev>`;
+}
+
+function resolveAdminRecipient(env: EmailEnvConfig, fallbackContact?: string): string {
+  const envAdminEmail = cleanEnvValue(env.ADMIN_NOTIFICATION_EMAIL).toLowerCase();
+  if (SIMPLE_EMAIL_RE.test(envAdminEmail)) return envAdminEmail;
+  const fallback = cleanEnvValue(fallbackContact).toLowerCase();
+  if (SIMPLE_EMAIL_RE.test(fallback)) return fallback;
+  return '';
 }
 
 async function sendViaResend(params: {
@@ -84,7 +116,7 @@ async function sendViaResend(params: {
       const errText = await res.text().catch(() => '');
       return {
         ok: false,
-        error: `Email API ${res.status}: ${errText.slice(0, 200)}`,
+        error: `Resend ${res.status}: ${errText.slice(0, 260)}`,
       };
     }
     return { ok: true };
@@ -102,9 +134,58 @@ export function getEmailConfigStatus(env: EmailEnvConfig): {
   hasAdminEmail: boolean;
 } {
   return {
-    configured: Boolean((env.RESEND_API_KEY || '').trim()),
-    hasFrom: Boolean((env.EMAIL_FROM || '').trim()),
-    hasAdminEmail: Boolean((env.ADMIN_NOTIFICATION_EMAIL || '').trim()),
+    configured: Boolean(cleanEnvValue(env.RESEND_API_KEY)),
+    hasFrom: Boolean(cleanEnvValue(env.EMAIL_FROM)),
+    hasAdminEmail: Boolean(cleanEnvValue(env.ADMIN_NOTIFICATION_EMAIL)),
+  };
+}
+
+export async function sendTestEmail(
+  env: EmailEnvConfig,
+  opts: { siteName?: string; contactEmail?: string; siteOrigin: string }
+): Promise<TestEmailResult> {
+  const apiKey = cleanEnvValue(env.RESEND_API_KEY);
+  if (!apiKey) {
+    return {
+      ok: false,
+      configured: false,
+      error:
+        'RESEND_API_KEY is missing on the server. Add it in Cloudflare Worker Settings -> Variables and Secrets (as a Secret) and redeploy.',
+    };
+  }
+  const brandName = (opts.siteName || 'KEGAFILMS').trim() || 'KEGAFILMS';
+  const from = resolveSender(env, brandName);
+  const to = resolveAdminRecipient(env, opts.contactEmail);
+  if (!to) {
+    return {
+      ok: false,
+      configured: true,
+      from,
+      error: 'No valid ADMIN_NOTIFICATION_EMAIL or Contact Email found.',
+    };
+  }
+
+  const origin = safeOrigin(opts.siteOrigin);
+  const safeBrand = escapeHtml(brandName);
+  const res = await sendViaResend({
+    apiKey,
+    from,
+    to,
+    subject: `${brandName} — Test Email Works!`,
+    html: `<div style="font-family:Arial,sans-serif;background:#0D131D;color:#E2E8F0;padding:24px;border-radius:12px;">
+      <h2 style="margin:0 0 10px;color:#22C3E6;">${safeBrand} Email Test Successful</h2>
+      <p style="margin:0;font-size:14px;line-height:1.6;">Your signup notification email setup on <strong>${safeBrand}</strong> is connected and working properly.</p>
+      <p style="margin:14px 0 0;font-size:12px;color:#94A3B8;">Sent from: ${escapeHtml(from)}<br/>Site: ${escapeHtml(origin)}</p>
+    </div>`,
+    text: `${brandName} email test successful! Your signup notification email setup is working. Site: ${origin}`,
+  });
+
+  return {
+    ok: res.ok,
+    configured: true,
+    sentTo: to,
+    from,
+    error: res.error,
   };
 }
 
@@ -112,7 +193,7 @@ export async function sendRegistrationEmails(
   env: EmailEnvConfig,
   input: RegistrationEmailInput
 ): Promise<EmailSendResult> {
-  const apiKey = (env.RESEND_API_KEY || '').trim();
+  const apiKey = cleanEnvValue(env.RESEND_API_KEY);
   if (!apiKey) {
     return {
       configured: false,
@@ -123,16 +204,9 @@ export async function sendRegistrationEmails(
   }
 
   const brandName = (input.siteName || 'KEGAFILMS').trim() || 'KEGAFILMS';
-  const rawFrom = (env.EMAIL_FROM || '').trim();
-  const from = rawFrom || `${brandName} <onboarding@resend.dev>`;
-
-  const envAdminEmail = (env.ADMIN_NOTIFICATION_EMAIL || '').trim().toLowerCase();
-  const fallbackContact = (input.contactEmail || '').trim().toLowerCase();
-  const adminTo = SIMPLE_EMAIL_RE.test(envAdminEmail)
-    ? envAdminEmail
-    : SIMPLE_EMAIL_RE.test(fallbackContact)
-      ? fallbackContact
-      : '';
+  const from = resolveSender(env, brandName);
+  const adminTo = resolveAdminRecipient(env, input.contactEmail);
+  const fallbackContact = cleanEnvValue(input.contactEmail).toLowerCase();
 
   const origin = safeOrigin(input.siteOrigin);
   const safeName = escapeHtml(input.userName);
@@ -254,17 +328,7 @@ export async function sendRegistrationEmails(
 
   const errors: string[] = [];
 
-  const userRes = await sendViaResend({
-    apiKey,
-    from,
-    to: input.userEmail,
-    replyTo,
-    subject: `Welcome to ${brandName} — Your Account Is Ready`,
-    html: userHtml,
-    text: userText,
-  });
-  if (!userRes.ok && userRes.error) errors.push(`User email: ${userRes.error}`);
-
+  // Send admin notification first so the owner always gets notified reliably even without a verified domain
   let adminSent = false;
   if (adminTo) {
     const adminRes = await sendViaResend({
@@ -281,6 +345,17 @@ export async function sendRegistrationEmails(
   } else {
     errors.push('No valid ADMIN_NOTIFICATION_EMAIL or site contactEmail set.');
   }
+
+  const userRes = await sendViaResend({
+    apiKey,
+    from,
+    to: input.userEmail,
+    replyTo,
+    subject: `Welcome to ${brandName} — Your Account Is Ready`,
+    html: userHtml,
+    text: userText,
+  });
+  if (!userRes.ok && userRes.error) errors.push(`User email: ${userRes.error}`);
 
   return {
     configured: true,

@@ -83,7 +83,7 @@ import {
   listMediaFireRemoteFiles,
   uploadBytesToMediaFire,
 } from './mediafire.ts';
-import { sendRegistrationEmails } from './email.ts';
+import { sendRegistrationEmails, sendTestEmail } from './email.ts';
 import type { D1Database, R2Bucket, WorkerEnv, WorkerExecutionContext } from './types.ts';
 import type { Narrator, StoredUser, TitleItem } from '../src/types/cinema.ts';
 
@@ -724,6 +724,19 @@ async function handleApiRequest(
         if (result.configured && result.errors.length > 0) {
           console.error('[KEGAFILMS email]', result.errors.join(' | '));
         }
+        await db
+          .prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)')
+          .bind(
+            'email_last_status',
+            JSON.stringify({
+              at: new Date().toISOString(),
+              configured: result.configured,
+              adminSent: result.adminSent,
+              userSent: result.userSent,
+              errors: result.errors,
+            })
+          )
+          .run();
       } catch (err) {
         console.error('[KEGAFILMS email] Unexpected error:', err instanceof Error ? err.message : String(err));
       }
@@ -1933,6 +1946,30 @@ async function handleApiRequest(
       .bind(status, new Date().toISOString(), decodeURIComponent(adminReqMatch[1]))
       .run();
     return jsonResponse({ ok: true }, 200, corsHeaders);
+  }
+
+  if (path === '/api/admin/email/test' && method === 'POST') {
+    const denied = requireAdmin();
+    if (denied) return denied;
+    const siteSettings = await getSettings(db);
+    const result = await sendTestEmail(env, {
+      siteName: siteSettings?.siteName || 'KEGAFILMS',
+      contactEmail: siteSettings?.contactEmail,
+      siteOrigin: url.origin,
+    });
+    const lastRow = await db
+      .prepare('SELECT value FROM meta WHERE key = ?')
+      .bind('email_last_status')
+      .first<{ value: string }>();
+    let lastSignupEmail: unknown = null;
+    if (lastRow?.value) {
+      try {
+        lastSignupEmail = JSON.parse(lastRow.value);
+      } catch {
+        lastSignupEmail = null;
+      }
+    }
+    return jsonResponse({ ...result, lastSignupEmail }, result.ok ? 200 : 400, corsHeaders);
   }
 
   // ==================== ADMIN R2 & MEDIAFIRE UPLOADS ====================

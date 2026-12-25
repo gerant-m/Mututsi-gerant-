@@ -172,18 +172,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </nav>
 
-          {/* Right: Gold CTA + Search + Avatar + Quick Menu */}
+          {/* Right: Search + Buy VIP + Quick Menu */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {!isDetailPage && (
-              <button
-                type="button"
-                onClick={onOpenVip}
-                className={`${searchOpen ? 'hidden sm:inline-flex' : 'hidden sm:inline-flex'} h-8 sm:h-9 items-center gap-1.5 rounded-md bg-[#F5C518] px-3 sm:px-3.5 text-xs font-extrabold text-[#090E16] hover:bg-[#ffd23f] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_4px_14px_rgba(245,197,24,0.22)]`}
-              >
-                <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{user?.vipStatus === 'active' ? 'VIP Active' : 'Get VIP'}</span>
-              </button>
-            )}
 
             {/* Desktop Inline Search matching Mockup 1 */}
             <div className="hidden lg:flex items-center gap-2 rounded-md border border-white/10 bg-[#172133] px-3 py-1.5 focus-within:border-[#22C3E6]/65 transition-colors">
@@ -246,14 +236,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {/* Circular User Avatar matching Mockup 1 & 2 */}
+            {/* Buy VIP Button (replaces Profile button on header) */}
             <button
               type="button"
-              onClick={() => onNavigate('account')}
-              aria-label={user ? 'My Account' : 'Sign In'}
-              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[#22C3E6]/45 bg-[#1B263B] text-xs font-extrabold text-[#22C3E6] hover:border-[#22C3E6] hover:bg-[#22C3E6] hover:text-[#090E16] transition-colors shrink-0 cursor-pointer"
+              onClick={onOpenVip}
+              className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-md bg-[#F5C518] px-3 sm:px-3.5 text-xs font-extrabold text-[#090E16] hover:bg-[#ffd23f] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-[0_4px_14px_rgba(245,197,24,0.22)]"
             >
-              {userInitials || <User className="h-4 w-4" aria-hidden="true" />}
+              <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{user?.vipStatus === 'active' ? 'VIP Active' : 'Buy VIP'}</span>
             </button>
 
             {/* Quick Genres & More Menu */}
@@ -301,12 +291,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
-                        onOpenVip();
+                        onNavigate('account');
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg bg-[#F5C518]/15 px-3.5 py-2 text-left text-sm font-bold text-[#F5C518] hover:bg-[#F5C518]/25 transition-colors cursor-pointer sm:hidden"
+                      className="flex w-full items-center gap-2 rounded-lg bg-[#22C3E6]/12 px-3.5 py-2 text-left text-sm font-semibold text-[#22C3E6] hover:bg-[#22C3E6]/22 transition-colors cursor-pointer"
                     >
-                      <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{user?.vipStatus === 'active' ? 'VIP Active' : 'Get VIP'}</span>
+                      <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{user ? (userInitials ? `My Account (${userInitials})` : 'My Account') : 'Sign In / Register'}</span>
                     </button>
                     <button
                       type="button"
