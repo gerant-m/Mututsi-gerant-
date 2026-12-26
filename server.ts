@@ -695,6 +695,7 @@ app.post('/api/auth/register', rateLimitAuth, (req: AuthedRequest, res: Response
     const siteOrigin = hostHeader ? `${req.protocol}://${hostHeader}` : 'https://kegafilms.net';
     void sendRegistrationEmails(
       {
+        BREVO_API_KEY: process.env.BREVO_API_KEY,
         RESEND_API_KEY: process.env.RESEND_API_KEY,
         EMAIL_FROM: process.env.EMAIL_FROM,
         ADMIN_NOTIFICATION_EMAIL: process.env.ADMIN_NOTIFICATION_EMAIL,
@@ -1764,6 +1765,7 @@ app.post('/api/admin/email/test', requireAdmin, async (req: AuthedRequest, res: 
   const siteOrigin = hostHeader ? `${req.protocol}://${hostHeader}` : 'https://kegafilms.net';
   const result = await sendTestEmail(
     {
+      BREVO_API_KEY: process.env.BREVO_API_KEY,
       RESEND_API_KEY: process.env.RESEND_API_KEY,
       EMAIL_FROM: process.env.EMAIL_FROM,
       ADMIN_NOTIFICATION_EMAIL: process.env.ADMIN_NOTIFICATION_EMAIL,

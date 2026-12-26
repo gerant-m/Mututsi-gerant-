@@ -3049,9 +3049,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                 <div className="min-w-0 space-y-0.5">
-                  <p className="text-xs font-bold text-slate-900">Signup Email Alerts Test (Resend)</p>
+                  <p className="text-xs font-bold text-slate-900">Signup Email Alerts Test (Brevo / Resend)</p>
                   <p className="text-[11px] text-slate-600">
-                    Test whether your Cloudflare <span className="font-mono">RESEND_API_KEY</span> and admin email are working live.
+                    Test whether your Cloudflare <span className="font-mono">BREVO_API_KEY</span> or <span className="font-mono">RESEND_API_KEY</span> and admin email are working live.
                   </p>
                   {emailTestMsg && (
                     <p
@@ -3072,13 +3072,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                     try {
                       const res = await apiRequest<{
                         ok: boolean;
+                        provider?: string;
                         sentTo?: string;
                         from?: string;
                         error?: string;
                       }>('/api/admin/email/test', { method: 'POST' });
                       setEmailTestMsg({
                         ok: true,
-                        text: `Sent! Check ${res.sentTo} (and Spam folder). From: ${res.from}`,
+                        text: `Sent via ${res.provider || 'email'}! Check ${res.sentTo} (and Spam folder). From: ${res.from}`,
                       });
                     } catch (err) {
                       setEmailTestMsg({

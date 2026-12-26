@@ -1,4 +1,5 @@
 export interface EmailEnvConfig {
+  BREVO_API_KEY?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   ADMIN_NOTIFICATION_EMAIL?: string;
@@ -16,6 +17,7 @@ export interface RegistrationEmailInput {
 
 export interface EmailSendResult {
   configured: boolean;
+  provider?: 'brevo' | 'resend';
   adminSent: boolean;
   userSent: boolean;
   errors: string[];
@@ -24,6 +26,7 @@ export interface EmailSendResult {
 export interface TestEmailResult {
   ok: boolean;
   configured: boolean;
+  provider?: 'brevo' | 'resend';
   sentTo?: string;
   from?: string;
   error?: string;
@@ -69,9 +72,20 @@ function formatReadableDate(iso: string): string {
   return d.toUTCString();
 }
 
-function resolveSender(env: EmailEnvConfig, brandName: string): string {
-  const rawFrom = cleanEnvValue(env.EMAIL_FROM);
-  return rawFrom || `${brandName} <onboarding@resend.dev>`;
+function parseFromHeader(rawFrom: string, fallbackName: string): { name: string; email: string } | null {
+  const clean = cleanEnvValue(rawFrom);
+  if (!clean) return null;
+  const angleMatch = /^([^<]+)<([^>]+)>$/.exec(clean);
+  if (angleMatch) {
+    const name = angleMatch[1].trim() || fallbackName;
+    const email = angleMatch[2].trim().toLowerCase();
+    return SIMPLE_EMAIL_RE.test(email) ? { name, email } : null;
+  }
+  const lower = clean.toLowerCase();
+  if (SIMPLE_EMAIL_RE.test(lower)) {
+    return { name: fallbackName, email: lower };
+  }
+  return null;
 }
 
 function resolveAdminRecipient(env: EmailEnvConfig, fallbackContact?: string): string {
@@ -80,6 +94,90 @@ function resolveAdminRecipient(env: EmailEnvConfig, fallbackContact?: string): s
   const fallback = cleanEnvValue(fallbackContact).toLowerCase();
   if (SIMPLE_EMAIL_RE.test(fallback)) return fallback;
   return '';
+}
+
+function resolveProvider(env: EmailEnvConfig): { provider: 'brevo' | 'resend'; apiKey: string } | null {
+  const brevoKey = cleanEnvValue(env.BREVO_API_KEY);
+  if (brevoKey) return { provider: 'brevo', apiKey: brevoKey };
+  const resendKey = cleanEnvValue(env.RESEND_API_KEY);
+  if (resendKey) return { provider: 'resend', apiKey: resendKey };
+  return null;
+}
+
+function resolveSender(
+  env: EmailEnvConfig,
+  provider: 'brevo' | 'resend',
+  brandName: string,
+  fallbackContact?: string
+): { name: string; email: string; formatted: string } {
+  const parsed = parseFromHeader(env.EMAIL_FROM || '', brandName);
+  if (parsed) {
+    return { ...parsed, formatted: `${parsed.name} <${parsed.email}>` };
+  }
+  if (provider === 'brevo') {
+    const adminEmail = resolveAdminRecipient(env, fallbackContact);
+    if (adminEmail) {
+      return { name: brandName, email: adminEmail, formatted: `${brandName} <${adminEmail}>` };
+    }
+  }
+  return {
+    name: brandName,
+    email: 'onboarding@resend.dev',
+    formatted: `${brandName} <onboarding@resend.dev>`,
+  };
+}
+
+async function sendViaBrevo(params: {
+  apiKey: string;
+  senderName: string;
+  senderEmail: string;
+  toEmail: string;
+  toName?: string;
+  replyTo?: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const payload: Record<string, unknown> = {
+      sender: { name: params.senderName, email: params.senderEmail },
+      to: [
+        params.toName
+          ? { email: params.toEmail, name: params.toName }
+          : { email: params.toEmail },
+      ],
+      subject: params.subject,
+      htmlContent: params.html,
+      textContent: params.text,
+    };
+    if (params.replyTo && SIMPLE_EMAIL_RE.test(params.replyTo)) {
+      payload.replyTo = { email: params.replyTo };
+    }
+
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': params.apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return {
+        ok: false,
+        error: `Brevo ${res.status}: ${errText.slice(0, 260)}`,
+      };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Brevo network error.',
+    };
+  }
 }
 
 async function sendViaResend(params: {
@@ -123,18 +221,56 @@ async function sendViaResend(params: {
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'Email network error.',
+      error: err instanceof Error ? err.message : 'Resend network error.',
     };
   }
 }
 
+async function dispatchEmail(params: {
+  provider: 'brevo' | 'resend';
+  apiKey: string;
+  sender: { name: string; email: string; formatted: string };
+  toEmail: string;
+  toName?: string;
+  replyTo?: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (params.provider === 'brevo') {
+    return sendViaBrevo({
+      apiKey: params.apiKey,
+      senderName: params.sender.name,
+      senderEmail: params.sender.email,
+      toEmail: params.toEmail,
+      toName: params.toName,
+      replyTo: params.replyTo,
+      subject: params.subject,
+      html: params.html,
+      text: params.text,
+    });
+  }
+  return sendViaResend({
+    apiKey: params.apiKey,
+    from: params.sender.formatted,
+    to: params.toEmail,
+    replyTo: params.replyTo,
+    subject: params.subject,
+    html: params.html,
+    text: params.text,
+  });
+}
+
 export function getEmailConfigStatus(env: EmailEnvConfig): {
   configured: boolean;
+  provider?: 'brevo' | 'resend';
   hasFrom: boolean;
   hasAdminEmail: boolean;
 } {
+  const active = resolveProvider(env);
   return {
-    configured: Boolean(cleanEnvValue(env.RESEND_API_KEY)),
+    configured: Boolean(active),
+    provider: active?.provider,
     hasFrom: Boolean(cleanEnvValue(env.EMAIL_FROM)),
     hasAdminEmail: Boolean(cleanEnvValue(env.ADMIN_NOTIFICATION_EMAIL)),
   };
@@ -144,47 +280,52 @@ export async function sendTestEmail(
   env: EmailEnvConfig,
   opts: { siteName?: string; contactEmail?: string; siteOrigin: string }
 ): Promise<TestEmailResult> {
-  const apiKey = cleanEnvValue(env.RESEND_API_KEY);
-  if (!apiKey) {
+  const active = resolveProvider(env);
+  if (!active) {
     return {
       ok: false,
       configured: false,
       error:
-        'RESEND_API_KEY is missing on the server. Add it in Cloudflare Worker Settings -> Variables and Secrets (as a Secret) and redeploy.',
+        'Neither BREVO_API_KEY nor RESEND_API_KEY is configured on the server. Add BREVO_API_KEY in Cloudflare Worker Settings -> Variables and Secrets (as a Secret) and redeploy.',
     };
   }
   const brandName = (opts.siteName || 'KEGAFILMS').trim() || 'KEGAFILMS';
-  const from = resolveSender(env, brandName);
+  const sender = resolveSender(env, active.provider, brandName, opts.contactEmail);
   const to = resolveAdminRecipient(env, opts.contactEmail);
   if (!to) {
     return {
       ok: false,
       configured: true,
-      from,
+      provider: active.provider,
+      from: sender.formatted,
       error: 'No valid ADMIN_NOTIFICATION_EMAIL or Contact Email found.',
     };
   }
 
   const origin = safeOrigin(opts.siteOrigin);
   const safeBrand = escapeHtml(brandName);
-  const res = await sendViaResend({
-    apiKey,
-    from,
-    to,
-    subject: `${brandName} — Test Email Works!`,
+  const providerLabel = active.provider === 'brevo' ? 'Brevo' : 'Resend';
+
+  const res = await dispatchEmail({
+    provider: active.provider,
+    apiKey: active.apiKey,
+    sender,
+    toEmail: to,
+    subject: `${brandName} — Test Email Works (${providerLabel})`,
     html: `<div style="font-family:Arial,sans-serif;background:#0D131D;color:#E2E8F0;padding:24px;border-radius:12px;">
       <h2 style="margin:0 0 10px;color:#22C3E6;">${safeBrand} Email Test Successful</h2>
-      <p style="margin:0;font-size:14px;line-height:1.6;">Your signup notification email setup on <strong>${safeBrand}</strong> is connected and working properly.</p>
-      <p style="margin:14px 0 0;font-size:12px;color:#94A3B8;">Sent from: ${escapeHtml(from)}<br/>Site: ${escapeHtml(origin)}</p>
+      <p style="margin:0;font-size:14px;line-height:1.6;">Your signup notification email setup via <strong>${providerLabel}</strong> on <strong>${safeBrand}</strong> is working properly.</p>
+      <p style="margin:14px 0 0;font-size:12px;color:#94A3B8;">Sent from: ${escapeHtml(sender.formatted)}<br/>Site: ${escapeHtml(origin)}</p>
     </div>`,
-    text: `${brandName} email test successful! Your signup notification email setup is working. Site: ${origin}`,
+    text: `${brandName} email test successful via ${providerLabel}! Site: ${origin}`,
   });
 
   return {
     ok: res.ok,
     configured: true,
+    provider: active.provider,
     sentTo: to,
-    from,
+    from: sender.formatted,
     error: res.error,
   };
 }
@@ -193,18 +334,18 @@ export async function sendRegistrationEmails(
   env: EmailEnvConfig,
   input: RegistrationEmailInput
 ): Promise<EmailSendResult> {
-  const apiKey = cleanEnvValue(env.RESEND_API_KEY);
-  if (!apiKey) {
+  const active = resolveProvider(env);
+  if (!active) {
     return {
       configured: false,
       adminSent: false,
       userSent: false,
-      errors: ['RESEND_API_KEY is not configured.'],
+      errors: ['Neither BREVO_API_KEY nor RESEND_API_KEY is configured.'],
     };
   }
 
   const brandName = (input.siteName || 'KEGAFILMS').trim() || 'KEGAFILMS';
-  const from = resolveSender(env, brandName);
+  const sender = resolveSender(env, active.provider, brandName, input.contactEmail);
   const adminTo = resolveAdminRecipient(env, input.contactEmail);
   const fallbackContact = cleanEnvValue(input.contactEmail).toLowerCase();
 
@@ -216,7 +357,11 @@ export async function sendRegistrationEmails(
   const safeOriginHtml = escapeHtml(origin);
   const formattedDate = formatReadableDate(input.registeredAt);
   const safeDate = escapeHtml(formattedDate);
-  const replyTo = SIMPLE_EMAIL_RE.test(fallbackContact) ? fallbackContact : undefined;
+  const replyTo = SIMPLE_EMAIL_RE.test(adminTo)
+    ? adminTo
+    : SIMPLE_EMAIL_RE.test(fallbackContact)
+      ? fallbackContact
+      : undefined;
 
   const userHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -328,13 +473,13 @@ export async function sendRegistrationEmails(
 
   const errors: string[] = [];
 
-  // Send admin notification first so the owner always gets notified reliably even without a verified domain
   let adminSent = false;
   if (adminTo) {
-    const adminRes = await sendViaResend({
-      apiKey,
-      from,
-      to: adminTo,
+    const adminRes = await dispatchEmail({
+      provider: active.provider,
+      apiKey: active.apiKey,
+      sender,
+      toEmail: adminTo,
       replyTo: input.userEmail,
       subject: `New User Registered on ${brandName}: ${input.userName}`,
       html: adminHtml,
@@ -346,10 +491,12 @@ export async function sendRegistrationEmails(
     errors.push('No valid ADMIN_NOTIFICATION_EMAIL or site contactEmail set.');
   }
 
-  const userRes = await sendViaResend({
-    apiKey,
-    from,
-    to: input.userEmail,
+  const userRes = await dispatchEmail({
+    provider: active.provider,
+    apiKey: active.apiKey,
+    sender,
+    toEmail: input.userEmail,
+    toName: input.userName,
     replyTo,
     subject: `Welcome to ${brandName} — Your Account Is Ready`,
     html: userHtml,
@@ -359,6 +506,7 @@ export async function sendRegistrationEmails(
 
   return {
     configured: true,
+    provider: active.provider,
     adminSent,
     userSent: userRes.ok,
     errors,
